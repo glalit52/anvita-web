@@ -4,27 +4,36 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { AppStack } from "@/components/brand/app-logo";
-import { get, isLive } from "@/lib/api";
+import { get } from "@/lib/api";
 import { createWorkerVia } from "@/lib/backend";
+import { useApp } from "@/lib/store";
+import { appById } from "@/lib/apps";
 import type { Template } from "@/lib/types";
 
-function useTemplates(): Template[] {
-  const [list, setList] = useState<Template[]>([]);
+function useTemplates() {
+  const [list, setList] = useState<Template[] | null>(null);
+  const [error, setError] = useState("");
   useEffect(() => {
-    get<{ data: Template[] }>("/templates").then((r) => setList(r.data), (err) => toast.error(err.message));
+    get<{ data: Template[] }>("/templates").then((r) => setList(r.data), (err) => setError(err.message));
   }, []);
-  return list;
+  return { list, error };
 }
 
 export function TemplatesGrid() {
   const router = useRouter();
-  const all = useTemplates();
+  const { list, error } = useTemplates();
+  const all = list ?? [];
+  const connections = useApp(s => s.connections);
+  const loaded = useApp(s => s.liveReady);
+  const [connectedOnly, setConnectedOnly] = useState(false);
+  const healthy = new Set(connections.filter(c => c.status === "healthy" && c.mode === "live").map(c => c.appId));
+  const missing = (t: Template) => t.apps.filter(id => !["web", "sandbox", "anvita"].includes(id) && !healthy.has(id));
   const [busy, setBusy] = useState<string | null>(null);
   const [cat, setCat] = useState("All");
   const [q, setQ] = useState("");
   const cats = ["All", ...Array.from(new Set(all.map((t) => t.category))).sort()];
   const needle = q.trim().toLowerCase();
-  const templates = all.filter((t) => (cat === "All" || t.category === cat) && (!needle || `${t.name} ${t.description} ${t.category}`.toLowerCase().includes(needle)));
+  const templates = all.filter((t) => (!connectedOnly || (loaded && missing(t).length === 0)) && (cat === "All" || t.category === cat) && (!needle || `${t.name} ${t.description} ${t.category}`.toLowerCase().includes(needle)));
   return (
     <>
     <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -39,8 +48,11 @@ export function TemplatesGrid() {
           </button>
         ))}
       </div>
+      <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" disabled={!loaded} checked={connectedOnly} onChange={e => setConnectedOnly(e.target.checked)} /> Only templates with connected apps</label>
     </div>
-    {templates.length === 0 && <p className="mt-6 text-[13px] text-muted-foreground">No templates match.</p>}
+    {error && <p role="alert" className="mt-5">{error}</p>}
+    {!list && !error && <p role="status" className="mt-5">Loading templates…</p>}
+    {list && templates.length === 0 && <p className="mt-6 text-[13px] text-muted-foreground">No templates match.</p>}
     <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {templates.map((t) => (
         <button
@@ -64,7 +76,7 @@ export function TemplatesGrid() {
             <span className="flex size-10 items-center justify-center rounded-xl text-xl" style={{ background: t.color + "1f" }}>
               {t.emoji}
             </span>
-            {busy === t.id ? <Badge>Creating…</Badge> : t.popular && <Badge variant="saffron">Popular</Badge>}
+            {busy === t.id ? <Badge>Creating…</Badge> : null}
           </div>
           <p className="mt-3 text-[14.5px] font-semibold">{t.name}</p>
           <p className="mt-1 flex-1 text-[13px] text-muted-foreground">{t.description}</p>
@@ -72,9 +84,10 @@ export function TemplatesGrid() {
             <AppStack apps={t.apps} size={20} />
             <span className="text-[12px] text-muted-foreground">
               {t.category}
-              {t.installs !== "new" ? ` · ${t.installs} installs` : ""}
+              
             </span>
           </div>
+          {loaded && <p className="mt-3 border-t border-border pt-2 text-xs text-muted-foreground">{missing(t).length ? "Connection needed: " + missing(t).map(id => appById[id]?.name ?? id).join(", ") : t.apps.some(id => healthy.has(id)) ? "Required apps connected" : "No external connection required"}</p>}
         </button>
       ))}
     </div>

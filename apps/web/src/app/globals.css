@@ -139,7 +139,8 @@
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--primary-soft);
+    color: #ffffff;
+    background-color: #5142af;
   }
 }
 

@@ -19,7 +19,7 @@ export async function apiCall(session, method, path, body) {
 
 /** Browser page; with `session` the app starts signed in. */
 export async function open(t, session) {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   if (session) {
     const value = JSON.stringify({ accessToken: session.accessToken, refreshToken: session.refreshToken, workspaceId: session.workspaceId });

@@ -12,7 +12,6 @@ import { Badge } from "@/components/ui/badge";
 import { Segmented } from "@/components/ui/tabs";
 import { AppStack } from "@/components/brand/app-logo";
 import { InteractionBadge, WorkerStatusBadge } from "@/components/workers/meta";
-import { templates } from "@/lib/mock/workers";
 import { useApp } from "@/lib/store";
 import { TemplatesGrid } from "@/components/workers/templates-grid";
 import { Avatar } from "@/components/ui/avatar";
@@ -83,9 +82,9 @@ function WorkerMenu({ w }: { w: Worker }) {
 export default function WorkersPage() {
   const router = useRouter();
   const [tab, setTab] = useState<"mine" | "templates">("mine");
-  const [templateCount, setTemplateCount] = useState(isLive() ? 0 : templates.length);
+  const [templateCount, setTemplateCount] = useState(0);
   useEffect(() => {
-    if (isLive()) get<{ data: unknown[] }>("/templates").then((r) => setTemplateCount(r.data.length), () => {});
+    get<{ data: unknown[] }>("/templates").then((r) => setTemplateCount(r.data.length), () => {});
   }, []);
   const [filter, setFilter] = useState<"all" | "live" | "draft">("all");
   const [q, setQ] = useState("");

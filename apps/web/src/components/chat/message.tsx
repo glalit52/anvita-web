@@ -38,7 +38,7 @@ import { AppLogo } from "@/components/brand/app-logo";
 import { ApprovalCard } from "@/components/approvals/approval-card";
 import { isLive } from "@/lib/api";
 import { ConnectDialog } from "@/components/integrations/dialogs";
-import { appById } from "@/lib/mock/apps";
+import { appById } from "@/lib/apps";
 import { patchBlock, useApp } from "@/lib/store";
 import type { Artifact, ChatBlock, ChatMessage, RunStep } from "@/lib/types";
 import { cn, formatCredits } from "@/lib/utils";
@@ -142,9 +142,7 @@ function PlanBlock({ steps, estimate, actual }: { steps: string[]; estimate: num
 }
 
 function ConnectBlock({ appId, status }: { appId: string; status: "pending" | "connected" }) {
-  const connect = useApp((s) => s.connectApp);
   const app = appById[appId];
-  const [loading, setLoading] = useState(false);
   const [dialog, setDialog] = useState(false);
   return (
     <div className={cn("flex flex-wrap items-center gap-3 rounded-xl border p-3.5", status === "pending" ? "border-primary/40 bg-primary-soft/40" : "border-border bg-subtle")}>
@@ -156,37 +154,9 @@ function ConnectBlock({ appId, status }: { appId: string; status: "pending" | "c
         </p>
       </div>
       {status === "pending" ? (
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            onClick={() => {
-              // Live: OAuth / API key / sample data, then come back to this chat (the run resumes on its own).
-              if (isLive()) return setDialog(true);
-              setLoading(true);
-              setTimeout(() => {
-                connect(appId);
-                toast.success(`${app?.name} connected`);
-              }, 900);
-            }}
-            disabled={loading}
-          >
-            {loading ? <Loader2 className="animate-spin" /> : <KeyRound />} Connect with OAuth
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={loading}
-            onClick={() => {
-              setLoading(true);
-              setTimeout(() => {
-                connect(appId, "workspace");
-                toast.success(isLive() ? `${app?.name} connected with sample data` : `Using the workspace ${app?.name} account`);
-              }, 600);
-            }}
-          >
-            {isLive() ? "Use sample data" : "Use shared account"}
-          </Button>
-        </div>
+        <Button size="sm" onClick={() => setDialog(true)}>
+          <KeyRound /> Connect {app?.name}
+        </Button>
       ) : (
         <Badge variant="success">
           <Check /> Connected

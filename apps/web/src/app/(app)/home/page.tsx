@@ -14,7 +14,7 @@ import { useApp } from "@/lib/store";
 import { runAgent } from "@/lib/simulate";
 import { useT, type TKey } from "@/lib/i18n";
 import { toast } from "sonner";
-import { usageDaily } from "@/lib/mock/workspace";
+import { appById } from "@/lib/apps";
 import { useEffect, useState } from "react";
 import { get, isLive } from "@/lib/api";
 import { formatCredits } from "@/lib/utils";
@@ -25,12 +25,6 @@ const quickPrompts = [
   "Why did RTO go up in Tamil Nadu this month? Make a chart",
   "Reconcile September GST purchase register and list mismatches",
   "Research our top 5 competitors' Diwali pricing into a sheet",
-];
-
-const suggestions = [
-  { id: 1, title: "Auto-reply to “where is my order” in #support", evidence: "Rahul answered this 46 times last week using Shopify + Delhivery", apps: ["slack", "shopify", "delhivery"], saving: "~6 h/week" },
-  { id: 2, title: "Monthly GST reconciliation on the 14th", evidence: "You asked for this in Sep and Aug with the same steps", apps: ["tally", "gdrive"], saving: "~4 h/month" },
-  { id: 3, title: "Chase overdue B2B invoices on WhatsApp", evidence: "₹18.4L overdue > 30 days across 22 corporate clients in Tally", apps: ["tally", "whatsapp", "razorpay"], saving: "₹ cash-flow" },
 ];
 
 function greetingKey(): TKey {
@@ -57,10 +51,10 @@ export default function HomePage() {
   const loadSuggestions = useSuggestions((s) => s.load);
   const decide = useSuggestions((s) => s.decide);
   useEffect(() => void loadSuggestions(), [loadSuggestions]);
-  // Live: what the API noticed in this workspace's chats. Demo: sample suggestions.
-  const visibleSuggestions = live
-    ? (liveSuggestions ?? []).map((s) => ({ id: s.id, title: s.title, evidence: s.evidence, apps: s.apps, saving: `${s.occurrences}× asked`, prompt: s.prompt }))
-    : suggestions.filter((s) => !dismissed.includes(s.id)).map((s) => ({ ...s, id: String(s.id), prompt: "" }));
+  const visibleSuggestions = (liveSuggestions ?? []).map((s) => ({ id: s.id, title: s.title, evidence: s.evidence, apps: s.apps, saving: `${s.occurrences}× asked`, prompt: s.prompt }));
+  const connections = useApp((s) => s.connections);
+  const credits = useApp((s) => s.creditsUsed);
+  const ready = useApp((s) => s.liveReady);
   const openHandoffs = inbox.filter((c) => !inboxState[c.id]?.resolved);
 
   const ask = (text: string) => {
@@ -91,10 +85,10 @@ export default function HomePage() {
       </section>
 
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Hours saved · 30 days" value="970 h" delta={{ value: "+18%", positive: true }} hint="≈ 6 full-time teammates" />
-        <Stat label="Tasks completed" value="20,982" delta={{ value: "+11%", positive: true }} hint="Agent 1,340 · Workers 19,642" />
-        <Stat label="Automation rate" value="83%" delta={{ value: "+2.1 pts", positive: true }} hint="Resolved without a human" />
-        <Stat label="Credits used" value={formatCredits(128450)} hint="64% of monthly plan · ₹0.42 per task" />
+        <Stat label="Runs · 30 days" value={usage.length ? usage.reduce((n, d) => n + d.runs, 0) : "—"} />
+        <Stat label="Pending approvals" value={ready ? approvals.length : "—"} />
+        <Stat label="Open handoffs" value={ready ? openHandoffs.length : "—"} />
+        <Stat label="Credits used" value={ready ? formatCredits(credits) : "—"} />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
@@ -140,16 +134,13 @@ export default function HomePage() {
                 <Badge variant="info">Take over</Badge>
               </Link>
             ))}
-            <Link href="/integrations" className="flex items-center gap-3 rounded-xl border border-danger/30 bg-danger-soft/40 p-3 transition-colors hover:bg-danger-soft">
-              <span className="flex size-8 items-center justify-center rounded-lg bg-danger-soft text-danger">
-                <TriangleAlert className="size-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13.5px] font-medium">Delhivery integration is failing</p>
-                <p className="truncate text-[12px] text-muted-foreground">Customer Support can’t fetch tracking — falling back to Shopify status</p>
-              </div>
-              <Badge variant="danger">Fix</Badge>
-            </Link>
+            {connections.filter((c) => c.status !== "healthy").map((c) => (
+              <Link key={c.appId} href="/integrations" className="flex items-center gap-3 rounded-xl border p-3">
+                <TriangleAlert className="size-4 text-danger" />
+                <span>{appById[c.appId]?.name ?? c.appId} requires attention</span>
+                <Badge variant="danger">{c.status}</Badge>
+              </Link>
+            ))}
           </CardContent>
         </Card>
 
@@ -176,8 +167,6 @@ export default function HomePage() {
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
               {[
-                { icon: Zap, label: "Avg. task", value: "38 s" },
-                { icon: Clock, label: "Approval wait", value: "11 min" },
                 { icon: Workflow, label: "Live Workers", value: String(workers.filter((w) => w.status === "live" || w.status === "canary").length) },
               ].map(({ icon: Icon, label, value }) => (
                 <div key={label} className="rounded-xl bg-muted/60 py-2">
@@ -208,7 +197,7 @@ export default function HomePage() {
               <p className="mt-3 text-[14px] font-medium leading-snug">{s.title}</p>
               <p className="mt-1 flex-1 text-[12.5px] text-muted-foreground">{s.evidence}</p>
               <div className="mt-4 flex gap-2">
-                {live ? (
+                {((
                   <Button
                     size="sm"
                     className="flex-1"
@@ -219,19 +208,12 @@ export default function HomePage() {
                   >
                     <Sparkles /> {t("home.automate")}
                   </Button>
-                ) : (
-                  <Button asChild size="sm" className="flex-1">
-                    <Link href={`/workers/new?from=suggestion&s=${s.id}`}>
-                      <Sparkles /> {t("home.automate")}
-                    </Link>
-                  </Button>
-                )}
+                ))}
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={() => {
-                    if (live) void decide(s.id, "dismiss").catch((e: Error) => toast.error(e.message));
-                    else dismiss(Number(s.id));
+                    void decide(s.id, "dismiss").catch((e: Error) => toast.error(e.message));
                     toast("Suggestion dismissed — Anvita won't suggest it again");
                   }}
                 >
@@ -300,11 +282,10 @@ export default function HomePage() {
   );
 }
 
-/** Runs per day for the last 30 days: live from analytics, or the demo series. */
 function useDailyRuns() {
-  const [data, setData] = useState<{ day: string; runs: number }[]>(isLive() ? [] : usageDaily);
+  const [data, setData] = useState<{ day: string; runs: number }[]>([]);
   useEffect(() => {
-    if (!isLive()) return;
+
     get<{ byDay: { day: string; runs: number }[] }>("/analytics/overview?days=30")
       .then((r) => {
         const byDay = new Map(r.byDay.map((d) => [d.day, d.runs]));

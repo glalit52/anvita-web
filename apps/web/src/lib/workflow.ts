@@ -59,11 +59,10 @@ export function loadCatalog(force = false): Promise<WorkflowCatalog> {
   return catalog;
 }
 
-/** The workspace's action catalog (live mode only; null in demo mode or while loading). */
 export function useWorkflowCatalog(): WorkflowCatalog | null {
   const [c, setC] = useState<WorkflowCatalog | null>(null);
   useEffect(() => {
-    if (!isLive()) return;
+
     let alive = true;
     loadCatalog().then((x) => alive && setC(x), () => {});
     return () => {

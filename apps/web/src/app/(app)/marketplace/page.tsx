@@ -17,34 +17,18 @@ import { cn } from "@/lib/utils";
 interface Employee { id: string; name: string; emoji: string; description: string; apps: string[]; interaction: string }
 interface Pack { id: string; name: string; emoji: string; description: string; notes: string | null; installed: boolean; employees: Employee[]; knowledge: string[]; policies: string[] }
 
-/** Shown in demo mode (no API): the same departments, without installing. */
-const DEMO: Pack[] = [
-  ["finance", "Finance & Accounting", "📒", "Accounts payable, bank reconciliation, receivables, month-end close, expense audit and vendor onboarding.", ["Accounts Payable Clerk", "Bank Reconciliation Analyst", "Receivables & Cash Forecast", "Month-End Close Coordinator", "Expense Claim Auditor", "Vendor Onboarding & KYC"]],
-  ["tax", "India Tax (GST, TDS, ITR)", "🏛️", "GSTR-2B reconciliation, TDS computation and challans, the statutory calendar and ITR preparation.", ["GST Reconciliation Specialist", "TDS Compliance Officer", "Statutory Compliance Calendar", "Income Tax Return Prep"]],
-  ["audit", "Internal Audit", "🔎", "Journal entry testing with Benford analysis, statistical sampling and vendor master reviews.", ["Internal Auditor — Journal Entries", "Controls Testing (IFC / SOX)", "Vendor Master Audit"]],
-  ["compliance", "Risk & Compliance", "⚖️", "DPDP privacy requests, policy attestations, regulatory watch and third-party risk.", ["Privacy Requests Officer (DPDP)", "Policy Attestation Tracker", "Regulatory Change Monitor", "Third-Party Risk Assessor"]],
-  ["security", "Cyber Security", "🛡️", "Vulnerability triage, phishing response, access reviews, questionnaires and incident coordination.", ["Vulnerability Triage Analyst", "Phishing Response Analyst", "Quarterly Access Review", "Security Questionnaire Responder", "Incident Response Coordinator"]],
-  ["hr", "HR & People", "🧑‍🤝‍🧑", "Onboarding, offboarding, payroll pre-checks, the HR helpdesk and recruiting.", ["Employee Offboarding", "Payroll Pre-check", "HR Policy Helpdesk", "Interview Scheduler"]],
-  ["sales", "Sales", "🤝", "Lead research, deal desk approvals, call notes to CRM, CRM hygiene and renewals.", ["Deal Desk & Discount Approvals", "Sales Call Notes to CRM", "CRM Hygiene Agent", "Renewals & Expansion Agent"]],
-  ["marketing", "Marketing", "📣", "Performance analysis, on-brand content, SEO briefs and competitor watch.", ["Marketing Performance Analyst", "Content Studio", "SEO Brief Writer", "Competitor Watch"]],
-  ["healthcare", "Healthcare Administration", "🏥", "Appointments with emergency routing, pre-auth and claims, coding review and discharge drafts — admin only.", ["Patient Appointment Coordinator", "Insurance Pre-Auth & Claims Assistant", "Medical Coding Reviewer", "Discharge Summary Drafter"]],
-  ["legal-ops", "Legal & Procurement", "📜", "Contract review against your playbook and purchase request approvals.", ["Contract Review Assistant", "Purchase Request Approver"]],
-  ["support-it", "Customer Support & IT", "🎧", "Customer support, ticket triage and the IT helpdesk.", ["Customer Support Agent", "Ticket Triage", "IT Helpdesk"]],
-  ["leadership", "Leadership", "☀️", "Morning briefing, weekly business report and standups.", ["Founder's Morning Briefing", "Weekly Business Report"]],
-].map(([id, name, emoji, description, names]) => ({ id: id as string, name: name as string, emoji: emoji as string, description: description as string, notes: null, installed: false, knowledge: [], policies: [], employees: (names as string[]).map((n) => ({ id: n, name: n, emoji: "", description: "", apps: [], interaction: "" })) }));
-
 export default function MarketplacePage() {
   const live = isLive();
-  const [packs, setPacks] = useState<Pack[] | null>(live ? null : DEMO);
+  const [packs, setPacks] = useState<Pack[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const reload = () => get<{ data: Pack[] }>("/packs").then((r) => setPacks(r.data), () => setPacks([]));
   useEffect(() => {
-    if (live) void reload();
+    void reload();
   }, [live]);
 
   const act = async (p: Pack, action: "install" | "uninstall") => {
-    if (!live) return toast("Installing packs is available when Anvita is connected to its API");
+
     if (action === "uninstall" && !(await confirm({ title: `Uninstall ${p.name}?`, description: "Draft Workers that were never published, untouched starter knowledge and the pack's policies are removed. Published Workers stay.", confirmLabel: "Uninstall", danger: true }))) return;
     setBusy(p.id);
     try {

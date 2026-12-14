@@ -19,7 +19,7 @@ export function Banners() {
     } catch {
       // storage unavailable
     }
-    if (isLive()) get<{ data: Announcement[] }>("/announcements").then((r) => setItems(r.data), () => {});
+    get<{ data: Announcement[] }>("/announcements").then((r) => setItems(r.data), () => {});
   }, []);
   const dismiss = (id: string) => {
     const next = [...dismissed, id].slice(-50);

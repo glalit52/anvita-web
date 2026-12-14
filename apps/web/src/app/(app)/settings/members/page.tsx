@@ -53,7 +53,7 @@ function InviteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogTitle>Invite a teammate</DialogTitle>
-        <DialogDescription className="mt-1">They’ll get an email to join Kesar Foods on Anvita. Seats are free — you pay per workspace.</DialogDescription>
+        <DialogDescription className="mt-1">They’ll get an email to join this workspace on Anvita. Seats are free — you pay per workspace.</DialogDescription>
         <form onSubmit={submit} className="mt-5 grid gap-4" noValidate>
           <Field label="Full name" error={nameError}>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Riya Kapoor" autoFocus />
@@ -181,7 +181,7 @@ export default function MembersPage() {
                         >
                           Copy email
                         </DropdownMenuItem>
-                        {isLive() && m.status === "active" && (
+                        {(m.status === "active") && (
                           <DropdownMenuItem
                             onSelect={async () => {
                               if (!(await confirm({ title: `Sign ${m.name} out everywhere?`, description: "All their sessions end immediately (e.g. a lost laptop). They can sign in again.", confirmLabel: "Sign out", danger: true }))) return;

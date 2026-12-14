@@ -18,7 +18,7 @@ export function useBillingInfo() {
   const [info, setInfo] = useState<BillingInfo | null>(null);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const refresh = () => {
-    if (!isLive()) return;
+
     get<BillingInfo>("/billing/providers").then(setInfo).catch(() => {});
     get<{ data: PaymentRow[] }>("/billing/payments").then((r) => setPayments(r.data)).catch(() => {});
   };

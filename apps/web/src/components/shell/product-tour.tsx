@@ -13,7 +13,7 @@ const STEPS: { target: string; title: string; body: string }[] = [
   { target: "/chat", title: "Ask Anvita", body: "Ask questions across your connected apps, get reports and files, and take actions — anything that changes data waits for approval." },
   { target: "/workers", title: "AI Workers", body: "Turn a repeated task into a Worker: start from a template, describe it in plain language, or build the workflow step by step in the Studio." },
   { target: "/approvals", title: "Approvals", body: "Actions your policies flag land here (and in Slack, WhatsApp or email). Approve, edit or reject — Workers continue from where they paused." },
-  { target: "/integrations", title: "Integrations", body: "Connect Gmail, Shopify, HubSpot, Tally and more. Each app has a setup guide; until you connect, Anvita can use sample data." },
+  { target: "/integrations", title: "Integrations", body: "Connect Gmail, Shopify, HubSpot, Tally and more. Open an app to see its credential fields and available sign-in methods." },
   { target: "/settings/members", title: "Settings", body: "Invite your team, set roles and security policies, add channels like a website chat, and manage billing and API keys." },
 ];
 

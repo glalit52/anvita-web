@@ -1,14 +1,10 @@
 "use client";
 
-/**
- * Thin client for the Anvita backend (anvita-ai-worker-backend). Live mode is on when
- * NEXT_PUBLIC_API_URL is set; otherwise the app runs on its local demo store.
- */
-
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
+// An empty production origin supports a same-origin /v1 reverse proxy.
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "")).replace(/\/$/, "");
 
 export function isLive() {
-  return API_URL !== "";
+  return true;
 }
 
 export class ApiError extends Error {

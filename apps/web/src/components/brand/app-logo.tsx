@@ -1,4 +1,4 @@
-import { appById } from "@/lib/mock/apps";
+import { appById } from "@/lib/apps";
 import { cn } from "@/lib/utils";
 
 export function AppLogo({ appId, size = 24, className }: { appId: string; size?: number; className?: string }) {

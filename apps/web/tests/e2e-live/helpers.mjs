@@ -36,7 +36,7 @@ export async function open(t, session) {
   page.on("pageerror", (e) => errors.push(e.message + (process.env.E2E_DEBUG ? ` @ ${page.url()}` : "")));
   t.after(async () => browser.close());
   const go = async (path) => {
-    await page.goto(BASE + path, { waitUntil: "networkidle" });
+    await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(300);
   };
   return { page, go, errors };

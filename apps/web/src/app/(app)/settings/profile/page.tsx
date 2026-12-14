@@ -21,7 +21,6 @@ import { cn } from "@/lib/utils";
 export default function ProfilePage() {
   const profile = useApp((s) => s.profile);
   const updateProfile = useApp((s) => s.updateProfile);
-  const resetDemo = useApp((s) => s.resetDemo);
   const [name, setName] = useState(profile.name);
   const [title, setTitle] = useState(profile.title);
 
@@ -120,34 +119,15 @@ export default function ProfilePage() {
         </SettingRow>
       </Card>
 
-      {isLive() && <NotifyChannels />}
+      {(<NotifyChannels />)}
 
-      {isLive() && (
+      {((
         <Suspense>
           <TwoStepCard />
         </Suspense>
-      )}
+      ))}
 
-      {!isLive() && (
-      <>
-      <h3 className="mb-3 mt-8 text-[15px] font-semibold text-danger">Demo data</h3>
-      <Card className="border-danger/40">
-        <SettingRow title="Reset demo workspace" description="Restore all chats, Workers, approvals, settings and connections to the original sample data. Everything you created in this browser is removed.">
-          <Button
-            variant="danger"
-            onClick={async () => {
-              if (await confirm({ title: "Reset all demo data?", description: "This removes everything you created or changed in this browser.", confirmLabel: "Reset", danger: true })) {
-                resetDemo();
-                toast.success("Demo data restored");
-              }
-            }}
-          >
-            <RotateCcw /> Reset
-          </Button>
-        </SettingRow>
-      </Card>
-      </>
-      )}
+
     </>
   );
 }

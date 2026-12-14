@@ -191,8 +191,7 @@ export default function ChannelsPage() {
   const live = isLive();
   const reload = () => get<{ data: Endpoint[]; voiceProviders: { id: string; label: string }[] }>("/channel-endpoints").then((r) => (setRows(r.data), setVoiceProviders(r.voiceProviders)), () => setRows([]));
   useEffect(() => {
-    if (live) void reload();
-    else setRows([]);
+    void reload();
   }, [live]);
   const workerName = (id: string | null) => (id ? workers.find((w) => w.id === id)?.name ?? "Worker" : "Anvita");
 
@@ -203,7 +202,7 @@ export default function ChannelsPage() {
         {KINDS.map((k) => (
           <button
             key={k.kind}
-            onClick={() => (live ? setAdding(k.kind) : toast("Channels are available when Anvita is connected to its API"))}
+            onClick={() => ((setAdding(k.kind)))}
             className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-left transition-colors hover:bg-subtle cursor-pointer"
           >
             <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">

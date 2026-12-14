@@ -100,7 +100,7 @@ export function Builder({ worker }: { worker: Worker }) {
   // Live mode: check the graph as it changes (loops, missing actions, bad expressions…).
   const graphKey = JSON.stringify(nodes.map((n) => [n.id, n.data.node.kind, n.data.node.config, n.data.node.appId])) + JSON.stringify(edges.map((e) => [e.source, e.target, e.label]));
   useEffect(() => {
-    if (!live) return;
+
     const t = setTimeout(() => {
       const g = graph();
       validateGraph(worker.id, g.nodes, g.edges).then((r) => setIssues(r.issues), () => {});
@@ -265,7 +265,7 @@ export function Builder({ worker }: { worker: Worker }) {
           <MiniMap pannable zoomable className="!hidden !rounded-lg !border !border-border md:!block" nodeColor={(n) => nodeMeta[(n as FlowNode).data.node.kind].color} maskColor="color-mix(in srgb, var(--background) 70%, transparent)" />
         </ReactFlow>
         <div className="absolute left-3 top-3 flex gap-2">
-          {live ? (
+          {((
             <>
               <Button
                 size="sm"
@@ -289,11 +289,7 @@ export function Builder({ worker }: { worker: Worker }) {
                 </Button>
               )}
             </>
-          ) : (
-            <Button size="sm" variant="outline" className="shadow-soft" onClick={simulate} disabled={simulating}>
-              <Play /> {simulating ? "Running…" : "Dry run"}
-            </Button>
-          )}
+          ))}
           <Button size="sm" variant="outline" className="shadow-soft lg:hidden" onClick={() => addNode("agent")}>
             + Step
           </Button>
@@ -305,18 +301,18 @@ export function Builder({ worker }: { worker: Worker }) {
         </div>
         <div className="absolute right-3 top-3 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11.5px] text-muted-foreground shadow-soft">
           {nodes.length} steps · {edges.length} connections · {saved === "saving" ? "saving…" : "saved"}
-          {live && (
+          {((
             <button type="button" onClick={() => setPanel("checks")} className={cn("ml-2 font-medium cursor-pointer", issues.some((i) => i.level === "error") ? "text-danger" : issues.length ? "text-saffron" : "text-success")}>
               · {issues.filter((i) => i.level === "error").length ? `${issues.filter((i) => i.level === "error").length} to fix` : issues.length ? `${issues.length} to check` : "ready"}
             </button>
-          )}
+          ))}
         </div>
       </div>
 
       {/* Right panel */}
       <div className="flex w-full shrink-0 flex-col border-t border-border bg-card lg:w-[360px] lg:border-l lg:border-t-0">
         <div className="flex border-b border-border">
-          {(live ? (["autopilot", "inspector", "checks"] as const) : (["autopilot", "inspector"] as const)).map((p) => (
+          {(((["autopilot", "inspector", "checks"] as const))).map((p) => (
             <button
               key={p}
               onClick={() => setPanel(p)}

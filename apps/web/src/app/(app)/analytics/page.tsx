@@ -11,7 +11,14 @@ import { Segmented } from "@/components/ui/tabs";
 import { Select } from "@/components/ui/input";
 import { Table, TD, TH, THead, TR } from "@/components/ui/table";
 import { useApp } from "@/lib/store";
-import { agentShareByTeam, teamMembers, usage90 as demoUsage90, workerTeam, type DailyUsage } from "@/lib/mock/analytics";
+interface DailyUsage {
+  day: string;
+  agent: number;
+  workers: number;
+  voice: number;
+  runs: number;
+  automated: number;
+}
 import { get, isLive } from "@/lib/api";
 import { downloadCSV } from "@/lib/download";
 import { formatCredits } from "@/lib/utils";
@@ -42,13 +49,13 @@ interface Overview {
   byWorker: { workerId: string; name: string; runs: number; succeeded: number; credits: number }[];
 }
 
-/** Live mode: 90 days of real usage, shaped like the demo series. */
-function useLiveUsage(days: number) {
+function useLiveUsage(days: number, workerId: string) {
   const [series, setSeries] = useState<DailyUsage[] | null>(null);
+  const filter = workerId === "all" ? "" : `&workerId=${encodeURIComponent(workerId)}`;
   const [period, setPeriod] = useState<Overview | null>(null);
   useEffect(() => {
-    if (!isLive()) return;
-    get<Overview>("/analytics/overview?days=90")
+
+    get<Overview>(`/analytics/overview?days=90${filter}`)
       .then((o) => {
         const map = new Map(o.byDay.map((d) => [d.day, d]));
         setSeries(
@@ -60,11 +67,11 @@ function useLiveUsage(days: number) {
         );
       })
       .catch(() => setSeries([]));
-  }, []);
+  }, [filter]);
   useEffect(() => {
-    if (!isLive()) return;
-    get<Overview>(`/analytics/overview?days=${days}`).then(setPeriod).catch(() => {});
-  }, [days]);
+
+    get<Overview>(`/analytics/overview?days=${days}${filter}`).then(setPeriod).catch(() => {});
+  }, [days, filter]);
   return { series, period };
 }
 
@@ -75,32 +82,11 @@ export default function AnalyticsPage() {
   const [workerId, setWorkerId] = useState<string>("all");
   const days = Number(range);
   const worker = workers.find((w) => w.id === workerId) ?? null;
-  const liveUsage = useLiveUsage(days);
-  const usage90 = isLive() ? (liveUsage.series ?? []) : demoUsage90;
+  const liveUsage = useLiveUsage(days, workerId);
+  const usage90 = liveUsage.series ?? [];
 
   const activeWorkers = workers.filter((w) => w.runs30d > 0);
-  const totalRuns30 = activeWorkers.reduce((a, w) => a + w.runs30d, 0) || 1;
-  const nonVoiceRuns = activeWorkers.filter((w) => w.interaction !== "voice").reduce((a, w) => a + w.runs30d, 0) || 1;
-
-  // Per-day data for the selected scope (whole workspace or one Worker)
-  const scoped = useMemo(() => {
-    return usage90.map((d) => {
-      if (!worker) return d;
-      const runShare = worker.runs30d / totalRuns30;
-      const isVoice = worker.interaction === "voice";
-      const creditShare = isVoice ? 0 : worker.runs30d / nonVoiceRuns;
-      const automation = worker.automationRate ?? worker.successRate;
-      return {
-        day: d.day,
-        workers: isVoice ? 0 : Math.round(d.workers * creditShare),
-        agent: 0,
-        voice: isVoice ? d.voice : 0,
-        runs: Math.round(d.runs * runShare),
-        automated: automation ? Math.round(automation + (d.automated - 80) * 0.4) : 0,
-      };
-    });
-  }, [worker, totalRuns30, nonVoiceRuns, usage90]);
-
+  const scoped = usage90;
   const data = scoped.slice(-days);
   const prev = scoped.length >= days * 2 ? scoped.slice(-days * 2, -days) : null;
 
@@ -125,29 +111,14 @@ export default function AnalyticsPage() {
 
   const teams = useMemo(() => {
     // Live: attribute Ask Anvita usage to the people who ran it; Workers as one row each.
-    if (isLive()) {
+    {
       const p = liveUsage.period;
       if (!p) return [];
       const people = p.byMember.map((m) => ({ team: m.name, workers: 0, runs: m.runs, hours: Math.round((m.succeeded * 12) / 60), credits: m.credits }));
       const ws = p.byWorker.filter((w) => !worker || w.workerId === worker.id).map((w) => ({ team: `${w.name} (Worker)`, workers: 1, runs: w.runs, hours: Math.round((w.succeeded * 12) / 60), credits: w.credits }));
       return [...(worker ? [] : people), ...ws].sort((a, b) => b.credits - a.credits);
     }
-    const agentCredits = sum(usage90.slice(-days), "agent");
-    const map = new Map<string, { team: string; workers: number; runs: number; hours: number; credits: number }>();
-    for (const t of Object.keys(agentShareByTeam)) map.set(t, { team: t, workers: 0, runs: 0, hours: 0, credits: Math.round(agentCredits * agentShareByTeam[t]) });
-    for (const w of workers) {
-      const t = workerTeam(w);
-      const row = map.get(t) ?? { team: t, workers: 0, runs: 0, hours: 0, credits: 0 };
-      const runs = Math.round((w.runs30d * days) / 30);
-      row.workers += 1;
-      row.runs += runs;
-      row.hours += Math.round((w.hoursSaved30d * days) / 30);
-      row.credits += runs * w.avgCredits;
-      map.set(t, row);
-    }
-    let rows = [...map.values()].filter((r) => r.workers > 0 || r.credits > 0);
-    if (worker) rows = rows.filter((r) => r.team === workerTeam(worker));
-    return rows.sort((a, b) => b.credits - a.credits);
+    return [];
   }, [workers, days, worker, liveUsage.period, usage90]);
 
   const exportCsv = () => {
@@ -199,7 +170,7 @@ export default function AnalyticsPage() {
       ) : (
         <>
           <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="Hours saved" value={`${hoursSaved.toLocaleString("en-IN")} h`} hint={`valued at ₹${((hoursSaved * 500) / 100000).toFixed(2)}L (₹500/h)`} />
+            <Stat label="Estimated hours saved" value={`${hoursSaved.toLocaleString("en-IN")} h`} hint={`valued at ₹${((hoursSaved * 500) / 100000).toFixed(2)}L (₹500/h)`} />
             <Stat label="Cost per task" value={`₹${costPerTask.toFixed(2)}`} delta={pctDelta(costPerTask, prevCost, true)} hint="vs ₹38 human baseline" />
             <Stat label="Automation rate" value={`${avgAuto(data).toFixed(0)}%`} delta={prev ? { value: `${avgAuto(data) - avgAuto(prev) >= 0 ? "+" : "−"}${Math.abs(avgAuto(data) - avgAuto(prev)).toFixed(1)} pts`, positive: avgAuto(data) >= avgAuto(prev) } : undefined} hint="no human involved" />
             <Stat label="Credits used" value={formatCredits(totalCredits)} delta={pctDelta(totalCredits, prev ? credits(prev) : null, true)} hint={`${totalRuns.toLocaleString("en-IN")} runs in ${days} days`} />
@@ -343,13 +314,13 @@ export default function AnalyticsPage() {
 
           <Card className="mt-6">
             <CardHeader>
-              <CardTitle>{isLive() ? "By person & Worker" : "By team"} · {days} days</CardTitle>
-              <p className="text-[12.5px] text-muted-foreground">{isLive() ? "Ask Anvita usage by the person who ran it, plus each Worker's runs" : "Worker runs plus Ask Anvita usage attributed to each team"}</p>
+              <CardTitle>{("By person & Worker")} · {days} days</CardTitle>
+              <p className="text-[12.5px] text-muted-foreground">{("Ask Anvita usage by the person who ran it, plus each Worker's runs")}</p>
             </CardHeader>
             <Table>
               <THead>
                 <tr>
-                  <TH>{isLive() ? "Person / Worker" : "Team"}</TH>
+                  <TH>{("Person / Worker")}</TH>
                   <TH className="text-right">Members</TH>
                   <TH className="text-right">Workers</TH>
                   <TH className="text-right">Runs</TH>
@@ -362,7 +333,7 @@ export default function AnalyticsPage() {
                 {teams.map((t) => (
                   <TR key={t.team}>
                     <TD className="font-medium">{t.team}</TD>
-                    <TD className="text-right tabular-nums">{isLive() ? (t.workers ? "—" : 1) : (teamMembers[t.team] ?? "—")}</TD>
+                    <TD className="text-right tabular-nums">{t.workers ? "—" : 1}</TD>
                     <TD className="text-right tabular-nums">{t.workers}</TD>
                     <TD className="text-right tabular-nums">{t.runs.toLocaleString("en-IN")}</TD>
                     <TD className="text-right tabular-nums">{t.hours.toLocaleString("en-IN")} h</TD>

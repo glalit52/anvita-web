@@ -11,7 +11,7 @@ import { TemplatesGrid } from "@/components/workers/templates-grid";
 import { AppLogo } from "@/components/brand/app-logo";
 import { useApp } from "@/lib/store";
 import { toast } from "sonner";
-import { blankWorker, guessApps, workerFromDescription, workerFromThread } from "@/components/workers/factory";
+import { guessApps } from "@/components/workers/factory";
 import { clientId, isLive } from "@/lib/api";
 import { createWorkerVia, draftWorker } from "@/lib/backend";
 import type { Worker } from "@/lib/types";
@@ -38,81 +38,44 @@ const suggestionText: Record<string, string> = {
   "3": "Every Monday, chase overdue B2B invoices on WhatsApp with a Razorpay UPI pay link; ask for approval before sending to invoices above ₹1 lakh.",
 };
 
-function buildStepsFor(w: Worker | null) {
-  const apps = w?.apps.length ? w.apps.join(", ") : "your apps";
-  const approvals = w?.nodes.filter((n) => n.kind === "approval").length ?? 0;
-  return [
-    "Understanding the process",
-    `Choosing apps: ${apps}`,
-    `Designing ${w?.nodes.length ?? 0}-step workflow with ${approvals} approval${approvals === 1 ? "" : "s"}`,
-    "Creating knowledge base slots",
-    "Writing test cases from your description",
-    "Applying workspace policies & budgets",
-  ];
-}
-
 function NewWorkerInner() {
   const params = useSearchParams();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>((params.get("mode") as Mode) || "describe");
   const [text, setText] = useState(params.get("prompt") ? params.get("prompt")! : params.get("from") === "suggestion" ? (suggestionText[params.get("s") ?? "1"] ?? suggestionText["1"]) : "");
-  const [building, setBuilding] = useState(-1);
+  const [building, setBuilding] = useState(false);
   const [draft, setDraft] = useState<Worker | null>(null);
   const threads = useApp((s) => s.threads);
   const addWorker = useApp((s) => s.addWorker);
   const owner = useApp((s) => s.profile.name);
-  const buildSteps = buildStepsFor(draft);
   const liveApps = guessApps(text);
 
   const generate = async () => {
-    let w = workerFromDescription(text, owner);
-    if (isLive()) {
-      // The server drafts the graph with real, runnable actions.
-      try {
-        w = { ...(await draftWorker(text)), id: clientId("w"), owner };
-      } catch (e) {
-        toast.error((e as Error).message);
-        return;
-      }
-    }
-    setDraft(w);
-    for (let i = 0; i <= 6; i++) {
-      setBuilding(i);
-      await sleep(550);
+    setBuilding(true);
+    setDraft(null);
+    try {
+      setDraft(await draftWorker(text));
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBuilding(false);
     }
   };
 
-  const openDraft = () => {
-    if (!draft) return;
-    addWorker(draft);
-    toast.success(`Draft “${draft.name}” saved`);
-    router.push(`/workers/${draft.id}?autopilot=1`);
-  };
-
-  const fromThread = async (id: string) => {
-    const t = threads.find((x) => x.id === id);
-    if (!t) return;
-    if (isLive()) {
-      try {
-        const wid = await createWorkerVia({ from: "thread", threadId: t.id, name: t.title });
-        toast.success(`Compiled “${t.title}” into a Worker`);
-        router.push(`/workers/${wid}?autopilot=1`);
-      } catch (e) {
-        toast.error((e as Error).message);
-      }
-      return;
+  const create = async (body: Parameters<typeof createWorkerVia>[0]) => {
+    setBuilding(true);
+    try {
+      const id = await createWorkerVia(body);
+      router.push(`/workers/${id}`);
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setBuilding(false);
     }
-    const w = workerFromThread(t, owner);
-    addWorker(w);
-    toast.success(`Compiled “${t.title}” into a Worker`);
-    router.push(`/workers/${w.id}?autopilot=1`);
   };
-
-  const fromBlank = () => {
-    const w = blankWorker(owner);
-    addWorker(w);
-    router.push(`/workers/${w.id}`);
-  };
+  const openDraft = () => create({ from: "description", description: text });
+  const fromThread = (id: string) => create({ from: "thread", threadId: id });
+  const fromBlank = () => create({ from: "blank" });
 
   return (
     <PageContainer className="max-w-5xl">
@@ -151,13 +114,10 @@ function NewWorkerInner() {
             </Badge>
           </div>
           <Textarea
-            value={text}
+            disabled={building} value={text}
             onChange={(e) => {
               setText(e.target.value);
-              if (building >= 0) {
-                setBuilding(-1);
-                setDraft(null);
-              }
+              setDraft(null);
             }}
             rows={5} className="mt-3 text-[14px]" placeholder="What should this Worker do? When should it run? What needs human approval?" />
           {liveApps.length > 0 && (
@@ -171,24 +131,13 @@ function NewWorkerInner() {
           <div className="mt-3 flex flex-col gap-2">
             <p className="text-[12px] text-muted-foreground">Examples</p>
             {examples.map((ex) => (
-              <button key={ex} onClick={() => setText(ex)} className="rounded-lg border border-border bg-subtle px-3 py-2 text-left text-[12.5px] text-muted-foreground transition-colors hover:text-foreground cursor-pointer">
+              <button key={ex} disabled={building} onClick={() => { setText(ex); setDraft(null); }} className="rounded-lg border border-border bg-subtle px-3 py-2 text-left text-[12.5px] text-muted-foreground transition-colors hover:text-foreground cursor-pointer">
                 {ex}
               </button>
             ))}
           </div>
 
-          {building >= 0 && (
-            <div className="mt-5 rounded-xl border border-border bg-subtle p-4">
-              <p className="mb-2 text-[13px] font-medium">Autopilot is building your Worker…</p>
-              <ol className="flex flex-col gap-1.5">
-                {buildSteps.map((s, i) => (
-                  <li key={s} className={cn("flex items-center gap-2 text-[13px]", i > building && "text-muted-foreground/60")}>
-                    {i < building ? <Check className="size-4 text-success" /> : i === building ? <Loader2 className="size-4 animate-spin text-primary" /> : <span className="size-4 rounded-full border border-border" />}
-                    {s}
-                  </li>
-                ))}
-              </ol>
-              {building >= buildSteps.length && (
+          {draft && (
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   <div className="flex items-center gap-1.5">
                     {draft?.apps.map((a) => (
@@ -198,17 +147,14 @@ function NewWorkerInner() {
                   <span className="text-[13px] text-muted-foreground">
                     “{draft?.name}” · {draft?.nodes.length} steps
                   </span>
-                  <Button className="ml-auto" onClick={openDraft}>
+                  <Button className="ml-auto" disabled={building} onClick={openDraft}>
                     Open draft in Studio
                   </Button>
                 </div>
-              )}
-            </div>
           )}
-
           <div className="mt-5 flex justify-end">
-            <Button onClick={generate} disabled={!text.trim() || (building >= 0 && building < buildSteps.length)}>
-              <Wand2 /> Generate Worker
+            <Button onClick={generate} disabled={!text.trim() || building}>
+              <Wand2 /> {building ? "Working…" : "Generate Worker"}
             </Button>
           </div>
         </div>

@@ -175,7 +175,7 @@ export default function ModelsPage() {
   const [keyOpen, setKeyOpen] = useState(false);
   const reload = () => get<LiveModels>("/models").then(setInfo, () => {});
   useEffect(() => {
-    if (live) void reload();
+    void reload();
   }, [live]);
   const [keysJson, setKeysJson] = useSetting<string>("models.byoKeys", "[]");
   const [routing, setRouting] = useSetting<string>("models.routing", "balanced");
@@ -193,7 +193,7 @@ export default function ModelsPage() {
         {tiers.map((t) => (
           <TierCard key={t.id} t={t} live={info?.tiers.find((x) => x.id === t.id)} />
         ))}
-        {live ? (
+        {((
           <Card className="p-4" data-testid="byo-key">
             <div className="flex items-center justify-between">
               <div>
@@ -231,44 +231,7 @@ export default function ModelsPage() {
               <p className="mt-3 text-[12.5px] text-muted-foreground">{info?.provider === "scripted" ? "This server runs the offline demo model — add a key to use Claude." : "Using Anvita-managed Claude models."} Other providers (Bedrock, Vertex) can be added by your developers in the model router.</p>
             )}
           </Card>
-        ) : (
-        <Card className="p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[14px] font-semibold">Bring your own</p>
-              <p className="text-[12.5px] text-muted-foreground">Bedrock, Vertex, Azure OpenAI or vLLM</p>
-            </div>
-            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-              <KeyRound /> Add key
-            </Button>
-          </div>
-          <div className="mt-3 flex flex-col gap-2">
-            {keys.length === 0 && <p className="text-[12.5px] text-muted-foreground">For residency or air-gapped needs. No keys added.</p>}
-            {keys.map((k, i) => (
-              <div key={i} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-[12.5px]">
-                <Badge variant="success">
-                  <Check /> Connected
-                </Badge>
-                <span className="flex-1 truncate">
-                  {k.provider} · <span className="font-mono">••••{k.last4}</span> · {k.region}
-                </span>
-                <button
-                  aria-label={`Remove ${k.provider} key`}
-                  className="rounded p-1 text-muted-foreground hover:text-danger cursor-pointer"
-                  onClick={async () => {
-                    if (await confirm({ title: `Remove ${k.provider} key?`, description: "Steps that use it fall back to Anvita-managed models.", confirmLabel: "Remove", danger: true })) {
-                      setKeysJson(JSON.stringify(keys.filter((_, j) => j !== i)));
-                      log("model.key.removed", k.provider);
-                    }
-                  }}
-                >
-                  <Trash2 className="size-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </Card>
-        )}
+        ))}
       </div>
       <Card className="mt-6">
         <SettingRow title="Routing strategy" description="How AnvitaFusion picks a model when a step is set to Auto">
@@ -278,14 +241,9 @@ export default function ModelsPage() {
             <option value="quality">Highest quality (Precise model for chat & Workers)</option>
           </Select>
         </SettingRow>
-        <SettingRow title="Fallback model" description={live ? "If Claude declines a request, retry it on another model in the same call" : "Retry on another allowed model in the same region if the primary is unavailable"}>
+        <SettingRow title="Fallback model" description={("If Claude declines a request, retry it on another model in the same call")}>
           <Switch checked={fallback} onCheckedChange={(v) => { setFallback(v); toast.success("Saved"); }} aria-label="Fallback on outage" />
         </SettingRow>
-        {!live && (
-          <SettingRow title="Region pinning" description="Only call model endpoints hosted in the workspace's region">
-            <Switch checked={pin} onCheckedChange={(v) => { setPin(v); toast.success("Saved"); log("models.region_pinning", v ? "on" : "off"); }} aria-label="Region pinning" />
-          </SettingRow>
-        )}
         <SettingRow title="Web browsing" description="Allow Anvita to search and read public websites">
           <Switch checked={web} onCheckedChange={(v) => { setWeb(v); toast.success("Saved"); }} aria-label="Web browsing" />
         </SettingRow>

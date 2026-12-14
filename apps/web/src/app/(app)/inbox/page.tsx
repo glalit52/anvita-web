@@ -15,12 +15,6 @@ import { cn } from "@/lib/utils";
 
 const sentimentTone = { negative: "danger", neutral: "default", positive: "success" } as const;
 
-const suggestions: Record<string, string> = {
-  c1: "Hi Meera, this is Rahul from Kesar Foods. I've approved your full refund of ₹6,499 — you'll see it in 3–5 working days (UPI refunds are usually instant). So sorry about the boxes! 🙏",
-  c2: "Arjun ji, main IT team se Anita bol rahi hoon. Aapki identity verify karne ke liye kripya apna employee ID aur manager ka naam batayein — phir main MFA reset kar dungi.",
-  c3: "Hi Sana! Aman from Kesar Foods corporate gifting here. We can do 250 custom-branded hampers by 5 Nov. Could you share your logo and preferred budget per box? I'll send a quote within the hour.",
-};
-
 function ChannelIcon({ c, size = 30 }: { c: InboxConversation; size?: number }) {
   if (c.channel === "whatsapp") return <AppLogo appId="whatsapp" size={size} />;
   return (
@@ -207,7 +201,7 @@ export default function InboxPage() {
                       aria-label="Reply"
                       className="min-w-0 flex-1 bg-transparent px-2 text-[13.5px] outline-none"
                     />
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(suggestions[c.id] ?? `Hi ${c.customer.split(" ")[0]}, thanks for your patience — I'm looking into this now.`)}>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(`Hi ${c.customer.split(" ")[0]}, thanks for your patience — I'm looking into this now.`)}>
                       <Sparkles /> Suggest
                     </Button>
                     <Button type="submit" size="icon-sm" aria-label="Send" disabled={!draft.trim()}>

@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { AppLogo } from "@/components/brand/app-logo";
 import { useApp } from "@/lib/store";
 import { registerFile } from "@/lib/backend";
-import { appById } from "@/lib/mock/apps";
+import { appById } from "@/lib/apps";
 import { formatBytes } from "@/lib/download";
 import { useT } from "@/lib/i18n";
 import type { Artifact } from "@/lib/types";

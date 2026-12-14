@@ -15,8 +15,7 @@ import { Field } from "@/components/settings/field";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-/** The API this app talks to (live mode), or the hosted default shown in the demo. */
-const apiBase = () => (API_URL || "https://api.anvita.ai").replace(/\/$/, "");
+const apiBase = () => (API_URL || (typeof window === "undefined" ? "" : window.location.origin)).replace(/\/$/, "");
 
 const curl = (base: string) => `curl ${base}/v1/workers/<worker id>/runs \\
   -H "Authorization: Bearer $ANVITA_API_KEY" \\

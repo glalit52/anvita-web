@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AppLogo } from "@/components/brand/app-logo";
 import { useApp, useSetting } from "@/lib/store";
-import { appById } from "@/lib/mock/apps";
+import { appById } from "@/lib/apps";
 import { cn } from "@/lib/utils";
 import { ApprovalPreview } from "./approval-preview";
 

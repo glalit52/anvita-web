@@ -5,7 +5,7 @@ import { API, apiCall, open, signup } from "./helpers.mjs";
 
 /** Live-mode integrations: API-key connections, MCP servers, billing, SSO landing and analytics. */
 
-test("integrations: connect with an API key (verified by the server) and with sample data", async (t) => {
+test("integrations: connect with an API key (verified by the server) and reject credentialless connections", async (t) => {
   const s = await signup();
   const { page, go, errors } = await open(t, s);
   await go("/integrations");
@@ -15,7 +15,6 @@ test("integrations: connect with an API key (verified by the server) and with sa
   const card = page.locator("div", { has: page.getByText("Stripe", { exact: true }) }).filter({ has: page.getByRole("button", { name: "Connect" }) }).last();
   await card.getByRole("button", { name: "Connect" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("radio", { name: "API key" }).or(dialog.getByRole("button", { name: "API key" })).first().click();
   await dialog.getByLabel("Secret key").fill("rk_test_example");
   await dialog.getByRole("button", { name: /Verify & connect/ }).click();
   // The server tries Stripe for real: either it's unreachable from this sandbox (saved with an error) or the key is rejected.
@@ -26,10 +25,8 @@ test("integrations: connect with an API key (verified by the server) and with sa
   assert.ok((stripe && stripe.mode === "live" && stripe.hasCredentials) || /rejected|stripe/i.test(alert ?? ""), `stripe connected or rejected (${alert})`);
   if (await dialog.isVisible()) await dialog.getByRole("button", { name: "Cancel" }).click();
 
-  // Sample data path for an app without a live connector.
-  await apiCall(s, "POST", "/connections", { appId: "tally" });
-  await go("/integrations");
-  await page.getByText("Sample data").first().waitFor();
+  const rejected = await apiCall(s, "POST", "/connections", { appId: "tally" });
+  assert.match(rejected.error.message, /credential|OAuth/i);
   assert.deepEqual(errors, []);
 });
 
@@ -60,7 +57,6 @@ test("MCP: add a server, discover its tools and let the agent call one", async (
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name").fill("Inventory");
   await dialog.getByLabel("Server URL").fill(url);
-  await dialog.getByRole("radio", { name: "None" }).or(dialog.getByRole("button", { name: "None" })).first().click();
   await dialog.getByRole("button", { name: /Connect & add/ }).click();
   await page.getByText(/Inventory added — 1 tools/).waitFor({ timeout: 10000 });
 

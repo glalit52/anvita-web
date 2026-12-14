@@ -511,14 +511,11 @@ export function installLiveActions() {
       const body = pick(p, ["name", "title", "language", "timezone", "approvalChannel", "digest", "quietHours"]);
       if (Object.keys(body).length) void sync(() => patch("/me", body), load.me);
     },
-    resetDemo: () => {
-      void hydrate();
-    },
   });
 }
 
 /** Create a Worker on the server from a template, a description or a chat thread; returns its id. */
-export async function createWorkerVia(body: { from: "template"; templateId: string } | { from: "description"; description: string } | { from: "thread"; threadId: string; name?: string }) {
+export async function createWorkerVia(body: { from: "blank" } | { from: "template"; templateId: string } | { from: "description"; description: string } | { from: "thread"; threadId: string; name?: string }) {
   const id = clientWorkerId();
   const w = await post("/workers", { id, ...body });
   applyWorker(w);

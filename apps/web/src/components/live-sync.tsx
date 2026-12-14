@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { ApiError, getSession, isLive } from "@/lib/api";
 import { connectEvents, disconnectEvents, flushBufferedEvents, hydrate, installLiveActions, load } from "@/lib/backend";
 import { useApp } from "@/lib/store";
-import { appById } from "@/lib/mock/apps";
+import { appById } from "@/lib/apps";
 
 const PUBLIC = [/^\/$/, /^\/login/, /^\/invite\//, /^\/auth\//];
 let installed = false;
@@ -28,7 +28,7 @@ export function LiveSync() {
   const loadedFor = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!isLive()) return;
+
     if (!installed) {
       installLiveActions();
       installed = true;
@@ -51,7 +51,7 @@ export function LiveSync() {
   }, [router]);
 
   useEffect(() => {
-    if (!isLive() || PUBLIC.some((re) => re.test(pathname))) return;
+    if ((PUBLIC.some((re) => re.test(pathname)))) return;
     const s = getSession();
     if (!s) {
       router.replace(`/login?next=${encodeURIComponent(pathname)}`);
@@ -78,7 +78,7 @@ export function LiveSync() {
 
   // Results of redirects back from OAuth providers.
   useEffect(() => {
-    if (!isLive()) return;
+
     const q = new URLSearchParams(window.location.search);
     const connected = q.get("connected");
     const error = q.get("connect_error");

@@ -11,7 +11,7 @@ import { Select } from "@/components/ui/input";
 import { confirm } from "@/components/ui/confirm";
 import { ApprovalCard } from "@/components/approvals/approval-card";
 import { useApp } from "@/lib/store";
-import { appById } from "@/lib/mock/apps";
+import { appById } from "@/lib/apps";
 
 export default function ApprovalsPage() {
   const approvals = useApp((s) => s.approvals);

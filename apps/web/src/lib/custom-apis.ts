@@ -34,7 +34,7 @@ export async function reloadCustomApis() {
 export function useCustomApis(): CustomApi[] {
   const [list, setList] = useState<CustomApi[]>(cache);
   useEffect(() => {
-    if (!isLive()) return;
+
     listeners.add(setList);
     void reloadCustomApis().catch(() => {});
     return () => void listeners.delete(setList);

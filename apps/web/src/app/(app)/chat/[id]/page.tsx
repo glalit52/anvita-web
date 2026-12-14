@@ -44,7 +44,7 @@ export default function ThreadPage() {
   // Live mode: the thread list has no messages; fetch this conversation's history.
   const liveReady = useApp((s) => s.liveReady);
   useEffect(() => {
-    if (isLive() && liveReady) void loadThread(id);
+    if ((liveReady)) void loadThread(id);
   }, [id, liveReady]);
 
   if (!thread && !hydrated)
@@ -145,7 +145,7 @@ export default function ThreadPage() {
         <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-thin">
           <div className="mx-auto flex max-w-3xl flex-col gap-7 px-4 py-6 md:px-6">
             {thread.messages.length === 0 && (
-              <p className="py-20 text-center text-[13px] text-muted-foreground">This is an archived demo chat. Ask something below to continue.</p>
+              <p className="py-20 text-center text-[13px] text-muted-foreground">Send a message to continue this conversation.</p>
             )}
             {thread.messages.map((m) => (
               <Message key={m.id} message={m} threadId={thread.id} onSuggestion={(s) => runAgent(thread.id, s)} />

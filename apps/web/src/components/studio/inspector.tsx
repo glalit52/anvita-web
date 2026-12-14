@@ -6,7 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AppLogo } from "@/components/brand/app-logo";
-import { apps } from "@/lib/mock/apps";
+import { apps } from "@/lib/apps";
 import { isLive } from "@/lib/api";
 import { useApp } from "@/lib/store";
 import type { CatalogAction, Issue, WorkflowCatalog } from "@/lib/workflow";
@@ -343,7 +343,7 @@ export function Inspector({ node, onChange, onDelete, issues = [], catalog = nul
               </Select>
             </Field>
             <Field label="Output schema" hint="JSON template or field names. Validated on every run; retries on mismatch. Leave empty for a text answer.">
-              <Textarea rows={4} className="font-mono text-[12px]" value={str("output", live ? "" : DEFAULT_SCHEMA)} onChange={(e) => set("output", e.target.value || undefined)} placeholder='{"field": "a | b", "optional": "string?"}' />
+              <Textarea rows={4} className="font-mono text-[12px]" value={str("output", (""))} onChange={(e) => set("output", e.target.value || undefined)} placeholder='{"field": "a | b", "optional": "string?"}' />
             </Field>
             {node.kind === "agent" && (
               <div className="flex items-center justify-between rounded-lg border border-border p-3">
@@ -412,8 +412,8 @@ export function Inspector({ node, onChange, onDelete, issues = [], catalog = nul
                 <option value="javascript">JavaScript (Node 22)</option>
               </Select>
             </Field>
-            <Field label={str("file", str("language", "python") === "javascript" ? "step.js" : "step.py")} hint={live ? <>{CODE_HINT} Leave empty and AI writes the code at run time.</> : "Runs in your workspace sandbox. No AI cost."}>
-              <Textarea rows={14} spellCheck={false} className="bg-[#0f1020] font-mono text-[11.5px] leading-relaxed text-[#d6d7f5]" value={str("code", live ? "" : sampleCode)} onChange={(e) => set("code", e.target.value)} aria-label="Code" />
+            <Field label={str("file", str("language", "python") === "javascript" ? "step.js" : "step.py")} hint={(<>{CODE_HINT} Leave empty and AI writes the code at run time.</>)}>
+              <Textarea rows={14} spellCheck={false} className="bg-[#0f1020] font-mono text-[11.5px] leading-relaxed text-[#d6d7f5]" value={str("code", (""))} onChange={(e) => set("code", e.target.value)} aria-label="Code" />
             </Field>
           </>
         )}

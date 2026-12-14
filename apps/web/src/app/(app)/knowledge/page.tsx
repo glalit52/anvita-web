@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { BookOpen, FileText, Loader2, Pencil, Plus, RefreshCw, Search, Trash2, TriangleAlert, Upload, X } from "lucide-react";
 import { PageContainer } from "@/components/shell/app-shell";
@@ -14,61 +14,14 @@ import { AddSourceDialog, KbFormDialog } from "@/components/knowledge/dialogs";
 import { SearchStatus } from "@/components/knowledge/search-status";
 import { useApp } from "@/lib/store";
 import type { KnowledgeBase } from "@/lib/types";
-import { cn, sleep } from "@/lib/utils";
+import { post } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 interface Hit {
   doc: string;
   where: string;
   score: number;
   text: string;
-}
-
-const curated: Record<string, { q: string; hits: Hit[] }> = {
-  "kb-help": {
-    q: "Can a customer get a refund for a damaged box?",
-    hits: [
-      { doc: "Returns & Refunds Policy.pdf", where: "Page 2 · §3.1", score: 0.92, text: "Customers may request a return or refund within **7 days of delivery** for items that arrive damaged, defective or incorrect. Photo evidence is required for damaged goods." },
-      { doc: "help.kesarfoods.in/returns", where: "“How do refunds work?”", score: 0.87, text: "Refunds are issued to the original payment method within **3–5 working days**. UPI refunds are usually instant." },
-      { doc: "Support SOP.pdf", where: "Page 4 · Approvals", score: 0.81, text: "Refunds above **₹5,000** require approval by the support lead before processing." },
-    ],
-  },
-  "kb-catalog": {
-    q: "Is Kaju Katli gluten free?",
-    hits: [
-      { doc: "Kaju Katli 500g (SKU KK-500)", where: "Ingredients & allergens", score: 0.94, text: "Ingredients: cashew, sugar, ghee, silver leaf. **Gluten free.** Contains tree nuts and milk." },
-      { doc: "Diwali Gift Box — Assorted", where: "Allergens", score: 0.79, text: "Contains wheat (Soan Papdi), tree nuts and milk. **Not gluten free.**" },
-    ],
-  },
-  "kb-handbook": {
-    q: "How many casual leaves do I get?",
-    hits: [
-      { doc: "Leave Policy", where: "Notion / People › Leave", score: 0.93, text: "Full-time employees get **12 casual leaves** and 12 sick leaves per calendar year, pro-rated for joiners." },
-      { doc: "Holiday Calendar 2026", where: "Notion / People", score: 0.71, text: "Diwali (8–9 Nov) and Pongal are company holidays in all locations." },
-    ],
-  },
-  "kb-finance": {
-    q: "What is the approval matrix for vendor payments?",
-    hits: [
-      { doc: "AP Approval Matrix.xlsx", where: "Sheet 1", score: 0.9, text: "Payments up to **₹1,00,000**: Finance lead. Above ₹1,00,000: Finance lead **and** founder." },
-      { doc: "GST SOP.docx", where: "§2 · ITC claims", score: 0.76, text: "Claim ITC only for invoices reflected in **GSTR-2B** for the period." },
-    ],
-  },
-};
-
-function hitsFor(kb: KnowledgeBase, q: string): Hit[] {
-  if (kb.docs === 0 && kb.sources.every((s) => s.status !== "synced")) return [];
-  const c = curated[kb.id];
-  if (c) return c.hits;
-  const words = q.split(/\s+/).filter((w) => w.length > 3).slice(0, 2);
-  return kb.sources
-    .filter((s) => s.status === "synced")
-    .slice(0, 3)
-    .map((s, i) => ({
-      doc: s.label,
-      where: `Passage ${i * 3 + 2}`,
-      score: 0.88 - i * 0.07,
-      text: `…relevant passage from ${s.label} mentioning ${words.length ? words.map((w) => `**${w}**`).join(" and ") : "your question"}, with the surrounding context Anvita would cite in an answer…`,
-    }));
 }
 
 function highlight(text: string) {
@@ -96,33 +49,15 @@ export default function KnowledgePage() {
   const [results, setResults] = useState<Hit[]>([]);
 
   const kb = kbs.find((k) => k.id === selectedId) ?? kbs[0];
-  const query = q ?? (kb ? curated[kb.id]?.q ?? "" : "");
+  const query = q ?? "";
+  const searchId = useRef(0);
 
   const select = (id: string) => {
+    searchId.current++;
     setSelectedId(id);
     setQ(null);
     setState("idle");
     setResults([]);
-  };
-
-  const syncSource = async (label: string) => {
-    if (!kb) return;
-    const id = kb.id;
-    update(id, { sources: kb.sources.map((s) => (s.label === label ? { ...s, status: "syncing", lastSync: "syncing…" } : s)) });
-    await sleep(1800);
-    const fresh = useApp.getState().knowledgeBases.find((k) => k.id === id);
-    if (!fresh) return;
-    useApp.getState().updateKnowledgeBase(id, { sources: fresh.sources.map((s) => (s.label === label ? { ...s, status: "synced", lastSync: "just now" } : s)), updatedAt: "just now" });
-    toast.success(`${label} synced`);
-  };
-
-  const removeSource = async (label: string) => {
-    if (!kb) return;
-    if (!(await confirm({ title: `Remove ${label}?`, description: "Its documents will be removed from this knowledge base. Workers will stop citing them.", confirmLabel: "Remove", danger: true }))) return;
-    const src = kb.sources.find((s) => s.label === label);
-    const sources = kb.sources.filter((s) => s.label !== label);
-    update(kb.id, { sources, docs: sources.reduce((a, s) => a + s.docs, 0), chunks: Math.max(0, kb.chunks - (src?.docs ?? 0) * 14) });
-    toast(`${label} removed`);
   };
 
   const deleteKb = async () => {
@@ -143,7 +78,7 @@ export default function KnowledgePage() {
     <PageContainer>
       <PageHeader
         title="Knowledge"
-        description="Sources Anvita and your Workers search to answer with citations. Permissions from the source are respected."
+        description="Sources Anvita and your Workers search to answer with citations. "
         actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus /> New knowledge base
@@ -154,7 +89,7 @@ export default function KnowledgePage() {
 
       {!kb ? (
         <div className="mt-6">
-          <EmptyState icon={<BookOpen />} title="No knowledge bases yet" description="Create one and add Drive folders, Notion pages, websites or files. Workers answer from them with citations." action={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus /> New knowledge base</Button>} />
+          <EmptyState icon={<BookOpen />} title="No knowledge bases yet" description="Create one and upload text documents. Workers answer from them with citations." action={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus /> New knowledge base</Button>} />
         </div>
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-[320px_1fr]">
@@ -204,7 +139,7 @@ export default function KnowledgePage() {
               <CardContent className="flex flex-col gap-2">
                 {kb.sources.length === 0 && (
                   <button onClick={() => setSourceOpen(true)} className="rounded-xl border border-dashed border-border p-6 text-center text-[13px] text-muted-foreground hover:border-primary/40 hover:text-foreground cursor-pointer">
-                    No sources yet — add a Drive folder, Notion page, website or upload files.
+                    Upload documents to this knowledge base.
                   </button>
                 )}
                 {kb.sources.map((s) => (
@@ -213,24 +148,18 @@ export default function KnowledgePage() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13.5px] font-medium">{s.label}</p>
                       <p className="text-[12px] text-muted-foreground">
-                        {s.docs} documents · last sync {s.lastSync} · auto-sync every 6 h
+                        {s.docs} documents · last sync {s.lastSync}
                       </p>
                     </div>
                     <Badge variant={s.status === "synced" ? "success" : s.status === "syncing" ? "info" : "danger"}>{s.status}</Badge>
-                    <Button size="icon-sm" variant="ghost" aria-label={`Sync ${s.label} now`} disabled={s.status === "syncing"} onClick={() => syncSource(s.label)}>
-                      <RefreshCw className={cn(s.status === "syncing" && "animate-spin")} />
-                    </Button>
-                    <Button size="icon-sm" variant="ghost" aria-label={`Remove ${s.label}`} className="hover:text-danger" onClick={() => removeSource(s.label)}>
-                      <X />
-                    </Button>
                   </div>
                 ))}
                 {kb.sources.some((s) => s.status === "error") && (
                   <div className="flex items-start gap-2 rounded-xl bg-danger-soft p-3 text-[13px]">
                     <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" />
                     <div>
-                      <p className="font-medium">Sync failed — the folder permission was revoked</p>
-                      <p className="text-muted-foreground">Re-share the folder with the Anvita service account, then press sync to retry.</p>
+                      <p className="font-medium">Source sync failed</p>
+                      <p className="text-muted-foreground">Check the source account and its permissions.</p>
                     </div>
                   </div>
                 )}
@@ -249,9 +178,17 @@ export default function KnowledgePage() {
                     e.preventDefault();
                     if (!query.trim()) return;
                     setState("loading");
-                    await sleep(800);
-                    setResults(hitsFor(kb, query));
-                    setState("done");
+                    const request = ++searchId.current;
+                    try {
+                      const hits = await post<{ data: { title: string; content: string; score: number; chunkId: string }[] }>("/knowledge/search", { query, kbIds: [kb.id] });
+                      if (request !== searchId.current) return;
+                      setResults(hits.data.map((hit) => ({ doc: hit.title, where: hit.chunkId, score: hit.score, text: hit.content })));
+                      setState("done");
+                    } catch (err) {
+                      if (request !== searchId.current) return;
+                      setState("idle");
+                      toast.error(err instanceof Error ? err.message : "Search failed");
+                    }
                   }}
                 >
                   <div className="relative flex-1">

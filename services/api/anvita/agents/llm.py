@@ -190,6 +190,8 @@ class MockProvider:
 
 def get_provider() -> Provider:
     if get_settings().llm_provider == "mock":
+        if get_settings().env != "test":
+            raise RuntimeError("The mock model is available only in automated tests")
         return MockProvider()
     return AnthropicProvider()
 

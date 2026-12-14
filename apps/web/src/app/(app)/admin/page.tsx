@@ -54,7 +54,7 @@ export default function AdminPage() {
   const [tenant, setTenant] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!live) return setMe("denied");
+
     get<Me>("/admin/me").then(setMe, (e: ApiError) => {
       setMe("denied");
       if (e.code === "mfa_required") toast.error("Platform staff must sign in with 2-step verification. Set it up under Settings → Profile, then sign in again.");
@@ -65,7 +65,7 @@ export default function AdminPage() {
   if (me === "denied")
     return (
       <PageContainer>
-        <EmptyState icon={<ShieldCheck />} title="Platform console" description={live ? "This area is for Anvita platform staff signed in with 2-step verification." : "The platform console needs Anvita's API."} />
+        <EmptyState icon={<ShieldCheck />} title="Platform console" description={("This area is for Anvita platform staff signed in with 2-step verification.")} />
       </PageContainer>
     );
 

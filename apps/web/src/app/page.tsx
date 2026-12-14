@@ -17,7 +17,7 @@ const features = [
   { icon: PauseCircle, title: "Approvals built in", text: "Sends, payments and record changes wait for the right person, in Slack, WhatsApp or email." },
   { icon: Workflow, title: "Visual Studio + Autopilot", text: "Design Workers on a canvas or just describe the change. Autopilot edits, explains and debugs." },
   { icon: Phone, title: "Voice Workers", text: "Pick up support and IT lines in Hindi, English and 8 Indian languages, with warm transfer to humans." },
-  { icon: Languages, title: "India-first", text: "WhatsApp, UPI, GST, Tally, Zoho and DPDP compliance out of the box. Data stays in India." },
+  { icon: Languages, title: "India-first", text: "WhatsApp, UPI, GST, Tally and Zoho integrations." },
   { icon: Zap, title: "Transparent cost", text: "Every task shows an estimate before it runs and its actual cost after. Budgets per Worker and team." },
 ];
 
@@ -47,7 +47,7 @@ export default function Landing() {
       <section className="relative overflow-hidden">
         <div className="pointer-events-none absolute left-1/2 top-[-200px] size-[700px] -translate-x-1/2 rounded-full bg-primary/15 blur-3xl" />
         <div className="pointer-events-none absolute right-[-120px] top-40 size-80 rounded-full bg-saffron/20 blur-3xl" />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 md:px-6 md:py-24 lg:grid-cols-2">
+        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 md:px-6 md:py-24">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-[12.5px] text-muted-foreground shadow-sm">
               <Sparkles className="size-3.5 text-saffron" /> The AI coworker that becomes your AI workforce
@@ -65,55 +65,15 @@ export default function Landing() {
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline">
-                <Link href="/home">See the live demo</Link>
+                <Link href="/home">Open workspace</Link>
               </Button>
             </div>
-            <p className="mt-4 text-[12.5px] text-muted-foreground">No card needed · Works in 5 minutes · Data stays in India</p>
+            <p className="mt-4 text-[12.5px] text-muted-foreground">Connect a provider account to run your first task.</p>
           </div>
 
-          <div className="relative">
-            <div className="rounded-2xl border border-border bg-card p-4 shadow-pop">
-              <div className="flex items-center gap-2 border-b border-border pb-3 text-[13px]">
-                <AppLogo appId="slack" size={20} />
-                <span className="font-semibold">#growth</span>
-                <span className="ml-auto text-[12px] text-muted-foreground">Kesar Foods</span>
-              </div>
-              <div className="mt-3 flex gap-2.5 text-[13px]">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-amber-500 text-[11px] font-semibold text-white">PS</span>
-                <p>
-                  <b>@Anvita</b> compare last week’s Meta + Google spend with HubSpot deals, make a PDF and email the founders
-                </p>
-              </div>
-              <div className="mt-3 flex gap-2.5">
-                <LogoMark size={28} />
-                <div className="flex-1 space-y-2 text-[12.5px]">
-                  {["Fetched Meta Ads · 14 campaigns", "Fetched Google Ads · 9 campaigns", "Searched HubSpot · 38 deals", "Built Weekly Growth Report.pdf"].map((s) => (
-                    <div key={s} className="flex items-center gap-2 text-muted-foreground">
-                      <Check className="size-3.5 text-success" /> {s}
-                    </div>
-                  ))}
-                  <div className="rounded-lg border border-saffron/40 bg-saffron-soft/60 p-2.5">
-                    <p className="font-medium text-foreground">Send to founders + investors@saffronvc.in?</p>
-                    <div className="mt-2 flex gap-2">
-                      <span className="rounded-md bg-success px-2 py-1 text-[11.5px] font-medium text-white">Approve</span>
-                      <span className="rounded-md border border-border bg-card px-2 py-1 text-[11.5px]">Edit</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 rounded-lg bg-primary-soft p-2.5 text-primary-soft-foreground">
-                    <Sparkles className="size-3.5" /> Make this a weekly AI Worker?
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="absolute -right-4 -top-8 hidden rounded-xl border border-border bg-card p-3 shadow-pop sm:block">
-              <p className="text-[11px] text-muted-foreground">This month</p>
-              <p className="text-xl font-semibold">970 h saved</p>
-              <p className="text-[11px] text-success">≈ 6 teammates</p>
-            </div>
-          </div>
         </div>
         <div className="mx-auto max-w-6xl px-4 pb-14 md:px-6">
-          <p className="text-center text-[12.5px] text-muted-foreground">Works where your team already works — and with 3,000+ apps</p>
+          <p className="text-center text-[12.5px] text-muted-foreground">Connect your team’s apps</p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
             {channels.map((c) => (
               <AppLogo key={c} appId={c} size={34} />
@@ -164,10 +124,10 @@ export default function Landing() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {[
-              [ShieldCheck, "SOC 2 Type II · ISO 27001"],
-              [Globe2, "Data residency: India, EU, US"],
+              [ShieldCheck, "Workspace policies"],
+              [Globe2, "Audit history"],
               [Lock, "SSO, SCIM, RBAC, per-user OAuth"],
-              [BadgeCheck, "DPDP Act & GDPR ready"],
+              [BadgeCheck, "Approval records"],
             ].map(([Icon, t]) => {
               const I = Icon as typeof ShieldCheck;
               return (

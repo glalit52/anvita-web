@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2, Mail, Smartphone } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
@@ -33,7 +33,6 @@ function LoginInner() {
   const params = useSearchParams();
   const router = useRouter();
   const [mode, setMode] = useState<"signin" | "signup">(params.get("mode") === "signup" ? "signup" : "signin");
-  const [method, setMethod] = useState<"email" | "phone">("email");
   const [loading, setLoading] = useState<string | null>(null);
 
   const live = isLive();
@@ -41,7 +40,7 @@ function LoginInner() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (live && params.get("signout")) {
+    if ((params.get("signout"))) {
       void logout();
       useApp.setState({ liveReady: false });
     }
@@ -49,14 +48,14 @@ function LoginInner() {
 
   const [sso, setSso] = useState<{ google: boolean; microsoft: boolean } | null>(null);
   useEffect(() => {
-    if (!live) return;
+
     get<{ google: boolean; microsoft: boolean }>("/auth/sso/providers").then(setSso).catch(() => setSso({ google: false, microsoft: false }));
     const err = params.get("sso_error");
     if (err) setError(err);
   }, [live, params]);
 
   const go = (which: string) => {
-    if (live && which !== "otp") {
+    {
       const provider = which === "ms" ? "microsoft" : "google";
       if (!sso?.[provider]) {
         toast.message(`${provider === "google" ? "Google" : "Microsoft"} sign-in isn't set up on this server — use your email and password.`);
@@ -67,14 +66,12 @@ function LoginInner() {
       window.location.assign(`${API_URL}/v1/auth/sso/${provider}/start?redirect=${encodeURIComponent(next && next.startsWith("/") && !next.startsWith("//") ? next : "/home")}`);
       return;
     }
-    setLoading(which);
-    setTimeout(() => router.push(mode === "signup" ? "/onboarding" : "/home"), 800);
   };
 
   // Enterprise SSO: an email whose domain belongs to a SAML workspace signs in through its IdP.
   const [saml, setSaml] = useState<{ loginUrl: string; enforced: boolean } | null>(null);
   const discover = async (email: string) => {
-    if (!live || mode === "signup" || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setSaml(null);
+    if ((mode === "signup") || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setSaml(null);
     try {
       const r = await get<{ method: string; loginUrl: string | null; enforced: boolean }>(`/auth/sso/discover?email=${encodeURIComponent(email.trim())}`);
       setSaml(r.method === "saml" && r.loginUrl ? { loginUrl: r.loginUrl, enforced: r.enforced } : null);
@@ -156,7 +153,7 @@ function LoginInner() {
             <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
           </div>
 
-          {live && mfa ? (
+          {(mfa) ? (
             <form
               className="grid gap-3"
               onSubmit={(e) => {
@@ -177,7 +174,7 @@ function LoginInner() {
                 Back
               </button>
             </form>
-          ) : live ? (
+          ) : (
             <form
               className="grid gap-3"
               onSubmit={(e) => {
@@ -220,45 +217,6 @@ function LoginInner() {
                 {loading === "otp" && <Loader2 className="animate-spin" />} {mode === "signup" ? "Create workspace" : "Sign in"}
               </Button>}
             </form>
-          ) : (
-          <>
-          <div className="mb-3 inline-flex rounded-lg bg-muted p-0.5 text-[12.5px]">
-            {[
-              { v: "email" as const, l: "Work email", i: Mail },
-              { v: "phone" as const, l: "WhatsApp / phone", i: Smartphone },
-            ].map((m) => (
-              <button key={m.v} onClick={() => setMethod(m.v)} className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 cursor-pointer ${method === m.v ? "bg-card font-medium shadow-sm" : "text-muted-foreground"}`}>
-                <m.i className="size-3.5" /> {m.l}
-              </button>
-            ))}
-          </div>
-          <form
-            className="grid gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              go("otp");
-            }}
-          >
-            {method === "email" ? (
-              <div className="grid gap-1.5">
-                <Label htmlFor="email">Work email</Label>
-                <Input id="email" type="email" placeholder="you@company.com" required />
-              </div>
-            ) : (
-              <div className="grid gap-1.5">
-                <Label htmlFor="phone">Mobile number</Label>
-                <div className="flex gap-2">
-                  <Input value="+91" readOnly className="w-16" aria-label="Country code" />
-                  <Input id="phone" inputMode="tel" placeholder="98200 11223" required />
-                </div>
-                <p className="text-[11.5px] text-muted-foreground">We’ll send a one-time code on WhatsApp.</p>
-              </div>
-            )}
-            <Button type="submit" size="lg" disabled={!!loading}>
-              {loading === "otp" && <Loader2 className="animate-spin" />} {method === "email" ? "Send magic link" : "Send code"}
-            </Button>
-          </form>
-          </>
           )}
 
           <p className="mt-6 text-center text-[13px] text-muted-foreground">
@@ -274,8 +232,7 @@ function LoginInner() {
         <div className="absolute -left-20 top-20 size-96 rounded-full bg-primary/40 blur-3xl" />
         <div className="absolute bottom-0 right-0 size-80 rounded-full bg-saffron/30 blur-3xl" />
         <div className="relative flex h-full flex-col justify-end p-14 text-white">
-          <p className="text-[28px] font-semibold leading-snug tracking-tight">“Anvita closes our GST reconciliation in 20 minutes instead of two days — and it asks before it touches Tally.”</p>
-          <p className="mt-4 text-white/60">Kabir Mehta · Finance Lead, Kesar Foods</p>
+          <p className="text-[28px] font-semibold">Connect your tools and run your first Worker.</p>
         </div>
       </div>
     </div>

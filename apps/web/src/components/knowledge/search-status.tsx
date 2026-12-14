@@ -18,7 +18,7 @@ export function SearchStatus() {
   const [s, setS] = useState<Status | null>(null);
   const refresh = () => get<Status>("/knowledge/status").then(setS, () => {});
   useEffect(() => {
-    if (!isLive()) return;
+
     void refresh();
     const t = setInterval(refresh, 15_000);
     return () => clearInterval(t);

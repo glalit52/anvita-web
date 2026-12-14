@@ -142,29 +142,27 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 function StaffLink({ onNavigate }: { onNavigate?: () => void }) {
   const [staff, setStaff] = useState(false);
   useEffect(() => {
-    if (isLive() && !supportSession()) get("/admin/me").then(() => setStaff(true), () => {});
+    if ((!supportSession())) get("/admin/me").then(() => setStaff(true), () => {});
   }, []);
   if (!staff) return null;
   return <NavLink item={{ href: "/admin", tkey: "nav.admin", label: "Platform console", icon: ShieldCheck }} onNavigate={onNavigate} />;
 }
 
-/** "N automations suggested": live counts from the API; sample text in demo mode. */
 function SuggestionsCard({ onNavigate }: { onNavigate?: () => void }) {
   const t = useT();
   const items = useSuggestions((s) => s.items);
   const load = useSuggestions((s) => s.load);
-  const [live, setLive] = useState(false);
+  const live = isLive();
   useEffect(() => {
-    setLive(isLive());
     void load();
   }, [load]);
-  if (live && !items?.length) return null;
+  if ((!items?.length)) return null;
   return (
     <div className="rounded-xl border border-border bg-card p-3 shadow-sm" data-testid="suggestions-card">
       <div className="flex items-center gap-2 text-[13px] font-medium">
-        <Sparkles className="size-4 text-saffron" /> {live ? `${items!.length} automation${items!.length === 1 ? "" : "s"} suggested` : t("suggestions.card")}
+        <Sparkles className="size-4 text-saffron" /> {(`${items!.length} automation${items!.length === 1 ? "" : "s"} suggested`)}
       </div>
-      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{live ? "Anvita noticed requests your team keeps repeating." : t("suggestions.cardSub")}</p>
+      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{("Anvita noticed requests your team keeps repeating.")}</p>
       <Link href="/home#suggestions" onClick={onNavigate} className="mt-2 inline-block text-[12px] font-medium text-primary hover:underline">
         {t("suggestions.review")}
       </Link>

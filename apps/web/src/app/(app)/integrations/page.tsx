@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { confirm } from "@/components/ui/confirm";
 import { AppLogo } from "@/components/brand/app-logo";
 import { AddMcpDialog, ConnectDialog, ImportOpenApiDialog, ManageConnectionDrawer } from "@/components/integrations/dialogs";
-import { apps, appById } from "@/lib/mock/apps";
+import { apps, appById } from "@/lib/apps";
 import { useApp } from "@/lib/store";
 import type { AppDef } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -86,7 +86,7 @@ export default function IntegrationsPage() {
                       <Badge variant="outline" className="capitalize">
                         {c.scope}
                       </Badge>
-                      {c.mode === "demo" && !["web", "sandbox"].includes(c.appId) && <Badge variant="default">Sample data</Badge>}
+                      {c.mode === "demo" && !["web", "sandbox"].includes(c.appId) && <Badge variant="default">Reconnect required</Badge>}
                       {c.mode === "live" && c.account && <span className="truncate text-[11.5px] text-muted-foreground">{c.account}</span>}
                     </div>
                     <p className="truncate text-[12px] text-muted-foreground">
@@ -185,7 +185,7 @@ export default function IntegrationsPage() {
                 {m.tools} tools · {m.auth === "none" ? "no auth" : m.auth}
               </span>
               <Badge variant={m.status === "healthy" ? "success" : "danger"}>{m.status === "healthy" ? "Healthy" : "Error"}</Badge>
-              {isLive() && (
+              {((
                 <Button
                   size="icon-sm"
                   variant="ghost"
@@ -203,7 +203,7 @@ export default function IntegrationsPage() {
                 >
                   <RefreshCw />
                 </Button>
-              )}
+              ))}
               <Button
                 size="icon-sm"
                 variant="ghost"

@@ -22,70 +22,15 @@ const statusMeta: Record<QueueItem["status"], { label: string; variant: "warning
   escalated: { label: "Escalated", variant: "primary" },
 };
 
-function InvoiceDoc({ item }: { item: QueueItem }) {
+function ItemDetails({ item }: { item: QueueItem }) {
   return (
-    <div className="mx-auto max-w-[620px] rounded-md bg-white p-6 text-[11.5px] leading-relaxed text-[#222] shadow-pop">
-      <div className="flex justify-between border-b border-black/10 pb-3">
-        <div>
-          <p className="text-[15px] font-bold">{item.title}</p>
-          <p className="text-black/60">Plot 14, MIDC Bhiwandi, Maharashtra 421302</p>
-          <p className="mt-0.5">
-            GSTIN: <span className="rounded bg-emerald-100 px-1">27AABCS1429B1Z5</span>
-          </p>
-        </div>
-        <div className="text-right">
-          <p className="text-[14px] font-semibold tracking-wide">TAX INVOICE</p>
-          <p>
-            No. <span className="rounded bg-emerald-100 px-1">SPP/24-25/0912</span>
-          </p>
-          <p>Date: 21-10-2026</p>
-        </div>
-      </div>
-      <p className="mt-3 text-black/60">Bill to: Kesar Foods Pvt Ltd · GSTIN 27AAKCK4410C1ZP · PO-3391</p>
-      <table className="mt-3 w-full">
-        <thead>
-          <tr className="border-b border-black/10 text-left text-black/60">
-            <th className="py-1">Item</th>
-            <th>HSN</th>
-            <th className="text-right">Qty</th>
-            <th className="text-right">Rate</th>
-            <th className="text-right">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr className="border-b border-black/5">
-            <td className="py-1">Rigid gift box 8×8 (gold foil)</td>
-            <td>4819</td>
-            <td className="text-right">
-              <span className="rounded bg-amber-200 px-1">1,200</span>
-            </td>
-            <td className="text-right">112.00</td>
-            <td className="text-right">1,34,400</td>
-          </tr>
-          <tr className="border-b border-black/5">
-            <td className="py-1">Butter paper inserts</td>
-            <td>4823</td>
-            <td className="text-right">5,000</td>
-            <td className="text-right">4.36</td>
-            <td className="text-right">21,803</td>
-          </tr>
-        </tbody>
-      </table>
-      <div className="ml-auto mt-3 w-48">
-        <div className="flex justify-between">
-          <span>Taxable</span>
-          <span>1,56,203</span>
-        </div>
-        <div className="flex justify-between">
-          <span>IGST 18%</span>
-          <span>28,117</span>
-        </div>
-        <div className="mt-1 flex justify-between border-t border-black/20 pt-1 font-bold">
-          <span>Total</span>
-          <span className="rounded bg-emerald-100 px-1">₹1,84,320</span>
-        </div>
-      </div>
-    </div>
+    <article className="rounded-lg border bg-card p-5">
+      <h3 className="font-semibold">{item.title}</h3>
+      <p className="text-sm text-muted-foreground">{item.ref} · {item.source}</p>
+      <dl className="mt-4 grid gap-2">
+        {item.fields.map((field, i) => <div key={i}><dt>{field.label}</dt><dd>{field.value}</dd></div>)}
+      </dl>
+    </article>
   );
 }
 
@@ -251,7 +196,7 @@ export default function QueuePage() {
           <div className="grid min-h-0 flex-1 overflow-y-auto 2xl:grid-cols-2 scrollbar-thin">
             <div className="bg-subtle p-4 md:p-6">
               <p className="mb-2 text-[12px] text-muted-foreground">Source document · {item.source}</p>
-              <InvoiceDoc item={item} />
+              <ItemDetails item={item} />
             </div>
             <div className="flex flex-col gap-4 p-4 md:p-6">
               <div className="flex items-center gap-2">

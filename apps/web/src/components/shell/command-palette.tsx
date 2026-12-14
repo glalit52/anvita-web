@@ -5,7 +5,7 @@ import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowRight, MessageSquare, Plus, Sparkles } from "lucide-react";
 import { useApp } from "@/lib/store";
-import { apps } from "@/lib/mock/apps";
+import { apps } from "@/lib/apps";
 import { AppLogo } from "@/components/brand/app-logo";
 import { buildNav, mainNav, settingsNav } from "./nav";
 

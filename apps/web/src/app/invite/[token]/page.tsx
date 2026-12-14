@@ -22,7 +22,7 @@ export default function InvitePage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!isLive()) return setError("Invites need the Anvita API (set NEXT_PUBLIC_API_URL).");
+
     get<Invite>(`/auth/invites/${token}`)
       .then((i) => {
         setInvite(i);

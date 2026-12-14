@@ -4,27 +4,20 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { AppStack } from "@/components/brand/app-logo";
-import { templates as mockTemplates } from "@/lib/mock/workers";
 import { get, isLive } from "@/lib/api";
 import { createWorkerVia } from "@/lib/backend";
-import { useApp } from "@/lib/store";
 import type { Template } from "@/lib/types";
-import { workerFromTemplate } from "./factory";
 
-/** Templates: the server's executable library in live mode, the sample set in demo mode. */
 function useTemplates(): Template[] {
-  const [list, setList] = useState<Template[]>(isLive() ? [] : mockTemplates);
+  const [list, setList] = useState<Template[]>([]);
   useEffect(() => {
-    if (!isLive()) return;
-    get<{ data: Template[] }>("/templates").then((r) => setList(r.data), () => setList(mockTemplates));
+    get<{ data: Template[] }>("/templates").then((r) => setList(r.data), (err) => toast.error(err.message));
   }, []);
   return list;
 }
 
 export function TemplatesGrid() {
   const router = useRouter();
-  const addWorker = useApp((s) => s.addWorker);
-  const owner = useApp((s) => s.profile.name);
   const all = useTemplates();
   const [busy, setBusy] = useState<string | null>(null);
   const [cat, setCat] = useState("All");
@@ -54,23 +47,16 @@ export function TemplatesGrid() {
           key={t.id}
           disabled={!!busy}
           onClick={async () => {
-            if (isLive()) {
-              setBusy(t.id);
-              try {
-                const id = await createWorkerVia({ from: "template", templateId: t.id });
-                toast.success(`“${t.name}” created from template — connect its apps, then use Test run`);
-                router.push(`/workers/${id}?template=${t.id}`);
-              } catch (e) {
-                toast.error((e as Error).message);
-              } finally {
-                setBusy(null);
-              }
-              return;
+            setBusy(t.id);
+            try {
+              const id = await createWorkerVia({ from: "template", templateId: t.id });
+              toast.success(`“${t.name}” created from template — connect its apps, then use Test run`);
+              router.push(`/workers/${id}?template=${t.id}`);
+            } catch (e) {
+              toast.error((e as Error).message);
+            } finally {
+              setBusy(null);
             }
-            const w = workerFromTemplate(t, owner);
-            addWorker(w);
-            toast.success(`“${w.name}” created from template — connect apps and run the tests`);
-            router.push(`/workers/${w.id}?template=${t.id}`);
           }}
           className="group flex flex-col rounded-2xl border border-border bg-card p-5 text-left transition-all hover:border-primary/30 hover:shadow-soft cursor-pointer disabled:opacity-60"
         >

@@ -118,7 +118,7 @@ export default function HelpPage() {
               <CardTitle className="flex items-center gap-2">
                 <LifeBuoy className="size-4" /> Contact support
               </CardTitle>
-              <p className="text-[12.5px] text-muted-foreground">Business plan · typical reply under 2 hours</p>
+              <p className="text-[12.5px] text-muted-foreground">Contact the support address configured for this workspace.</p>
             </CardHeader>
             <CardContent>
               <form
@@ -127,12 +127,9 @@ export default function HelpPage() {
                   e.preventDefault();
                   setTouched(true);
                   if (message.trim().length < 10) return;
-                  setSending(true);
-                  await sleep(900);
-                  setSending(false);
-                  setMessage("");
-                  setTouched(false);
-                  toast.success(`Ticket #${Math.floor(40000 + Math.random() * 9999)} created — we'll reply to ${profile.email}`);
+                  const recipient = process.env.NEXT_PUBLIC_SUPPORT_EMAIL;
+                  if (!recipient) return;
+                  window.location.href = `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(topic)}&body=${encodeURIComponent(message)}`;
                 }}
               >
                 <Field label="Topic">
@@ -147,8 +144,8 @@ export default function HelpPage() {
                 <Field label="Message" error={touched && message.trim().length < 10 ? "Tell us a bit more (at least 10 characters)" : undefined}>
                   <Textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="What's going on?" />
                 </Field>
-                <Button type="submit" disabled={sending}>
-                  {sending && <Loader2 className="animate-spin" />} Send to support
+                <Button type="submit" disabled={!process.env.NEXT_PUBLIC_SUPPORT_EMAIL}>
+                  {sending && <Loader2 className="animate-spin" />} {process.env.NEXT_PUBLIC_SUPPORT_EMAIL ? "Open email draft" : "Support email unavailable"}
                 </Button>
               </form>
             </CardContent>

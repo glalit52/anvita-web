@@ -26,11 +26,7 @@ import type {
   Webhook,
   Worker,
 } from "./types";
-import { approvals as seedApprovals, auditEvents as seedAudit, inbox as seedInbox, knowledgeBases as seedKbs, members as seedMembers, memories as seedMemories, policies as seedPolicies, skills as seedSkills, threads as seedThreads, workspace } from "./mock/workspace";
-import { connections as seedConnections } from "./mock/apps";
-import { queueItems as seedQueue, runs as seedRuns, workers as seedWorkers } from "./mock/workers";
-import { clientId, isLive } from "./api";
-import { seedApiKeys, seedEvalCases, seedMcpServers, seedNotifications, seedProfile, seedWebhooks } from "./mock/extra";
+import { clientId } from "./api";
 
 type Decision = "approved" | "rejected";
 type WorkerStatus = Worker["status"];
@@ -142,13 +138,11 @@ interface Actions {
   setSetting: (key: string, value: string | number | boolean) => void;
   updateProfile: (patch: Partial<Profile>) => void;
   log: (action: string, target: string, actor?: string, actorType?: AuditEvent["actorType"]) => void;
-  resetDemo: () => void;
 }
 
 const emptyProfile: Profile = { name: "", email: "", title: "", language: "en", timezone: "Asia/Kolkata", approvalChannel: "email", digest: "daily", quietHours: false };
 
-/** Live mode starts empty and is filled from the API; demo mode starts from the mock workspace. */
-const liveSeed = (): Data => ({
+const seed = (): Data => ({
   threads: [],
   approvals: [],
   connections: [],
@@ -175,37 +169,6 @@ const liveSeed = (): Data => ({
   workspaceInfo: { name: "", plan: "", region: "", renewsOn: "—" },
   inbox: [],
   runs: [],
-  liveReady: false,
-  appAuth: {},
-});
-
-const seed = (): Data => isLive() ? liveSeed() : ({
-  threads: seedThreads,
-  approvals: seedApprovals,
-  connections: seedConnections,
-  workers: seedWorkers,
-  creditsUsed: workspace.creditsUsed,
-  creditsTotal: workspace.creditsTotal,
-  members: seedMembers,
-  policies: seedPolicies,
-  knowledgeBases: seedKbs,
-  memories: seedMemories,
-  skills: seedSkills,
-  installedPacks: ["India Finance Pack (GST, TDS, e-invoice)"],
-  apiKeys: seedApiKeys,
-  webhooks: seedWebhooks,
-  notifications: seedNotifications,
-  mcpServers: seedMcpServers,
-  auditEvents: seedAudit,
-  queueItems: seedQueue,
-  inboxState: {},
-  evalCases: { support: seedEvalCases },
-  dismissedSuggestions: [],
-  settings: {},
-  profile: seedProfile,
-  workspaceInfo: { name: workspace.name, plan: workspace.plan, region: workspace.region, renewsOn: workspace.renewsOn },
-  inbox: seedInbox,
-  runs: seedRuns,
   liveReady: false,
   appAuth: {},
 });
@@ -377,30 +340,15 @@ export const useApp = create<Data & Actions>()(
         setSetting: (key, value) => set((s) => ({ settings: { ...s.settings, [key]: value } })),
         updateProfile: (patch) => set((s) => ({ profile: { ...s.profile, ...patch } })),
         log,
-        resetDemo: () => set({ ...seed() }),
       };
     },
     {
       // Live data comes from the API, so only UI preferences are cached locally in live mode.
-      name: isLive() ? "anvita-live-prefs-v1" : "anvita-demo-v1",
+      name: "anvita-live-prefs-v1",
       version: 1,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      partialize: (s) => {
-        if (isLive()) return { dismissedSuggestions: s.dismissedSuggestions } as Partial<Data>;
-        const { commandOpen: _c, liveReady: _l, ...rest } = s;
-        void _l;
-        void _c;
-        return Object.fromEntries(Object.entries(rest).filter(([, v]) => typeof v !== "function")) as Partial<Data>;
-      },
-      onRehydrateStorage: () => (state) => {
-        // runs interrupted by a reload can't resume — close them cleanly
-        if (!state) return;
-        const threads = state.threads.map((t) =>
-          t.status === "running" ? { ...t, status: "done" as const, messages: t.messages.map((m) => (m.streaming ? { ...m, streaming: false } : m)) } : t,
-        );
-        useApp.setState({ threads });
-      },
+      partialize: (s) => ({ dismissedSuggestions: s.dismissedSuggestions }) as Partial<Data>,
     },
   ),
 );

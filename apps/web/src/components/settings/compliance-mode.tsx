@@ -36,7 +36,7 @@ export function ComplianceMode() {
         <ShieldAlert className="size-4 text-muted-foreground" />
         <p className="text-[14px] font-semibold">Regulated data</p>
       </div>
-      <SettingRow title="Regulated-data mode" description="For patient, financial or other sensitive data: PII redaction always on, a person approves everything sent outside Sakha, and web search is off.">
+      <SettingRow title="Regulated-data mode" description="For sensitive data, PII redaction stays on and external actions require approval. Web search is off by default. An administrator can enable it with “Allow web search”.">
         <Select aria-label="Regulated-data mode" className="w-48" value={mode} onChange={(e) => void save({ "compliance.mode": e.target.value }, e.target.value === "off" ? "Regulated-data mode off" : "Regulated-data mode on")}>
           <option value="off">Off</option>
           <option value="healthcare">Healthcare</option>

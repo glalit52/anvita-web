@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Bot, Check, CircleX, Clock, Coins, Copy, FlaskConical, Loader2, Pause, Play, Plus, RotateCcw, ShieldCheck, Sparkles, Trash2, Upload, User, Users, X } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
-import type { EvalCase, RunRecord, Worker } from "@/lib/types";
+import type { EvalCase, Worker } from "@/lib/types";
 import { get, isLive, post, put } from "@/lib/api";
 import { appById } from "@/lib/apps";
 import { useApp, useSetting } from "@/lib/store";
-import { parseCSV } from "@/lib/download";
+import { downloadFile, parseCSV } from "@/lib/download";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,7 @@ import { fetchRun, type Trace } from "@/lib/workflow";
 import { TraceView } from "./test-run";
 
 const uid = () => Math.random().toString(36).slice(2, 8);
-const EMPTY: EvalCase[] = [];
+
 
 function AddCaseDialog({ open, onOpenChange, onAdd }: { open: boolean; onOpenChange: (o: boolean) => void; onAdd: (c: Omit<EvalCase, "id" | "score" | "pass" | "ms">) => void }) {
   const [input, setInput] = useState("");
@@ -126,28 +126,82 @@ export function TestTab({ worker }: { worker: Worker }) {
 }
 
 /* ---------------- Runs ---------------- */
+type WorkerRun = {
+  id: string; workerId: string; workerVersion: number | null; trigger: string; status: string;
+  startedAt: string | null; createdAt: string; endedAt: string | null; durationMs: number;
+  steps: number; credits: number;
+};
+type RunDetail = { id: string; status: string; trace: Trace | null; error: string | null; stepLog: { label: string; status: string; name: string; credits: number }[] };
+
+const runFilters = [
+  { label: "All runs", status: "" },
+  { label: "Needs approval", status: "waiting_approval" },
+  { label: "Needs connection", status: "waiting_auth" },
+  { label: "Failed", status: "failed" },
+];
+
 export function RunsTab({ worker }: { worker: Worker }) {
-  const [open, setOpen] = useState<RunRecord | null>(null);
-  const [detail, setDetail] = useState<{ trace: Trace | null; stepLog: { label: string; status: string; name: string; credits: number }[]; output: unknown; error: string | null } | null>(null);
+  const [filter, setFilter] = useState("");
+  const path = "/runs?" + new URLSearchParams({ workerId: worker.id, limit: "100", ...(filter && { status: filter }) });
+  const [snapshot, setSnapshot] = useState<{ path: string; rows: WorkerRun[] } | null>(null);
+  const [listError, setListError] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [open, setOpen] = useState<WorkerRun | null>(null);
+  const [detail, setDetail] = useState<RunDetail | null>(null);
+  const [detailError, setDetailError] = useState("");
+
   useEffect(() => {
-    if (!open || !isLive()) return setDetail(null);
-    let alive = true;
-    fetchRun(open.id).then((r) => alive && setDetail({ trace: r.trace ? { runId: r.id, status: r.status, error: r.error, ...r.trace } : null, stepLog: r.stepLog ?? [], output: r.output ?? null, error: r.error ?? null }), () => {});
-    return () => {
-      alive = false;
-    };
-  }, [open]);
-  const [replay, setReplay] = useState(-1);
-  const cases = useApp((s) => s.evalCases[worker.id]) ?? EMPTY;
-  const setCases = useApp((s) => s.setEvalCases);
-  const allRuns = useApp((s) => s.runs);
-  const own = allRuns.filter((r) => r.worker === worker.name);
-  const list = own;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      try {
+        const result = await get<{ data: WorkerRun[] }>(path);
+        if (active) { setSnapshot({ path, rows: result.data }); setListError(""); }
+      } catch (error) {
+        if (active) setListError((error as Error).message);
+      } finally {
+        if (active) timer = setTimeout(refresh, 15000);
+      }
+    }
+    setListError("");
+    void refresh();
+    return () => { active = false; clearTimeout(timer); };
+  }, [path, revision]);
+
+  const list = snapshot?.path === path ? snapshot.rows : null;
+  const openId = open?.id;
+  const currentStatus = list?.find(row => row.id === openId)?.status ?? open?.status;
+  useEffect(() => {
+    setDetail(null);
+    setDetailError("");
+    if (!openId) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const id = openId;
+    async function refreshDetail() {
+      try {
+        const r = await fetchRun(id);
+        if (!active) return;
+        setDetail({ id: r.id, status: r.status, error: r.error, stepLog: r.stepLog ?? [],
+          trace: r.trace ? { ...r.trace, runId: r.id, status: r.status, error: r.error } : null });
+        if (!["succeeded", "failed", "cancelled"].includes(r.status)) timer = setTimeout(refreshDetail, 15000);
+      } catch (error) {
+        if (active) setDetailError((error as Error).message);
+      }
+    }
+    void refreshDetail();
+    return () => { active = false; clearTimeout(timer); };
+  }, [openId, currentStatus, revision]);
 
   return (
     <div className="p-4 md:p-6">
-      {list.length === 0 ? (
-        <EmptyState icon={<Play />} title="No runs yet" description="Runs appear here once the Worker is live and its trigger fires. Use Dry run in Build to test it." />
+      <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filter worker runs">
+        {runFilters.map(f => <Button key={f.label} size="sm" variant={filter === f.status ? "default" : "outline"} aria-pressed={filter === f.status} onClick={() => setFilter(f.status)}>{f.label}</Button>)}
+        <Button size="sm" variant="ghost" onClick={() => setRevision(v => v + 1)}>Refresh</Button>
+      </div>
+      {listError && <p role="alert" className="mb-3 text-sm text-danger">Could not refresh runs. {listError}</p>}
+      {!list ? (!listError && <p role="status">Loading runs…</p>) : list.length === 0 ? (
+        <EmptyState icon={<Play />} title={filter ? "No matching runs" : "No runs yet"} description={filter ? "Choose another status to see more runs." : "Start a run in Studio to see it here."} />
       ) : (
         <Card>
           <Table>
@@ -164,22 +218,14 @@ export function RunsTab({ worker }: { worker: Worker }) {
             </THead>
             <tbody>
               {list.map((r) => (
-                <TR
-                  key={r.id}
-                  className="cursor-pointer"
-                  tabIndex={0}
-                  onClick={() => {
-                    setReplay(-1);
-                    setOpen(r);
-                  }}
-                >
-                  <TD className="font-mono text-[12px]">{r.id}</TD>
+                <TR key={r.id}>
+                  <TD><button className="cursor-pointer font-mono text-xs text-primary underline" onClick={() => setOpen(r)}>{r.id}</button></TD>
                   <TD>{r.trigger}</TD>
                   <TD>
                     <Badge variant={r.status === "succeeded" ? "success" : r.status === "failed" ? "danger" : r.status === "running" ? "info" : "warning"}>{r.status.replace("_", " ")}</Badge>
                   </TD>
-                  <TD className="text-muted-foreground">{r.startedAt}</TD>
-                  <TD className="text-right tabular-nums">{r.duration}</TD>
+                  <TD className="text-muted-foreground">{r.startedAt ? new Date(r.startedAt).toLocaleString() : "Awaiting start"}</TD>
+                  <TD className="text-right tabular-nums">{Math.round(r.durationMs / 1000)} s</TD>
                   <TD className="text-right tabular-nums">{r.steps}</TD>
                   <TD className="text-right tabular-nums">{r.credits}</TD>
                 </TR>
@@ -188,17 +234,18 @@ export function RunsTab({ worker }: { worker: Worker }) {
           </Table>
         </Card>
       )}
+      {list && list.length === 100 && <p className="mt-2 text-sm text-muted-foreground">Showing the latest 100 matching runs.</p>}
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent side="right">
           <div className="border-b border-border px-6 py-5">
             <DialogTitle className="font-mono text-base">{open?.id}</DialogTitle>
             <p className="mt-1 text-[13px] text-muted-foreground">
-              {worker.name} v{worker.version} · {open?.trigger} · {open?.duration} · {open?.credits} credits
+              {worker.name}{open?.workerVersion != null && ` v${open.workerVersion}`} · {open?.trigger} · {detail?.status ?? currentStatus}
             </p>
           </div>
           <div className="flex-1 overflow-y-auto p-6 scrollbar-thin">
             {((
-              !detail ? (
+              detailError ? <p role="alert">Could not load run details. {detailError} <button className="underline" onClick={() => setRevision(v => v + 1)}>Retry</button></p> : !detail || detail.id !== openId ? (
                 <Loader2 className="size-4 animate-spin text-muted-foreground" />
               ) : detail.trace ? (
                 <TraceView trace={detail.trace} />
@@ -216,6 +263,13 @@ export function RunsTab({ worker }: { worker: Worker }) {
               )
             ))}
             <div className="mt-4 flex flex-wrap gap-2">
+              {detail?.id === openId && detail?.status === "waiting_auth" && <Button asChild size="sm"><Link href="/integrations">Manage connections</Link></Button>}
+              {detail?.id === openId && detail?.status === "waiting_approval" && <Button asChild size="sm"><Link href="/approvals">Review approvals</Link></Button>}
+              {open && detail && detail.id === open.id && <Button size="sm" variant="outline" onClick={() => {
+                const summary = { runId: open.id, workerId: worker.id, workerVersion: open.workerVersion, trigger: open.trigger,
+                  status: detail.status, steps: detail.trace?.nodes.map(n => ({ title: n.title, status: n.status })) ?? detail.stepLog.map(s => ({ title: s.label, status: s.status })) };
+                downloadFile(`sakha-run-${open.id}.json`, JSON.stringify(summary, null, 2), "application/json");
+              }}>Download run summary</Button>}
               <Button
                 size="sm"
                 variant="outline"

@@ -1,14 +1,14 @@
-// Anvita service worker: shows Web Push notifications (approvals, run results) and opens the
+// Sakha service worker: shows Web Push notifications (approvals, run results) and opens the
 // right page when one is clicked.
 self.addEventListener("push", (event) => {
   let data = {};
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: event.data ? event.data.text() : "Anvita" };
+    data = { title: event.data ? event.data.text() : "Sakha" };
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || "Anvita", {
+    self.registration.showNotification(data.title || "Sakha", {
       body: data.body || "",
       tag: data.tag || undefined,
       data: { url: data.url || "/" },

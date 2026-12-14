@@ -13,12 +13,12 @@ import { useApp } from "@/lib/store";
 import { cn, sleep } from "@/lib/utils";
 
 const articles = [
-  { cat: "Getting started", q: "What can I ask Anvita to do?", a: "Anything that uses your connected apps, the web or code: reports and PDFs, spreadsheets and reconciliations, dashboards, research, drafting emails and messages, updating records. Anvita shows a plan and a credit estimate before it starts and asks before it sends, pays or changes anything." },
-  { cat: "Getting started", q: "Where can I talk to Anvita?", a: "In the web app, Slack, Microsoft Teams, WhatsApp and Discord. It's the same Anvita everywhere — one memory, one set of Workers and the same approval rules." },
+  { cat: "Getting started", q: "What can I ask Sakha to do?", a: "Anything that uses your connected apps, the web or code: reports and PDFs, spreadsheets and reconciliations, dashboards, research, drafting emails and messages, updating records. Sakha shows a plan and a credit estimate before it starts and asks before it sends, pays or changes anything." },
+  { cat: "Getting started", q: "Where can I talk to Sakha?", a: "In the web app, Slack, Microsoft Teams, WhatsApp and Discord. It's the same Sakha everywhere — one memory, one set of Workers and the same approval rules." },
   { cat: "AI Workers", q: "What is an AI Worker?", a: "A saved, reliable workflow that runs on a schedule, trigger, queue, phone line or API. Deterministic steps run as code; only judgment steps use AI. Workers are versioned, tested with eval suites and governed by your policies." },
-  { cat: "AI Workers", q: "How do I turn a chat into a Worker?", a: "After a successful run, click “Save as AI Worker”. Anvita compiles the run into a workflow, detects inputs (dates, recipients), lets you set a schedule and approvals, runs a test with side effects stubbed and publishes v1." },
+  { cat: "AI Workers", q: "How do I turn a chat into a Worker?", a: "After a successful run, click “Save as AI Worker”. Sakha compiles the run into a workflow, detects inputs (dates, recipients), lets you set a schedule and approvals, runs a test with side effects stubbed and publishes v1." },
   { cat: "AI Workers", q: "How do canary releases work?", a: "In Versions, release a draft to a percentage of traffic. If success rate or cost regresses, the release rolls back automatically. Every publish must pass the eval gate." },
-  { cat: "Approvals & safety", q: "When does Anvita ask for approval?", a: "Whenever a policy says so — by default for writes to external systems (emails outside your domain, payments, CRM updates) — and never for reads. Admins manage rules in Settings → Policies. Deletes are denied by default." },
+  { cat: "Approvals & safety", q: "When does Sakha ask for approval?", a: "Whenever a policy says so — by default for writes to external systems (emails outside your domain, payments, CRM updates) — and never for reads. Admins manage rules in Settings → Policies. Deletes are denied by default." },
   { cat: "Approvals & safety", q: "Is my data used to train models?", a: "No. Your data is never used for training, it's stored in your chosen region (India by default) and you can delete memory, chats and knowledge at any time." },
   { cat: "Billing", q: "How do credits work?", a: "Credits are shared by the whole workspace — there are no per-seat fees. Each task shows an estimate before it runs and the actual cost afterwards. Set monthly caps and an “ask above” threshold in Settings → Billing." },
   { cat: "Integrations", q: "Can I connect my own tools or databases?", a: "Yes. Add any MCP server or import an OpenAPI spec in Integrations. Connections can be workspace-wide, personal, or shared with specific people." },
@@ -47,7 +47,7 @@ export default function HelpPage() {
 
   return (
     <PageContainer className="max-w-5xl">
-      <PageHeader title="Help & docs" description="Answers, shortcuts and a direct line to the Anvita team." />
+      <PageHeader title="Help & docs" description="Answers, shortcuts and a direct line to the Sakha team." />
       <div className="relative mt-6">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search help articles — e.g. approvals, credits, WhatsApp" className="h-11 pl-9 text-[14px]" />

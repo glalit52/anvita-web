@@ -36,7 +36,7 @@ export function ComplianceMode() {
         <ShieldAlert className="size-4 text-muted-foreground" />
         <p className="text-[14px] font-semibold">Regulated data</p>
       </div>
-      <SettingRow title="Regulated-data mode" description="For patient, financial or other sensitive data: PII redaction always on, a person approves everything sent outside Anvita, and web search is off.">
+      <SettingRow title="Regulated-data mode" description="For patient, financial or other sensitive data: PII redaction always on, a person approves everything sent outside Sakha, and web search is off.">
         <Select aria-label="Regulated-data mode" className="w-48" value={mode} onChange={(e) => void save({ "compliance.mode": e.target.value }, e.target.value === "off" ? "Regulated-data mode off" : "Regulated-data mode on")}>
           <option value="off">Off</option>
           <option value="healthcare">Healthcare</option>
@@ -58,7 +58,7 @@ export function ComplianceMode() {
             </span>
           </div>
         ))}
-        <p className="mt-2 text-[11.5px] text-muted-foreground">These are controls Anvita enforces. They support HIPAA-, DPDP- and GDPR-style programmes but are not a certification — see Anvita&apos;s trust documentation for scope.</p>
+        <p className="mt-2 text-[11.5px] text-muted-foreground">Review these workspace settings with the person responsible for your organization’s data policies.</p>
       </div>
     </Card>
   );

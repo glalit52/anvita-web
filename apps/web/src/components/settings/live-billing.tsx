@@ -85,7 +85,7 @@ export function LivePlans() {
 
   const choose = async (p: Plan) => {
     if (p.id === "enterprise") {
-      window.location.href = "mailto:sales@anvita.ai?subject=Anvita%20Enterprise";
+      window.location.href = "mailto:sales@anvita.ai?subject=Sakha%20Enterprise";
       return;
     }
     const downgrade = (p.price ?? 0) < (current.price ?? 0);

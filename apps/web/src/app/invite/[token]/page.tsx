@@ -71,7 +71,7 @@ export default function InvitePage() {
                 </div>
               )}
               <div className="grid gap-1.5">
-                <Label htmlFor="password">{invite.hasAccount ? "Your Anvita password" : "Choose a password"}</Label>
+                <Label htmlFor="password">{invite.hasAccount ? "Your Sakha password" : "Choose a password"}</Label>
                 <Input id="password" type="password" minLength={10} autoComplete={invite.hasAccount ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} required />
               </div>
               {error && <p role="alert" className="text-[12.5px] text-danger">{error}</p>}

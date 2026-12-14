@@ -1,4 +1,5 @@
 "use client";
+import { workspaceReturnPath } from "@/lib/return-path";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -62,8 +63,8 @@ function LoginInner() {
         return;
       }
       setLoading(which);
-      const next = params.get("next");
-      window.location.assign(`${API_URL}/v1/auth/sso/${provider}/start?redirect=${encodeURIComponent(next && next.startsWith("/") && !next.startsWith("//") ? next : "/home")}`);
+      const next = workspaceReturnPath(params.get("next"));
+      window.location.assign(`${API_URL}/v1/auth/sso/${provider}/start?redirect=${encodeURIComponent(next ?? "/home")}`);
       return;
     }
   };
@@ -80,16 +81,16 @@ function LoginInner() {
     }
   };
   const ssoRedirect = (loginUrl: string) => {
-    const next = params.get("next");
-    window.location.href = `${loginUrl}?redirect=${encodeURIComponent(next && next.startsWith("/") && !next.startsWith("//") ? next : "/home")}`;
+    const next = workspaceReturnPath(params.get("next"));
+    window.location.href = `${loginUrl}?redirect=${encodeURIComponent(next ?? "/home")}`;
   };
 
   // Two-step verification: after the password, ask for the authenticator (or recovery) code.
   const [mfa, setMfa] = useState<{ token: string; code: string } | null>(null);
   const finish = (onboarding: boolean) => {
     useApp.setState({ liveReady: false });
-    const next = params.get("next");
-    router.push(onboarding ? "/onboarding" : next && next.startsWith("/") && !next.startsWith("//") ? next : "/home");
+    const next = workspaceReturnPath(params.get("next"));
+    router.push(onboarding ? (next ? "/onboarding?next=" + encodeURIComponent(next) : "/onboarding") : next ?? "/home");
   };
   const submitMfa = async () => {
     if (!mfa) return;
@@ -138,7 +139,7 @@ function LoginInner() {
         </Link>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
           <h1 className="text-[26px] font-semibold tracking-tight">{mode === "signup" ? "Hire your AI coworker" : "Welcome back"}</h1>
-          <p className="mt-1.5 text-[14px] text-muted-foreground">{mode === "signup" ? "Free to start · 2,000 credits · no card needed" : "Sign in to your Anvita workspace"}</p>
+          <p className="mt-1.5 text-[14px] text-muted-foreground">{mode === "signup" ? "Create a Sakha workspace for your team" : "Sign in to your Sakha workspace"}</p>
 
           <div className="mt-8 grid gap-2.5">
             <Button variant="outline" size="lg" onClick={() => go("google")} disabled={!!loading}>
@@ -220,7 +221,7 @@ function LoginInner() {
           )}
 
           <p className="mt-6 text-center text-[13px] text-muted-foreground">
-            {mode === "signup" ? "Already have an account? " : "New to Anvita? "}
+            {mode === "signup" ? "Already have an account? " : "New to Sakha? "}
             <button onClick={() => setMode(mode === "signup" ? "signin" : "signup")} className="font-medium text-primary hover:underline cursor-pointer">
               {mode === "signup" ? "Sign in" : "Create a workspace"}
             </button>

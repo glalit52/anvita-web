@@ -19,7 +19,7 @@ import { BillingProfileCard, LiveInvoices, LivePlans } from "@/components/settin
 import { cn, formatCredits, sleep } from "@/lib/utils";
 
 const plans = [
-  { name: "Starter", price: "₹0", sub: "trial credits", features: ["2,000 trial credits", "Slack or WhatsApp", "Ask Anvita + 1 Worker"] },
+  { name: "Starter", price: "₹0", sub: "trial credits", features: ["2,000 trial credits", "Slack or WhatsApp", "Ask Sakha + 1 Worker"] },
   { name: "Team", price: "₹4,999", sub: "per workspace / month", features: ["50,000 credits", "All chat channels", "Unlimited Workers", "Approvals & audit log"] },
   { name: "Business", price: "₹19,999", sub: "per workspace / month", features: ["2,00,000 credits", "Studio + evals + versions", "Voice Workers", "SSO & SCIM"] },
   { name: "Enterprise", price: "Custom", sub: "outcome-based pricing", features: ["Pay per resolved outcome", "VPC / on-prem", "Custom DPA & SLAs", "Dedicated success team"] },

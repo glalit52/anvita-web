@@ -37,7 +37,7 @@ export function Banners() {
       {support && (
         <div className="flex flex-wrap items-center gap-2 bg-saffron px-4 py-1.5 text-[12.5px] font-medium text-white" role="status" data-testid="support-banner">
           <Eye className="size-4" />
-          <span className="flex-1">Anvita Support · viewing {support.workspaceName} read-only until {new Date(support.expiresAt).toLocaleTimeString("en-IN", { timeStyle: "short" })}</span>
+          <span className="flex-1">Sakha Support · viewing {support.workspaceName} read-only until {new Date(support.expiresAt).toLocaleTimeString("en-IN", { timeStyle: "short" })}</span>
           <button
             type="button"
             className="cursor-pointer rounded bg-white/20 px-2 py-0.5 hover:bg-white/30"

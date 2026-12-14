@@ -1,6 +1,7 @@
 "use client";
 import { tourDone } from "@/components/shell/product-tour";
 import { useState } from "react";
+import { workspaceReturnPath } from "@/lib/return-path";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, Globe, Loader2, Lock, Sparkles } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
@@ -17,10 +18,10 @@ import { useApp, useSetting } from "@/lib/store";
 const roles = ["Founder / CEO", "Operations", "Finance & accounts", "Sales", "Marketing", "Customer support", "HR", "IT"];
 const goals = ["Weekly business reports", "Customer support on WhatsApp", "GST & accounting work", "Sales follow-ups", "Marketing analytics", "Hiring & onboarding", "IT helpdesk", "Research"];
 const homeChannels = [
-  { id: "slack", label: "Slack", desc: "Add Anvita to your Slack workspace" },
-  { id: "whatsapp", label: "WhatsApp", desc: "Message Anvita like a teammate" },
+  { id: "slack", label: "Slack", desc: "Add Sakha to your Slack workspace" },
+  { id: "whatsapp", label: "WhatsApp", desc: "Message Sakha like a teammate" },
   { id: "teams", label: "Microsoft Teams", desc: "Chat and channels in Teams" },
-  { id: "web", label: "Web only", desc: "Use the Anvita app for now" },
+  { id: "web", label: "Web only", desc: "Use the Sakha app for now" },
 ];
 const suggestedApps = ["gmail", "gdrive", "hubspot", "shopify", "tally", "metaads", "zendesk", "razorpay"];
 
@@ -64,7 +65,7 @@ export default function OnboardingPage() {
             <div className="grid gap-5">
               <div>
                 <h1 className="text-[24px] font-semibold tracking-tight">Workspace preferences</h1>
-                <p className="mt-1 text-muted-foreground">Everyone in your company shares one Anvita — one memory, one set of Workers.</p>
+                <p className="mt-1 text-muted-foreground">Everyone in your company shares one Sakha — one memory, one set of Workers.</p>
               </div>
               <div className="grid gap-1.5">
                 <Label>Company name</Label>
@@ -88,7 +89,7 @@ export default function OnboardingPage() {
             <div className="grid gap-6">
               <div>
                 <h1 className="text-[24px] font-semibold tracking-tight">What do you do?</h1>
-                <p className="mt-1 text-muted-foreground">So Anvita can suggest the right first tasks.</p>
+                <p className="mt-1 text-muted-foreground">So Sakha can suggest the right first tasks.</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {roles.map((r) => (
@@ -117,7 +118,7 @@ export default function OnboardingPage() {
           {step === 2 && (
             <div className="grid gap-5">
               <div>
-                <h1 className="text-[24px] font-semibold tracking-tight">Where should Anvita live?</h1>
+                <h1 className="text-[24px] font-semibold tracking-tight">Where should Sakha live?</h1>
                 <p className="mt-1 text-muted-foreground">You can add more channels any time. The web app always works.</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -138,16 +139,7 @@ export default function OnboardingPage() {
                 ))}
               </div>
               {channel === "whatsapp" && (
-                <div className="flex items-center gap-4 rounded-2xl border border-border bg-subtle p-4">
-                  <div className="grid size-24 shrink-0 grid-cols-6 gap-0.5 rounded-lg bg-white p-2">
-                    {Array.from({ length: 36 }).map((_, i) => (
-                      <span key={i} className={cn("rounded-[1px]", (i * 7 + (i % 5)) % 3 === 0 ? "bg-black" : "bg-transparent")} />
-                    ))}
-                  </div>
-                  <p className="text-[13px] text-muted-foreground">
-                    Scan to message <b className="text-foreground">Anvita · +91 80 4718 0000</b> on WhatsApp. Your number is linked to this workspace after a one-time code.
-                  </p>
-                </div>
+                <p className="rounded-xl border border-border p-4 text-sm">After onboarding, open Integrations and connect WhatsApp Business with your Meta phone number ID and access token.</p>
               )}
             </div>
           )}
@@ -156,7 +148,7 @@ export default function OnboardingPage() {
             <div className="grid gap-5">
               <div>
                 <h1 className="text-[24px] font-semibold tracking-tight">Connect your apps</h1>
-                <p className="mt-1 text-muted-foreground">Recommended for your goals. Anvita starts with read-only access and asks before any write.</p>
+                <p className="mt-1 text-muted-foreground">Recommended for your goals. Sakha starts with read-only access and asks before any write.</p>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 {suggestedApps.map((a) => {
@@ -206,8 +198,8 @@ export default function OnboardingPage() {
                 </Button>
               </div>
             ) : (
-              <Button onClick={() => router.push(tourDone() ? "/home" : "/home?tour=1")}>
-                Go to Anvita <ArrowRight />
+              <Button onClick={() => router.push(workspaceReturnPath(new URLSearchParams(window.location.search).get("next")) ?? (tourDone() ? "/home" : "/home?tour=1"))}>
+                Go to Sakha <ArrowRight />
               </Button>
             )}
           </div>

@@ -142,7 +142,7 @@ function WebhookDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogTitle>Add webhook endpoint</DialogTitle>
-        <DialogDescription className="mt-1">Anvita POSTs signed JSON (HMAC-SHA256 in the X-Anvita-Signature header).</DialogDescription>
+        <DialogDescription className="mt-1">Sakha POSTs signed JSON (HMAC-SHA256 in the Anvita-Signature header).</DialogDescription>
         <form
           className="mt-5 grid gap-4"
           onSubmit={(e) => {
@@ -193,7 +193,7 @@ export default function DevelopersPage() {
     <>
       <SectionHeader
         title="API & MCP"
-        description="Call Anvita and your Workers from code, Claude Code, Cursor or any MCP client."
+        description="Call Sakha and your Workers from code, Claude Code, Cursor or any MCP client."
         actions={
           <Button onClick={() => setKeyOpen(true)}>
             <Plus /> Create API key

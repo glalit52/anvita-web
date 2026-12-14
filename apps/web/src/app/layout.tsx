@@ -5,8 +5,10 @@ import { Providers } from "@/components/providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Anvita AI — your AI coworker", template: "%s · Anvita AI" },
-  description: "Anvita does the work in Slack, WhatsApp and Teams — and turns it into AI Workers your company can trust.",
+  applicationName: "Sakha",
+  title: { default: "Sakha by Anvita", template: "%s · Sakha" },
+  icons: { icon: "/sakha.svg" },
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

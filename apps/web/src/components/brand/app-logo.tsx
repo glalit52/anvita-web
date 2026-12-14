@@ -1,7 +1,9 @@
 import { appById } from "@/lib/apps";
+import { LogoMark } from "./logo";
 import { cn } from "@/lib/utils";
 
 export function AppLogo({ appId, size = 24, className }: { appId: string; size?: number; className?: string }) {
+  if (appId === "anvita") return <LogoMark size={size} className={className} />;
   const app = appById[appId];
   const color = app?.color ?? "#6B7280";
   const glyph = app?.glyph ?? appId.slice(0, 1).toUpperCase();

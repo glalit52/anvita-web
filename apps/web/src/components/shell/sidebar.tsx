@@ -138,7 +138,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-/** Shown only to Anvita platform staff (the API answers 404 for everyone else). */
+/** Shown only to Sakha platform staff (the API answers 404 for everyone else). */
 function StaffLink({ onNavigate }: { onNavigate?: () => void }) {
   const [staff, setStaff] = useState(false);
   useEffect(() => {
@@ -162,7 +162,7 @@ function SuggestionsCard({ onNavigate }: { onNavigate?: () => void }) {
       <div className="flex items-center gap-2 text-[13px] font-medium">
         <Sparkles className="size-4 text-saffron" /> {(`${items!.length} automation${items!.length === 1 ? "" : "s"} suggested`)}
       </div>
-      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{("Anvita noticed requests your team keeps repeating.")}</p>
+      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{("Sakha noticed requests your team keeps repeating.")}</p>
       <Link href="/home#suggestions" onClick={onNavigate} className="mt-2 inline-block text-[12px] font-medium text-primary hover:underline">
         {t("suggestions.review")}
       </Link>

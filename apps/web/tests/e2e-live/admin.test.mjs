@@ -10,7 +10,7 @@ test("platform console: staff manage a client; the owner approves read-only supp
   // Tenants never see the console.
   const tenant = await open(t, client);
   await tenant.go("/admin");
-  await tenant.page.getByText("This area is for Anvita platform staff").waitFor();
+  await tenant.page.getByText("This area is for Sakha platform staff").waitFor();
   assert.equal(await tenant.page.getByRole("link", { name: "Platform console" }).count(), 0);
 
   const { page, go, errors } = await open(t, staff);

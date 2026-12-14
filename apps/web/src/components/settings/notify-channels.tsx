@@ -92,11 +92,11 @@ export function NotifyChannels() {
           </Button>
         </form>
       </SettingRow>
-      <SettingRow title="Browser notifications" description={!push.enabled ? "Not configured on this server (VAPID keys)" : !push.supported ? "This browser doesn't support push notifications" : "Get approvals and run results on this device even when Anvita is closed"}>
+      <SettingRow title="Browser notifications" description={!push.enabled ? "Not configured on this server (VAPID keys)" : !push.supported ? "This browser doesn't support push notifications" : "Get approvals and run results on this device even when Sakha is closed"}>
         <Switch checked={push.on} disabled={!push.enabled || !push.supported} onCheckedChange={(v) => void push.toggle(v)} aria-label="Browser notifications" />
       </SettingRow>
       {admin && (
-        <SettingRow title="Slack channel for approvals" description="Also post every approval request (with buttons) to this channel. Invite the Anvita app to it first. Leave empty to only DM approvers.">
+        <SettingRow title="Slack channel for approvals" description="Also post every approval request (with buttons) to this channel. Invite the Sakha app to it first. Leave empty to only DM approvers.">
           <form
             className="flex gap-2"
             onSubmit={async (e) => {

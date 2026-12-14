@@ -175,7 +175,7 @@ export function clientId(prefix: string) {
   return `${prefix}-${Array.from(bytes, (b) => "0123456789abcdefghjkmnpqrstvwxyz"[b & 31]).join("")}`;
 }
 
-// ─── Anvita support sessions (platform staff) ─────────────────────────────────
+// ─── Sakha support sessions (platform staff) ─────────────────────────────────
 // A staff member with an approved support grant views the tenant's workspace read-only. Their own
 // session is set aside meanwhile and restored when they end the support session.
 

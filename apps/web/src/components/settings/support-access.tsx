@@ -14,7 +14,7 @@ interface Grant { id: string; staffName: string; reason: string; hours: number; 
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—");
 
-/** Whether and how Anvita support may look inside this workspace (always read-only, always audited). */
+/** Whether and how Sakha support may look inside this workspace (always read-only, always audited). */
 export function SupportAccess() {
   const settings = useApp((s) => s.settings);
   const role = useApp((s) => s.workspaceInfo.role);
@@ -51,7 +51,7 @@ export function SupportAccess() {
         <LifeBuoy className="size-4 text-muted-foreground" />
         <p className="text-[14px] font-semibold">Support access</p>
       </div>
-      <SettingRow title="When Anvita support needs to look inside this workspace" description="Support sessions are read-only, expire on their own and are recorded in your audit log.">
+      <SettingRow title="When Sakha support needs to look inside this workspace" description="Support sessions are read-only, expire on their own and are recorded in your audit log.">
         <Select aria-label="Support access policy" value={policy} onChange={(e) => void savePolicy(e.target.value)} className="w-56">
           <option value="ask">Ask an owner every time</option>
           <option value="always">Allow without asking</option>

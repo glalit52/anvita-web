@@ -135,7 +135,7 @@ function AnthropicKeyDialog({ open, onOpenChange, onSaved }: { open: boolean; on
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogTitle>Use your own Anthropic API key</DialogTitle>
-        <DialogDescription className="mt-1">All of this workspace's model calls go to your Anthropic account, and model tokens stop using Anvita credits. The key is verified, encrypted, and never shown again.</DialogDescription>
+        <DialogDescription className="mt-1">All of this workspace's model calls go to your Anthropic account, and model tokens stop using Sakha credits. The key is verified, encrypted, and never shown again.</DialogDescription>
         <form
           className="mt-5 grid gap-4"
           onSubmit={async (e) => {
@@ -188,7 +188,7 @@ export default function ModelsPage() {
 
   return (
     <>
-      <SectionHeader title="Models & data" description="AnvitaFusion routes each step to the cheapest model that passes your tests." />
+      <SectionHeader title="Models & data" description="Automatic routing sends each step to the cheapest model that passes your tests." />
       <div className="grid gap-3 md:grid-cols-2">
         {tiers.map((t) => (
           <TierCard key={t.id} t={t} live={info?.tiers.find((x) => x.id === t.id)} />
@@ -218,7 +218,7 @@ export default function ModelsPage() {
                   aria-label="Remove Anthropic key"
                   className="rounded p-1 text-muted-foreground hover:text-danger cursor-pointer"
                   onClick={async () => {
-                    if (!(await confirm({ title: "Remove your Anthropic key?", description: "Model calls go back to Anvita-managed models and use credits again.", confirmLabel: "Remove", danger: true }))) return;
+                    if (!(await confirm({ title: "Remove your Anthropic key?", description: "Model calls go back to Sakha-managed models and use credits again.", confirmLabel: "Remove", danger: true }))) return;
                     await del("/models/key");
                     toast("Key removed");
                     void reload();
@@ -228,13 +228,13 @@ export default function ModelsPage() {
                 </button>
               </div>
             ) : (
-              <p className="mt-3 text-[12.5px] text-muted-foreground">{info?.provider === "scripted" ? "This server runs the offline demo model — add a key to use Claude." : "Using Anvita-managed Claude models."} Other providers (Bedrock, Vertex) can be added by your developers in the model router.</p>
+              <p className="mt-3 text-[12.5px] text-muted-foreground">{info?.provider === "scripted" ? "This server runs the offline demo model — add a key to use Claude." : "Using Sakha-managed Claude models."} Other providers (Bedrock, Vertex) can be added by your developers in the model router.</p>
             )}
           </Card>
         ))}
       </div>
       <Card className="mt-6">
-        <SettingRow title="Routing strategy" description="How AnvitaFusion picks a model when a step is set to Auto">
+        <SettingRow title="Routing strategy" description="How Automatic routing picks a model when a step is set to Auto">
           <Select value={routing} onChange={(e) => { setRouting(e.target.value); toast.success("Routing strategy updated"); }} className="w-56" aria-label="Routing strategy">
             <option value="economy">Lower cost (Balanced model for planning)</option>
             <option value="balanced">Balanced cost & quality</option>
@@ -244,7 +244,7 @@ export default function ModelsPage() {
         <SettingRow title="Fallback model" description={("If Claude declines a request, retry it on another model in the same call")}>
           <Switch checked={fallback} onCheckedChange={(v) => { setFallback(v); toast.success("Saved"); }} aria-label="Fallback on outage" />
         </SettingRow>
-        <SettingRow title="Web browsing" description="Allow Anvita to search and read public websites">
+        <SettingRow title="Web browsing" description="Allow Sakha to search and read public websites">
           <Switch checked={web} onCheckedChange={(v) => { setWeb(v); toast.success("Saved"); }} aria-label="Web browsing" />
         </SettingRow>
       </Card>

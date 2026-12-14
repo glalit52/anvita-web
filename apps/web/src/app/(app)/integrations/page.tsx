@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { isLive, post } from "@/lib/api";
 import { load } from "@/lib/backend";
 import { removeCustomApi, useCustomApis } from "@/lib/custom-apis";
@@ -23,6 +23,9 @@ const categories = ["All", "Communication", "Productivity", "CRM & Sales", "Supp
 
 export default function IntegrationsPage() {
   const connections = useApp((s) => s.connections);
+  const auth = useApp(s => s.appAuth);
+  const ready = useApp(s => s.liveReady);
+  const [method, setMethod] = useState("all");
   const mcpServers = useApp((s) => s.mcpServers);
   const removeMcp = useApp((s) => s.removeMcpServer);
   const [cat, setCat] = useState("All");
@@ -31,16 +34,27 @@ export default function IntegrationsPage() {
   const [managing, setManaging] = useState<string | null>(null);
   const [mcpOpen, setMcpOpen] = useState(false);
   const [openApiOpen, setOpenApiOpen] = useState(false);
+  useEffect(() => {
+    if (!ready) return;
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get("connector");
+    const app = apps.find(entry => entry.id === id);
+    if (!app) return;
+    if (connections.some(c => c.appId === id)) setManaging(app.id);
+    else setConnecting(app);
+    url.searchParams.delete("connector");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, [ready, connections]);
   const customApis = useCustomApis();
   const connectedIds = new Set(connections.map((c) => c.appId));
-  const catalog = apps.filter((a) => (cat === "All" || a.category === cat) && (a.name.toLowerCase().includes(q.toLowerCase()) || a.description.toLowerCase().includes(q.toLowerCase())));
+  const catalog = apps.filter((a) => (method === "all" || (method === "oauth" ? auth[a.id]?.oauthConfigured : !!auth[a.id]?.apiKey)) && (cat === "All" || a.category === cat) && (a.name.toLowerCase().includes(q.toLowerCase()) || a.description.toLowerCase().includes(q.toLowerCase())));
   const issues = connections.filter((c) => c.status !== "healthy").length;
 
   return (
     <PageContainer>
       <PageHeader
         title="Integrations"
-        description="3,000+ apps via native connectors, aggregators and MCP. Credentials are encrypted and never shown to the model."
+        description="Connect your business apps and manage access for Sakha workers. Extend the directory with MCP servers and OpenAPI services."
         actions={
           <>
             <Button variant="outline" onClick={() => setMcpOpen(true)}>
@@ -63,7 +77,7 @@ export default function IntegrationsPage() {
       </div>
       {connections.length === 0 ? (
         <div className="mt-3">
-          <EmptyState icon={<Plug />} title="No apps connected" description="Connect the tools your team uses so Anvita can read data and take action." />
+          <EmptyState icon={<Plug />} title="No apps connected" description="Connect the tools your team uses so Sakha can read data and take action." />
         </div>
       ) : (
         <Card className="mt-3 overflow-hidden">
@@ -154,7 +168,7 @@ export default function IntegrationsPage() {
               aria-label={`Remove ${api.name}`}
               className="hover:text-danger"
               onClick={async () => {
-                if (await confirm({ title: `Remove ${api.name}?`, description: `Its ${api.operations.length} actions will no longer be available to Anvita or Workers.`, confirmLabel: "Remove", danger: true })) {
+                if (await confirm({ title: `Remove ${api.name}?`, description: `Its ${api.operations.length} actions will no longer be available to Sakha or Workers.`, confirmLabel: "Remove", danger: true })) {
                   try {
                     await removeCustomApi(api.id);
                     toast(`${api.name} removed`);
@@ -210,7 +224,7 @@ export default function IntegrationsPage() {
                 aria-label={`Remove ${m.name}`}
                 className="hover:text-danger"
                 onClick={async () => {
-                  if (await confirm({ title: `Remove ${m.name}?`, description: `Its ${m.tools} tools will no longer be available to Anvita or Workers.`, confirmLabel: "Remove", danger: true })) {
+                  if (await confirm({ title: `Remove ${m.name}?`, description: `Its ${m.tools} tools will no longer be available to Sakha or Workers.`, confirmLabel: "Remove", danger: true })) {
                     removeMcp(m.id);
                     toast(`${m.name} removed`);
                   }
@@ -225,9 +239,14 @@ export default function IntegrationsPage() {
 
       <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold">App directory</h2>
+        <label className="ml-auto flex items-center gap-2 text-sm">Setup method
+          <select className="rounded-md border border-input bg-card p-2" value={method} onChange={e => setMethod(e.target.value)}>
+            <option value="all">All methods</option><option value="oauth">Configured OAuth</option><option value="key">Credentials</option>
+          </select>
+        </label>
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search 3,000+ apps" className="pl-8" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search apps" placeholder="Search apps" className="pl-8" />
         </div>
       </div>
       <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1 scrollbar-thin">

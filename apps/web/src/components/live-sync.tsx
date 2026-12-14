@@ -37,7 +37,7 @@ export function LiveSync() {
       disconnectEvents();
       loadedFor.current = null;
       useApp.setState({ liveReady: false });
-      router.replace(`/login?next=${encodeURIComponent(location.pathname)}`);
+      router.replace(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
     };
     const onMfaRequired = () => {
       if (!location.pathname.startsWith("/settings/profile")) router.replace("/settings/profile?mfa=required");
@@ -54,7 +54,7 @@ export function LiveSync() {
     if ((PUBLIC.some((re) => re.test(pathname)))) return;
     const s = getSession();
     if (!s) {
-      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+      router.replace(`/login?next=${encodeURIComponent(pathname + location.search)}`);
       return;
     }
     // One load per user + workspace (token refreshes must not trigger a reload).

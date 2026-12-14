@@ -295,9 +295,9 @@ export function Inspector({ node, onChange, onDelete, issues = [], catalog = nul
             <Field label="Instructions" hint={EXPR_HINT}>
               <Textarea rows={6} value={str("instructions", "Describe what this step should do, the tone, and what to output.")} onChange={(e) => set("instructions", e.target.value)} />
             </Field>
-            <Field label="Model" hint="AnvitaFusion picks the cheapest model that passes your tests.">
+            <Field label="Model" hint="Automatic routing picks the cheapest model that passes your tests.">
               <Select value={str("model", "Balanced (Sonnet)")} onChange={(e) => set("model", e.target.value)}>
-                <option>Auto (AnvitaFusion)</option>
+                <option value="Auto (AnvitaFusion)">Automatic routing</option>
                 <option>Fast (Haiku)</option>
                 <option>Balanced (Sonnet)</option>
                 <option>Precise (Opus)</option>

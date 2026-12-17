@@ -74,7 +74,7 @@ const mapApproval = (a: S): Approval => ({ ...(a as Approval), createdAt: rel(a.
 const mapConnection = (c: S): Connection => ({ appId: c.appId, scope: c.scope, connectedBy: c.connectedBy, connectedAt: shortDate(c.connectedAt), status: c.status, sharedWith: c.sharedWith, actionsUsed30d: c.actionsUsed30d, mode: c.mode, account: c.account, statusDetail: c.statusDetail });
 const mapWorker = (w: S): Worker => ({ ...(w as Worker), lastRun: rel(w.lastRun) });
 const mapMember = (m: S): Member => ({ id: m.id, name: m.name, email: m.email, role: m.role, status: m.status, lastActive: rel(m.lastActive), sso: m.sso });
-const mapKb = (k: S): KnowledgeBase => ({ ...(k as KnowledgeBase), updatedAt: rel(k.updatedAt), sources: (k.sources ?? []).map((s: S) => ({ ...s, lastSync: s.status === "syncing" ? "syncing…" : rel(s.lastSync) })) });
+const mapKb = (k: S): KnowledgeBase => ({ ...(k as KnowledgeBase), updatedAt: rel(k.updatedAt), sources: (k.sources ?? []).map((s: S) => ({ ...s, stale: s.status === "synced" && Date.parse(s.lastSync) < Date.now() - 30 * 86400_000, lastSync: s.status === "syncing" ? "syncing…" : rel(s.lastSync) })) });
 const mapMemory = (m: S): MemoryItem => ({ ...(m as MemoryItem), learnedAt: rel(m.learnedAt) });
 const mapAudit = (a: S): AuditEvent => ({ id: a.id, time: hhmmss(a.time), actor: a.actor, actorType: a.actorType, action: a.action, target: a.target, channel: a.channel, ip: a.ip });
 const mapKey = (k: S): ApiKey => ({ ...(k as ApiKey), createdAt: shortDate(k.createdAt), lastUsed: rel(k.lastUsed) });
@@ -275,9 +275,9 @@ export function installLiveActions() {
       void sync(() => del(`/threads/${id}`), load.threads);
     },
 
-    decideApproval: async (id, decision, _by, edits) => {
+    decideApproval: async (id, decision, _by, edits, note) => {
       try {
-        const approval = await post(`/approvals/${id}/decision`, { decision, payload: edits });
+        const approval = await post(`/approvals/${id}/decision`, { decision, payload: edits, note });
         set({ approvals: upsert(useApp.getState().approvals, mapApproval(approval)) });
       } catch (error) {
         await load.approvals().catch(() => {});

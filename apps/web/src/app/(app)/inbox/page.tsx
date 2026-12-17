@@ -8,7 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { Segmented } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/input";
+import { post } from "@/lib/api";
+import { load } from "@/lib/backend";
+import { Select, Textarea } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/misc";
 import type { InboxConversation } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -25,6 +27,14 @@ function ChannelIcon({ c, size = 30 }: { c: InboxConversation; size?: number }) 
 }
 
 export default function InboxPage() {
+  const members = useApp(s => s.members);
+  const [threshold, setThreshold] = useState(60);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const [assigning, setAssigning] = useState(false);
   const inbox = useApp((s) => s.inbox);
   const state = useApp((s) => s.inboxState);
   const updateInbox = useApp((s) => s.updateInbox);
@@ -35,6 +45,10 @@ export default function InboxPage() {
   const resolved = inbox.filter((c) => state[c.id]?.resolved);
   const list = view === "open" ? open : resolved;
   const [selected, setSelected] = useState(inbox[0]?.id ?? "");
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (id) setSelected(id);
+  }, []);
   const [draft, setDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const c = list.find((x) => x.id === selected) ?? list[0];
@@ -73,6 +87,11 @@ export default function InboxPage() {
         <div className="border-b border-border px-4 py-3">
           <h1 className="text-[16px] font-semibold">Handoff inbox</h1>
           <p className="text-[12px] text-muted-foreground">Conversations Workers escalated to a person</p>
+          <label className="my-3 flex items-center gap-2 text-xs">Flag waits over
+            <Select className="w-32" value={threshold} onChange={event => setThreshold(Number(event.target.value))}>
+              {[15, 30, 60, 120, 240].map(value => <option key={value} value={value}>{value} min</option>)}
+            </Select>
+          </label>
           <Segmented
             className="mt-3"
             value={view}
@@ -100,7 +119,8 @@ export default function InboxPage() {
               <div className="mt-1 flex gap-1">
                 <Badge variant={sentimentTone[x.sentiment]}>{x.sentiment}</Badge>
                 <Badge variant="outline">{x.language}</Badge>
-                {state[x.id]?.taken && <Badge variant="primary">You</Badge>}
+                {!state[x.id]?.resolved && x.waitingSince && now - Date.parse(x.waitingSince) >= threshold * 60000 && <Badge variant="danger">Overdue</Badge>}
+                {state[x.id]?.taken && <Badge variant="primary">{x.assignee || "Assigned"}</Badge>}
               </div>
             </div>
           </button>
@@ -135,6 +155,23 @@ export default function InboxPage() {
               </Button>
             ) : (
               <>
+                <Select className="w-44" aria-label="Assign conversation" value="" disabled={assigning} onChange={async event => {
+                  const memberId = event.target.value;
+                  if (!memberId) return;
+                  setAssigning(true);
+                  try {
+                    await post(`/inbox/${c.id}/assign`, { memberId });
+                    await load.inbox();
+                    toast.success("Conversation assigned");
+                  } catch (error) {
+                    toast.error((error as Error).message);
+                  } finally {
+                    setAssigning(false);
+                  }
+                }}>
+                  <option value="">{c.assignee ? "Transfer from " + c.assignee : "Assign to…"}</option>
+                  {members.filter(m => m.status === "active" && m.role !== "viewer").map(m => <option key={m.id} value={m.id}>{m.name} · {m.email}</option>)}
+                </Select>
                 {st.taken ? (
                   <Button
                     size="sm"

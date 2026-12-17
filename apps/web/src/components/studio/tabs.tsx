@@ -21,7 +21,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { AppLogo } from "@/components/brand/app-logo";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/misc";
-import { confirm } from "@/components/ui/confirm";
+import { ask, confirm } from "@/components/ui/confirm";
 import { cn, sleep } from "@/lib/utils";
 import { load } from "@/lib/backend";
 import { fetchRun, type Trace } from "@/lib/workflow";
@@ -131,7 +131,7 @@ type WorkerRun = {
   startedAt: string | null; createdAt: string; endedAt: string | null; durationMs: number;
   steps: number; credits: number;
 };
-type RunDetail = { id: string; status: string; trace: Trace | null; error: string | null; stepLog: { label: string; status: string; name: string; credits: number }[] };
+type RunDetail = { retrySteps: string[]; receipts: { action: string; ids: string[]; statuses?: string[]; time?: string }[]; id: string; status: string; trace: Trace | null; error: string | null; stepLog: { label: string; status: string; name: string; credits: number }[] };
 
 const runFilters = [
   { label: "All runs", status: "" },
@@ -147,6 +147,7 @@ export function RunsTab({ worker }: { worker: Worker }) {
   const [listError, setListError] = useState("");
   const [revision, setRevision] = useState(0);
   const [open, setOpen] = useState<WorkerRun | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const [detailError, setDetailError] = useState("");
 
@@ -182,7 +183,7 @@ export function RunsTab({ worker }: { worker: Worker }) {
       try {
         const r = await fetchRun(id);
         if (!active) return;
-        setDetail({ id: r.id, status: r.status, error: r.error, stepLog: r.stepLog ?? [],
+        setDetail({ retrySteps: r.retrySteps ?? [], receipts: r.receipts ?? [], id: r.id, status: r.status, error: r.error, stepLog: r.stepLog ?? [],
           trace: r.trace ? { ...r.trace, runId: r.id, status: r.status, error: r.error } : null });
         if (!["succeeded", "failed", "cancelled"].includes(r.status)) timer = setTimeout(refreshDetail, 15000);
       } catch (error) {
@@ -263,6 +264,31 @@ export function RunsTab({ worker }: { worker: Worker }) {
               )
             ))}
             <div className="mt-4 flex flex-wrap gap-2">
+              {detail && detail.id === openId && detail.receipts.length > 0 && (
+                <section className="w-full rounded-xl border p-3 text-sm">
+                  <h3 className="font-medium">Provider responses</h3>
+                  {detail.receipts.map((receipt, index) => (
+                    <p key={index} className="mt-2 break-all">{receipt.action} · {receipt.ids.map((id, i) => receipt.statuses?.[i] ? id + " · " + receipt.statuses[i] : id).join(", ") || "Accepted without a reference"}
+                      {receipt.time && <span className="block text-xs text-muted-foreground">{new Date(receipt.time).toLocaleString()}</span>}
+                    </p>
+                  ))}
+                </section>
+              )}
+              {detail && detail.id === openId && detail.retrySteps.length > 0 && (
+                <Button size="sm" disabled={retrying} onClick={async () => {
+                  setRetrying(true);
+                  try {
+                    await post(`/runs/${detail.id}/retry`, {});
+                    setFilter("");
+                    setRevision(v => v + 1);
+                    toast.success("Queued failed reads. Completed steps are preserved.");
+                  } catch (error) {
+                    toast.error((error as Error).message);
+                  } finally {
+                    setRetrying(false);
+                  }
+                }}>Retry failed reads</Button>
+              )}
               {detail?.id === openId && detail?.status === "waiting_auth" && <Button asChild size="sm"><Link href="/integrations">Manage connections</Link></Button>}
               {detail?.id === openId && detail?.status === "waiting_approval" && <Button asChild size="sm"><Link href="/approvals">Review approvals</Link></Button>}
               {open && detail && detail.id === open.id && <Button size="sm" variant="outline" onClick={() => {
@@ -273,9 +299,13 @@ export function RunsTab({ worker }: { worker: Worker }) {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => {
+                onClick={async () => {
                   if (!open) return;
-                  void post(`/workers/${worker.id}/evals`, { input: `Review run ${open.id}: ${open.trigger}`, expected: "Completes without error", category: "regression" })
+                  const input = await ask({ title: "Capture a regression case", description: "Describe the original request or failure.", input: { label: "Test input", minLength: 1 } });
+                  if (!input?.trim()) return;
+                  const expected = await ask({ title: "What should the Worker do?", input: { label: "Corrected outcome", minLength: 1 }, confirmLabel: "Save case" });
+                  if (!expected?.trim()) return;
+                  void post(`/workers/${worker.id}/evals`, { input, expected, category: "regression" })
                     .then(() => toast.success("Regression case added"), (error) => toast.error(error.message));
                 }}
               >
@@ -292,6 +322,7 @@ export function RunsTab({ worker }: { worker: Worker }) {
 /* ---------------- Versions ---------------- */
 export function VersionsTab({ worker }: { worker: Worker }) {
   type Version = { id: string; version: number; note: string | null; publishedBy: string; createdAt: string };
+  const [percent, setPercent] = useState(100);
   const [history, setHistory] = useState<Version[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -307,10 +338,11 @@ export function VersionsTab({ worker }: { worker: Worker }) {
     if (version && !(await confirm({ title: `Restore version ${version}?`, description: "This replaces the current graph and instructions with the saved version.", confirmLabel: "Restore" }))) return;
     setBusy(true);
     try {
-      await post(version ? `${endpoint}/versions/${version}/restore` : `${endpoint}/publish`, version ? {} : { note });
+      await post(version ? `${endpoint}/versions/${version}/restore` : `${endpoint}/publish`, version ? {} : { note, rolloutPercent: percent });
       await load.workers();
       setRevision((n) => n + 1);
       setNote("");
+      setPercent(100);
       toast.success(version ? "Version restored" : "Worker published");
     } catch (e) { toast.error((e as Error).message); }
     finally { setBusy(false); }
@@ -323,6 +355,25 @@ export function VersionsTab({ worker }: { worker: Worker }) {
         <Button size="sm" variant="outline" disabled={busy} onClick={() => change(v.version)}>Restore</Button>
       </div>)}
       {!history.length && <p>No published versions yet.</p>}
+      {worker.baselineVersion && <div className="grid gap-2 rounded-lg border p-3 text-sm">
+        <p>v{worker.version} receives {worker.rolloutPercent}% of new runs. The rest use v{worker.baselineVersion}.</p>
+        <div className="flex flex-wrap gap-2">{[0, 10, 25, 50, 100].map(value =>
+          <Button key={value} variant="outline" size="sm" disabled={busy || value === worker.rolloutPercent || worker.status !== "canary"} onClick={async () => {
+            setBusy(true);
+            try {
+              await post(endpoint + "/rollout", { version: worker.version, percent: value });
+              await load.workers();
+            } catch (error) { toast.error((error as Error).message); }
+            finally { setBusy(false); }
+          }}>{value === 0 ? "Roll back" : value + "%"}</Button>)}</div>
+      </div>}
+      {worker.version > 0 && !worker.baselineVersion && <>
+        <Label htmlFor="rollout">Share of new runs for this version</Label>
+        <Select id="rollout" value={percent} onChange={event => setPercent(Number(event.target.value))}>
+          {[100, 10, 25, 50].map(value => <option key={value} value={value}>{value}%</option>)}
+        </Select>
+        {percent < 100 && <p className="text-sm">The first failed candidate run sends future traffic back to the previous graph.</p>}
+      </>}
       <Label htmlFor="release-note">Release note</Label>
       <Input id="release-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       <Button disabled={busy} onClick={() => change()}>Publish version {worker.version + 1}</Button>
@@ -626,26 +677,43 @@ export function SettingsTab({ worker }: { worker: Worker }) {
 
 /* ---------------- Overview ---------------- */
 export function OverviewTab({ worker }: { worker: Worker }) {
-  const scale = worker.runs30d / 18420;
-  const hourly = Array.from({ length: 24 }, (_, h) => ({ h: `${h}:00`, runs: Math.round((200 + 900 * Math.exp(-((h - 13) ** 2) / 30) + (h > 19 ? 300 : 0)) * scale) }));
-  const auto = worker.automationRate ?? (worker.successRate ? Math.round(worker.successRate * 0.85) : 0);
-  const outcomes = worker.runs30d
-    ? [
-        { l: "Resolved by Worker", v: auto, icon: Bot, tone: "success" as const },
-        { l: "Resolved after approval", v: Math.max(0, Math.round((worker.successRate - auto) * 0.6)), icon: ShieldCheck, tone: "primary" as const },
-        { l: "Handed to human", v: Math.max(0, Math.round(100 - worker.successRate - (100 - worker.successRate) * 0.4)), icon: User, tone: "warning" as const },
-        { l: "Failed", v: Math.max(0, Math.round((100 - worker.successRate) * 0.4)), icon: CircleX, tone: "danger" as const },
-      ]
-    : [];
+  type Metrics = { runs: number; automated: number; failed: number; succeeded: number; reviewed: number; credits: number; hourly: { hour: number; count: number }[] };
+  const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [error, setError] = useState("");
+  const connections = useApp(s => s.connections);
+  const missing = worker.apps.filter(id => !["anvita", "sandbox", "web"].includes(id) && !connections.some(c => c.appId === id && c.status === "healthy"));
+  useEffect(() => {
+    let active = true;
+    get<Metrics>(`/analytics/overview?days=30&workerId=${worker.id}`).then(result => {
+      if (active) setMetrics(result);
+    }).catch(err => { if (active) setError(err.message); });
+    return () => { active = false; };
+  }, [worker.id]);
+  if (error) return <p role="alert" className="p-6">{error}</p>;
+  if (!metrics) return <p className="p-6">Loading metrics…</p>;
+  const hourly = Array.from({ length: 24 }, (_, h) => ({ h: h + ":00", runs: metrics.hourly.find(row => row.hour === h)?.count ?? 0 }));
+  const rate = (count: number) => metrics.runs ? Math.round(100 * count / metrics.runs) : 0;
+  const auto = rate(metrics.automated);
+  const outcomes = [
+    { l: "Succeeded", v: rate(metrics.succeeded), icon: Check, tone: "success" as const },
+    { l: "Required review", v: rate(metrics.reviewed), icon: ShieldCheck, tone: "primary" as const },
+    { l: "Failed", v: rate(metrics.failed), icon: CircleX, tone: "danger" as const },
+  ];
   return (
     <div className="grid gap-6 p-4 md:p-6">
+      <section className="grid gap-2 rounded-xl border bg-card p-4 text-sm">
+        <h2 className="font-semibold">{worker.name} · {worker.owner}</h2>
+        <p>{worker.description || "Set responsibilities in Worker settings."}</p>
+        <p className="text-muted-foreground">{worker.trigger} · {worker.nodes.filter(n => n.kind === "approval").length} review steps · {worker.nodes.filter(n => n.kind === "call_worker").length} delegated steps</p>
+        {missing.length > 0 && <Link className="text-primary underline" href="/integrations">Connect {missing.map(id => appById[id]?.name ?? id).join(", ")}</Link>}
+      </section>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {[
-          ["Runs · 30d", worker.runs30d.toLocaleString("en-IN")],
-          ["Success", worker.successRate ? `${worker.successRate}%` : "—"],
-          ["Automation", auto ? `${auto}%` : "—"],
-          ["Avg. credits", worker.avgCredits ? String(worker.avgCredits) : "—"],
-          ["Hours saved", `${worker.hoursSaved30d} h`],
+          ["Runs · 30d", metrics.runs.toLocaleString("en-IN")],
+          ["Success", metrics.runs ? `${rate(metrics.succeeded)}%` : "—"],
+          ["Automation", metrics.runs ? `${auto}%` : "—"],
+          ["Avg. credits", metrics.runs ? (metrics.credits / metrics.runs).toFixed(1) : "—"],
+          ["Est. hours saved", `${(metrics.automated * 0.2).toFixed(1)} h`],
         ].map(([k, v]) => (
           <div key={k} className="rounded-xl border border-border bg-card p-4">
             <p className="text-[12px] text-muted-foreground">{k}</p>
@@ -653,7 +721,7 @@ export function OverviewTab({ worker }: { worker: Worker }) {
           </div>
         ))}
       </div>
-      {worker.runs30d === 0 ? (
+      {metrics.runs === 0 ? (
         <EmptyState icon={<Coins />} title="No production runs yet" description={`Publish ${worker.name} from the Versions tab. Metrics appear after the first runs.`} />
       ) : (
         <div className="grid gap-6 lg:grid-cols-3">
@@ -687,7 +755,7 @@ export function OverviewTab({ worker }: { worker: Worker }) {
                 </div>
               ))}
               <p className="mt-1 flex items-center gap-1.5 text-[12px] text-muted-foreground">
-                <Coins className="size-3.5" /> ≈ ₹{(worker.avgCredits * 0.045).toFixed(2)} per run in credits
+                <Coins className="size-3.5" /> ≈ ₹{(metrics.credits / metrics.runs * 0.045).toFixed(2)} per run in credits
               </p>
             </CardContent>
           </Card>

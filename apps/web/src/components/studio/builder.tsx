@@ -62,6 +62,7 @@ export function Builder({ worker }: { worker: Worker }) {
   const [issues, setIssues] = useState<Issue[]>([]);
   const [trace, setTrace] = useState<Trace | null>(null);
   const [testOpen, setTestOpen] = useState(false);
+  const [expected, setExpected] = useState("");
   const [testInput, setTestInput] = useState("");
   const [simulating, setSimulating] = useState(false);
   const simulatingRef = useRef(false);
@@ -332,6 +333,13 @@ export function Builder({ worker }: { worker: Worker }) {
               {trace && (
                 <section>
                   <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Test run</p>
+                  {expected.trim() && trace.status === "succeeded" && (
+                    <div className="mb-3 rounded-lg border p-3 text-sm">
+                      <p className="font-semibold">{(typeof trace.output === "string" ? trace.output : JSON.stringify(trace.output) ?? "").includes(expected.trim()) ? "Output matched" : "Expected text missing"}</p>
+                      <p className="break-words">Expected text · {expected}</p>
+                      <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(trace.output, null, 2)}</pre>
+                    </div>
+                  )}
                   <TraceView trace={trace} onSelectNode={(id) => setSelectedId(id)} />
                 </section>
               )}
@@ -365,6 +373,9 @@ export function Builder({ worker }: { worker: Worker }) {
             <p className="text-[13px] text-muted-foreground">Runs this draft for real with your connected apps. Actions that need approval wait in Approvals, as in production.</p>
             <div className="grid gap-1.5">
               <Label htmlFor="test-input">Trigger input (JSON)</Label>
+              <label className="mb-2 grid gap-1 text-sm">Expected text in final output (optional)
+                <Textarea rows={2} value={expected} onChange={event => setExpected(event.target.value)} />
+              </label>
               <Textarea id="test-input" rows={6} className="font-mono text-[12px]" value={testInput} onChange={(e) => setTestInput(e.target.value)} />
             </div>
             <div className="flex justify-end gap-2">

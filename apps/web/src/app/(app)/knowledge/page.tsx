@@ -151,6 +151,7 @@ export default function KnowledgePage() {
                         {s.docs} documents · last sync {s.lastSync}
                       </p>
                     </div>
+                    {s.stale && <Badge variant="warning">Last sync over 30 days ago</Badge>}
                     <Badge variant={s.status === "synced" ? "success" : s.status === "syncing" ? "info" : "danger"}>{s.status}</Badge>
                   </div>
                 ))}

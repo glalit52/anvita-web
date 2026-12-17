@@ -115,6 +115,7 @@ export interface Thread {
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "expired";
 
 export interface Approval {
+  decisionNote?: string | null;
   id: string;
   title: string;
   action: string;
@@ -169,6 +170,8 @@ export interface WorkerEdge {
 export type InteractionType = "chat" | "queue" | "voice" | "api" | "document" | "scheduled";
 
 export interface Worker {
+  baselineVersion?: number | null;
+  rolloutPercent?: number;
   id: string;
   name: string;
   description: string;
@@ -225,7 +228,7 @@ export interface KnowledgeBase {
   id: string;
   name: string;
   description: string;
-  sources: { appId: string; label: string; docs: number; status: "synced" | "syncing" | "error"; lastSync: string }[];
+  sources: { appId: string; label: string; docs: number; status: "synced" | "syncing" | "error"; lastSync: string; stale?: boolean }[];
   docs: number;
   chunks: number;
   usedBy: string[];
@@ -275,6 +278,8 @@ export interface AuditEvent {
 }
 
 export interface InboxConversation {
+  assignee?: string | null;
+  waitingSince?: string;
   id: string;
   customer: string;
   phone: string;

@@ -90,7 +90,7 @@ interface Actions {
   deleteThread: (threadId: string) => void;
   // approvals
   addApproval: (a: Approval) => void;
-  decideApproval: (id: string, decision: Decision, by?: string, edits?: { body?: string; text?: string }) => Promise<void>;
+  decideApproval: (id: string, decision: Decision, by?: string, edits?: { body?: string; text?: string }, note?: string) => Promise<void>;
   // integrations
   connectApp: (appId: string, scope?: Connection["scope"]) => void;
   disconnectApp: (appId: string) => void;
@@ -210,12 +210,12 @@ export const useApp = create<Data & Actions>()(
           set((s) => ({ approvals: [a, ...s.approvals] }));
           get().pushNotification({ appId: a.appId, title: `${a.title} needs your approval`, meta: `${a.requestedBy.name} · just now`, href: "/approvals" });
         },
-        decideApproval: async (id, decision, by, edits) => {
+        decideApproval: async (id, decision, by, edits, note) => {
           const a = get().approvals.find((x) => x.id === id);
           if (!a || a.status !== "pending") throw new Error("This request is no longer pending.");
           const body = edits?.body ?? edits?.text;
           const preview = decision === "approved" && body !== undefined && a.preview.kind === "email" ? { ...a.preview, body } : a.preview;
-          set((s) => ({ approvals: s.approvals.map((x) => (x.id === id ? { ...x, preview, status: decision, decidedBy: by ?? s.profile.name } : x)) }));
+          set((s) => ({ approvals: s.approvals.map((x) => (x.id === id ? { ...x, preview, decisionNote: note, status: decision, decidedBy: by ?? s.profile.name } : x)) }));
           if (a) log(`approval.${decision}`, `${a.action} · ${a.title}`);
           release(`approval:${id}`);
         },

@@ -44,9 +44,13 @@ function pctDelta(cur: number, prev: number | null, invert = false) {
 }
 
 interface Overview {
+  reviewed: number;
+  runs: number;
+  succeeded: number;
+  failed: number;
   byDay: { day: string; runs: number; agent: number; workers: number; automated: number }[];
   byMember: { name: string; runs: number; credits: number; succeeded: number }[];
-  byWorker: { workerId: string; name: string; runs: number; succeeded: number; credits: number }[];
+  byWorker: { workerId: string; name: string; emoji: string; runs: number; succeeded: number; credits: number }[];
 }
 
 function useLiveUsage(days: number, workerId: string) {
@@ -70,7 +74,12 @@ function useLiveUsage(days: number, workerId: string) {
   }, [filter]);
   useEffect(() => {
 
-    get<Overview>(`/analytics/overview?days=${days}${filter}`).then(setPeriod).catch(() => {});
+    let active = true;
+    setPeriod(null);
+    get<Overview>(`/analytics/overview?days=${days}${filter}`).then(result => {
+      if (active) setPeriod(result);
+    }).catch(error => { if (active) toast.error(error.message); });
+    return () => { active = false; };
   }, [days, filter]);
   return { series, period };
 }
@@ -85,7 +94,7 @@ export default function AnalyticsPage() {
   const liveUsage = useLiveUsage(days, workerId);
   const usage90 = liveUsage.series ?? [];
 
-  const activeWorkers = workers.filter((w) => w.runs30d > 0);
+
   const scoped = usage90;
   const data = scoped.slice(-days);
   const prev = scoped.length >= days * 2 ? scoped.slice(-days * 2, -days) : null;
@@ -96,18 +105,17 @@ export default function AnalyticsPage() {
 
   const sum = (rows: typeof data, k: "workers" | "agent" | "voice" | "runs") => rows.reduce((a, r) => a + r[k], 0);
   const credits = (rows: typeof data) => sum(rows, "workers") + sum(rows, "agent") + sum(rows, "voice");
-  const avgAuto = (rows: typeof data) => (rows.length ? rows.reduce((a, r) => a + r.automated, 0) / rows.length : 0);
+  const avgAuto = (rows: typeof data) => sum(rows, "runs") ? rows.reduce((a, r) => a + r.automated * r.runs, 0) / sum(rows, "runs") : 0;
 
   const totalCredits = credits(data);
   const totalRuns = sum(data, "runs");
   const costPerTask = totalRuns ? (totalCredits * RUPEES_PER_CREDIT) / totalRuns : 0;
   const prevCost = prev && sum(prev, "runs") ? (credits(prev) * RUPEES_PER_CREDIT) / sum(prev, "runs") : null;
-  const hoursSaved = Math.round(((worker ? worker.hoursSaved30d : activeWorkers.reduce((a, w) => a + w.hoursSaved30d, 0)) * days) / 30);
-
-  const byWorker = (worker ? [worker] : workers)
-    .filter((w) => w.hoursSaved30d > 0)
-    .map((w) => ({ name: w.name, hours: Math.round((w.hoursSaved30d * days) / 30) }))
+  const byWorker = (liveUsage.period?.byWorker ?? [])
+    .filter(w => w.succeeded > 0)
+    .map(w => ({ name: w.name, hours: Number((w.succeeded * 0.2).toFixed(1)) }))
     .sort((a, b) => b.hours - a.hours);
+  const hoursSaved = Number(byWorker.reduce((total, w) => total + w.hours, 0).toFixed(1));
 
   const teams = useMemo(() => {
     // Live: attribute Ask Sakha usage to the people who ran it; Workers as one row each.
@@ -163,16 +171,19 @@ export default function AnalyticsPage() {
         }
       />
 
-      {worker && worker.runs30d === 0 ? (
+      {worker && liveUsage.period?.runs === 0 ? (
         <div className="mt-6">
           <EmptyState icon={<ChartColumn />} title={`No runs for ${worker.name} yet`} description="Analytics appear once this Worker is live and has handled work." action={<Button size="sm" variant="outline" onClick={() => setWorkerId("all")}>Show all Workers</Button>} />
         </div>
       ) : (
         <>
+          {liveUsage.period && <p className="mt-5 text-sm text-muted-foreground">
+            {liveUsage.period.succeeded} succeeded · {liveUsage.period.failed} failed · {liveUsage.period.reviewed} required review · Estimated savings use 12 minutes per successful Worker run.
+          </p>}
           <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Estimated hours saved" value={`${hoursSaved.toLocaleString("en-IN")} h`} hint={`valued at ₹${((hoursSaved * 500) / 100000).toFixed(2)}L (₹500/h)`} />
             <Stat label="Cost per task" value={`₹${costPerTask.toFixed(2)}`} delta={pctDelta(costPerTask, prevCost, true)} hint="vs ₹38 human baseline" />
-            <Stat label="Automation rate" value={`${avgAuto(data).toFixed(0)}%`} delta={prev ? { value: `${avgAuto(data) - avgAuto(prev) >= 0 ? "+" : "−"}${Math.abs(avgAuto(data) - avgAuto(prev)).toFixed(1)} pts`, positive: avgAuto(data) >= avgAuto(prev) } : undefined} hint="no human involved" />
+            <Stat label="Automation rate" value={`${avgAuto(data).toFixed(0)}%`} delta={prev ? { value: `${avgAuto(data) - avgAuto(prev) >= 0 ? "+" : "−"}${Math.abs(avgAuto(data) - avgAuto(prev)).toFixed(1)} pts`, positive: avgAuto(data) >= avgAuto(prev) } : undefined} hint="Successful Worker runs without approval, as a share of all runs" />
             <Stat label="Credits used" value={formatCredits(totalCredits)} delta={pctDelta(totalCredits, prev ? credits(prev) : null, true)} hint={`${totalRuns.toLocaleString("en-IN")} runs in ${days} days`} />
           </div>
 
@@ -295,16 +306,16 @@ export default function AnalyticsPage() {
                   </tr>
                 </THead>
                 <tbody>
-                  {(worker ? [worker] : activeWorkers).map((w) => (
-                    <TR key={w.id}>
+                  {liveUsage.period?.byWorker.map((w) => (
+                    <TR key={w.workerId}>
                       <TD className="font-medium">
                         <span className="mr-1.5">{w.emoji}</span>
                         {w.name}
                       </TD>
-                      <TD className="text-right tabular-nums">{Math.round((w.runs30d * days) / 30).toLocaleString("en-IN")}</TD>
-                      <TD className="text-right tabular-nums">{w.successRate}%</TD>
-                      <TD className="text-right tabular-nums">{w.avgCredits}</TD>
-                      <TD className="text-right tabular-nums">₹{w.successRate ? ((w.avgCredits * RUPEES_PER_CREDIT) / (w.successRate / 100)).toFixed(2) : "—"}</TD>
+                      <TD className="text-right tabular-nums">{w.runs.toLocaleString("en-IN")}</TD>
+                      <TD className="text-right tabular-nums">{w.runs ? Math.round(100 * w.succeeded / w.runs) : 0}%</TD>
+                      <TD className="text-right tabular-nums">{w.runs ? (w.credits / w.runs).toFixed(1) : "—"}</TD>
+                      <TD className="text-right tabular-nums">{w.succeeded ? "₹" + (w.credits * RUPEES_PER_CREDIT / w.succeeded).toFixed(2) : "—"}</TD>
                     </TR>
                   ))}
                 </tbody>

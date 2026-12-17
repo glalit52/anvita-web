@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Copy, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useApp, useSetting } from "@/lib/store";
@@ -119,6 +119,14 @@ export default function PoliciesPage() {
   const [view, setView] = useState<"rules" | "code">("rules");
   const [editing, setEditing] = useState<Policy | null>(null);
   const [open, setOpen] = useState(false);
+  const [action, setAction] = useState("");
+  useEffect(() => {
+    const requested = new URLSearchParams(location.search).get("action");
+    if (requested && /^[a-zA-Z0-9_.-]+$/.test(requested)) {
+      setAction(requested);
+      setOpen(true);
+    }
+  }, []);
   const [fallback, setFallback] = useSetting<string>("policies.fallbackMinutes", "15");
   const [defaultMode, setDefaultMode] = useSetting<string>("policies.defaultNewApps", "approve-writes");
   const [escalate, setEscalate] = useSetting<string>("policies.escalation", "backup");
@@ -142,6 +150,7 @@ export default function PoliciesPage() {
             />
             <Button
               onClick={() => {
+                setAction("");
                 setEditing(null);
                 setOpen(true);
               }}
@@ -248,7 +257,7 @@ export default function PoliciesPage() {
         key={open ? (editing?.id ?? "new") : "closed"}
         open={open}
         onOpenChange={setOpen}
-        initial={editing ? { name: editing.name, appliesTo: editing.appliesTo, condition: editing.condition, effect: editing.effect, approvers: editing.approvers ?? "Owner", enabled: editing.enabled } : empty}
+        initial={editing ? { name: editing.name, appliesTo: editing.appliesTo, condition: editing.condition, effect: editing.effect, approvers: editing.approvers ?? "Owner", enabled: editing.enabled } : { ...empty, appliesTo: action || empty.appliesTo }}
         onSave={(d) => {
           if (editing) {
             updatePolicy(editing.id, { ...d, approvers: d.effect === "approve" ? d.approvers : undefined });

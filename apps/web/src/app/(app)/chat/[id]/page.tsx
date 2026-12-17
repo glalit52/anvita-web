@@ -10,7 +10,8 @@ import { ThreadMenu, copyThreadLink } from "@/components/chat/thread-actions";
 import { useHydrated } from "@/components/workers/use-hydrated";
 import { useApp } from "@/lib/store";
 import { runAgent } from "@/lib/simulate";
-import { isLive } from "@/lib/api";
+import { toast } from "sonner";
+import { get, post, isLive } from "@/lib/api";
 import { loadThread } from "@/lib/backend";
 import { Message, useChatUI } from "@/components/chat/message";
 import { Composer } from "@/components/chat/composer";
@@ -30,6 +31,28 @@ export default function ThreadPage() {
   const me = useApp((s) => s.profile.name);
   const members = useApp((s) => s.members);
   const hydrated = useHydrated();
+  type ActiveRun = { id: string; workerId: string | null; pausedByUser: boolean };
+  const [activeRun, setActiveRun] = useState<ActiveRun | null>(null);
+  useEffect(() => {
+    setActiveRun(null);
+    if (!thread || thread.status === "done") return;
+    let active = true;
+    get<{ data: ActiveRun[] }>(`/runs?threadId=${encodeURIComponent(id)}&status=queued,running,waiting,waiting_auth,waiting_approval&limit=1`)
+      .then(result => { if (active) setActiveRun(result.data[0] ?? null); })
+      .catch(error => { if (active) toast.error(error.message); });
+    return () => { active = false; };
+  }, [id, thread?.status]);
+  async function controlRun(action: "pause" | "cancel") {
+    if (!activeRun) return;
+    setStopping(true);
+    try {
+      const result = await post<ActiveRun>(`/runs/${activeRun.id}/${action}`, action === "pause" ? { paused: !activeRun.pausedByUser } : {});
+      setActiveRun(action === "cancel" ? null : result);
+      await loadThread(id);
+    } catch (err) { toast.error((err as Error).message); }
+    finally { setStopping(false); }
+  }
+  const [stopping, setStopping] = useState(false);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState("");
   const lastMsg = thread?.messages.at(-1);
@@ -103,6 +126,13 @@ export default function ThreadPage() {
           </div>
           {thread.status === "waiting" && <Badge variant="saffron" className="hidden sm:inline-flex">Waiting on you</Badge>}
           {running && <Badge variant="info">Running</Badge>}
+          {activeRun && (running || thread.status === "waiting") && <>
+            {!activeRun.workerId && <Button size="sm" variant="outline" disabled={stopping} onClick={() => controlRun("pause")}>
+              {activeRun.pausedByUser ? "Resume" : "Pause"}
+            </Button>}
+            <Button size="sm" variant="outline" disabled={stopping} onClick={() => controlRun("cancel")}>Stop run</Button>
+          </>}
+          <Button variant="outline" size="sm" asChild><Link href={`/jobs?thread=${encodeURIComponent(thread.id)}`}>Track job</Link></Button>
           <Button variant="ghost" size="icon-sm" aria-label="Share" onClick={() => copyThreadLink(thread.id)}>
             <Share2 />
           </Button>

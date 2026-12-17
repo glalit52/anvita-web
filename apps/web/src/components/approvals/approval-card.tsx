@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Bot, Check, Clock, Pencil, ShieldCheck, Workflow, X } from "lucide-react";
@@ -11,7 +12,9 @@ import { ApprovalPreview } from "./approval-preview";
 
 export function ApprovalCard({ approvalId, compact, selected, onSelect }: { approvalId: string; compact?: boolean; selected?: boolean; onSelect?: (v: boolean) => void }) {
   const approval = useApp((s) => s.approvals.find((a) => a.id === approvalId));
+  const role = useApp(s => s.workspaceInfo.role);
   const decide = useApp((s) => s.decideApproval);
+  const [note, setNote] = useState("");
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -25,7 +28,7 @@ export function ApprovalCard({ approvalId, compact, selected, onSelect }: { appr
     const edits = edited ? (approval.action === "whatsapp.send" ? { text: body } : { body }) : undefined;
     setSubmitting(true);
     try {
-      await decide(approval.id, decision, undefined, edits);
+      await decide(approval.id, decision, undefined, edits, note.trim() || undefined);
       toast.success(edited ? "Approved with your edits" : decision === "approved" ? "Request approved" : "Request rejected");
       setBody(null);
       setEditing(false);
@@ -73,7 +76,13 @@ export function ApprovalCard({ approvalId, compact, selected, onSelect }: { appr
           <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" />
           {approval.reason}
         </p>
+        {(role === "owner" || role === "admin") && approval.action !== "workflow.approval" && (
+          <Link className="self-start text-xs font-medium text-primary hover:underline" href={`/settings/policies?action=${encodeURIComponent(approval.action)}`}>Create a rule for this action</Link>
+        )}
         <ApprovalPreview approval={approval} editable={pending && editing && !submitting} onBodyChange={setBody} bodyOverride={pending ? body ?? undefined : undefined} />
+        {pending ? (
+          <input aria-label="Decision note" className="rounded-lg border bg-card px-3 py-2 text-sm" placeholder="Add a reason for your decision (optional)" value={note} maxLength={1000} disabled={submitting} onChange={event => setNote(event.target.value)} />
+        ) : approval.decisionNote && <p className="whitespace-pre-wrap break-words text-sm">{approval.decisionNote}</p>}
         {pending ? (
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="success" disabled={submitting} onClick={() => act("approved")}>

@@ -436,6 +436,13 @@ export function Inspector({ node, onChange, onDelete, issues = [], catalog = nul
                 <Field label="Condition" hint="Only ask when this is true, e.g. amount > 5000. “always” asks every time.">
                   <Input value={str("condition", "always")} onChange={(e) => set("condition", e.target.value)} className="font-mono text-[12.5px]" />
                 </Field>
+                <Field label="Second review" hint="Requires a different person after the first approval.">
+                  <Select value={str("secondApprover", "")} onChange={event => set("secondApprover", event.target.value || undefined)}>
+                    <option value="">Single review</option>
+                    <option value="Role: Admin">Admin or owner</option>
+                    <option value="Role: Owner">Owner</option>
+                  </Select>
+                </Field>
                 <Field label="What the approver sees" hint={EXPR_HINT}>
                   <Textarea rows={3} value={str("message", "")} onChange={(e) => set("message", e.target.value || undefined)} placeholder="Refund {{ inr(steps.a3.amount) }} to {{ trigger.author }}?" />
                 </Field>

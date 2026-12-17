@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Suspense, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, LayoutTemplate, Loader2, MessageSquare, PenTool, Sparkles, Wand2 } from "lucide-react";
 import { PageContainer } from "@/components/shell/app-shell";
@@ -43,6 +43,7 @@ function NewWorkerInner() {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>((params.get("mode") as Mode) || "describe");
   const [text, setText] = useState(params.get("prompt") ? params.get("prompt")! : params.get("from") === "suggestion" ? (suggestionText[params.get("s") ?? "1"] ?? suggestionText["1"]) : "");
+  const creating = useRef(false);
   const [building, setBuilding] = useState(false);
   const [draft, setDraft] = useState<Worker | null>(null);
   const threads = useApp((s) => s.threads);
@@ -63,17 +64,19 @@ function NewWorkerInner() {
   };
 
   const create = async (body: Parameters<typeof createWorkerVia>[0]) => {
+    if (building || creating.current) return;
+    creating.current = true;
     setBuilding(true);
     try {
       const id = await createWorkerVia(body);
       router.push(`/workers/${id}`);
     } catch (error) {
+      creating.current = false;
       toast.error((error as Error).message);
-    } finally {
       setBuilding(false);
     }
   };
-  const openDraft = () => create({ from: "description", description: text });
+  const openDraft = () => draft && create({ from: "description", description: draft.description, name: draft.name, nodes: draft.nodes, edges: draft.edges });
   const fromThread = (id: string) => create({ from: "thread", threadId: id });
   const fromBlank = () => create({ from: "blank" });
 
@@ -89,7 +92,7 @@ function NewWorkerInner() {
         {modes.map((m) => (
           <button
             key={m.id}
-            onClick={() => setMode(m.id)}
+            disabled={building} onClick={() => setMode(m.id)}
             className={cn(
               "flex flex-col items-start gap-2 rounded-2xl border bg-card p-4 text-left transition-all cursor-pointer",
               mode === m.id ? "border-primary shadow-[0_0_0_3px] shadow-primary/15" : "border-border hover:border-primary/30",
@@ -174,7 +177,7 @@ function NewWorkerInner() {
                   {t.channelLabel ?? "Web"} · {t.updatedAt}
                 </p>
               </div>
-              <Button size="sm" variant="outline" onClick={() => fromThread(t.id)}>
+              <Button size="sm" variant="outline" disabled={building} onClick={() => fromThread(t.id)}>
                 Compile to Worker
               </Button>
             </div>
@@ -187,7 +190,7 @@ function NewWorkerInner() {
           <PenTool className="size-6 text-primary" />
           <p className="text-[14px] font-medium">Start with an empty canvas</p>
           <p className="max-w-md text-[13px] text-muted-foreground">Drag triggers, agents, tools, code, approvals and sends onto the canvas. Autopilot is always one click away.</p>
-          <Button onClick={fromBlank}>Open Studio</Button>
+          <Button disabled={building} onClick={fromBlank}>Open Studio</Button>
         </div>
       )}
     </PageContainer>

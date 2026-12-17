@@ -59,8 +59,11 @@ function useLiveUsage(days: number, workerId: string) {
   const [period, setPeriod] = useState<Overview | null>(null);
   useEffect(() => {
 
+    let active = true;
+    setSeries(null);
     get<Overview>(`/analytics/overview?days=90${filter}`)
       .then((o) => {
+        if (!active) return;
         const map = new Map(o.byDay.map((d) => [d.day, d]));
         setSeries(
           Array.from({ length: 90 }, (_, i) => {
@@ -70,7 +73,8 @@ function useLiveUsage(days: number, workerId: string) {
           }),
         );
       })
-      .catch(() => setSeries([]));
+      .catch(() => { if (active) setSeries([]); });
+    return () => { active = false; };
   }, [filter]);
   useEffect(() => {
 

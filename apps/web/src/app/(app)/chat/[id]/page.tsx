@@ -66,8 +66,15 @@ export default function ThreadPage() {
 
   // Live mode: the thread list has no messages; fetch this conversation's history.
   const liveReady = useApp((s) => s.liveReady);
+  const [history, setHistory] = useState<{ id: string; status: "loaded" | "failed" } | null>(null);
   useEffect(() => {
-    if ((liveReady)) void loadThread(id);
+    let active = true;
+    setHistory(null);
+    if (liveReady) void loadThread(id).then(
+      ok => { if (active) setHistory({ id, status: ok ? "loaded" : "failed" }); },
+      () => { if (active) setHistory({ id, status: "failed" }); },
+    );
+    return () => { active = false; };
   }, [id, liveReady]);
 
   if (!thread && !hydrated)
@@ -174,7 +181,8 @@ export default function ThreadPage() {
         </div>
         <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-thin">
           <div className="mx-auto flex max-w-3xl flex-col gap-7 px-4 py-6 md:px-6">
-            {thread.messages.length === 0 && (
+            {history?.id === id && history.status === "failed" && <p role="alert">Could not load conversation history.</p>}
+            {history?.id === id && history.status === "loaded" && thread.messages.length === 0 && (
               <p className="py-20 text-center text-[13px] text-muted-foreground">Send a message to continue this conversation.</p>
             )}
             {thread.messages.map((m) => (

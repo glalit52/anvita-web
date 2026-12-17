@@ -195,7 +195,7 @@ export default function QueuePage() {
         ) : (
           <div className="grid min-h-0 flex-1 overflow-y-auto 2xl:grid-cols-2 scrollbar-thin">
             <div className="bg-subtle p-4 md:p-6">
-              <p className="mb-2 text-[12px] text-muted-foreground">Source document · {item.source}</p>
+              <p className="mb-2 text-[12px] text-muted-foreground">Extracted fields · {item.source}</p>
               <ItemDetails item={item} />
             </div>
             <div className="flex flex-col gap-4 p-4 md:p-6">

@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BookOpen, FileText, Loader2, Pencil, Plus, RefreshCw, Search, Trash2, TriangleAlert, Upload, X } from "lucide-react";
 import { PageContainer } from "@/components/shell/app-shell";
@@ -52,6 +52,13 @@ export default function KnowledgePage() {
   const query = q ?? "";
   const searchId = useRef(0);
 
+  useLayoutEffect(() => {
+    searchId.current++;
+    setQ(null);
+    setState("idle");
+    setResults([]);
+  }, [kb?.id]);
+
   const select = (id: string) => {
     searchId.current++;
     setSelectedId(id);
@@ -69,6 +76,7 @@ export default function KnowledgePage() {
       danger: true,
     });
     if (!ok) return;
+    searchId.current++;
     remove(kb.id);
     setSelectedId(null);
     toast(`${kb.name} deleted`);
@@ -227,7 +235,7 @@ export default function KnowledgePage() {
 
       <KbFormDialog open={createOpen} onOpenChange={setCreateOpen} onCreated={select} />
       {kb && <KbFormDialog open={editOpen} onOpenChange={setEditOpen} kb={kb} />}
-      {kb && <AddSourceDialog kb={kb} open={sourceOpen} onOpenChange={setSourceOpen} />}
+      {kb && <AddSourceDialog key={kb.id} kb={kb} open={sourceOpen} onOpenChange={setSourceOpen} />}
     </PageContainer>
   );
 }

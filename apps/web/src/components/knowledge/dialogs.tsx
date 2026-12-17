@@ -78,15 +78,20 @@ export function KbFormDialog({ open, onOpenChange, kb, onCreated }: { open: bool
 export function AddSourceDialog({ kb, open, onOpenChange }: { kb: KnowledgeBase; open: boolean; onOpenChange: (o: boolean) => void }) {
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
+  const [indexed, setIndexed] = useState(false);
   async function upload() {
-    if (!files.length || busy) return;
+    if ((!indexed && !files.length) || busy) return;
     setBusy(true);
     try {
-      const form = new FormData();
-      for (const file of files) form.append("file", file);
-      const result = await post<{ data: { chunks: number }[] }>(`/knowledge-bases/${kb.id}/documents`, form);
+      if (!indexed) {
+        const form = new FormData();
+        for (const file of files) form.append("file", file);
+        const result = await post<{ data: { chunks: number }[] }>(`/knowledge-bases/${kb.id}/documents`, form);
+        setIndexed(true);
+        toast.success(`Indexed ${result.data.length} documents`);
+      }
       await load.knowledge();
-      toast.success(`Indexed ${result.data.length} documents`);
+      setIndexed(false);
       setFiles([]);
       onOpenChange(false);
     } catch (error) {
@@ -96,12 +101,12 @@ export function AddSourceDialog({ kb, open, onOpenChange }: { kb: KnowledgeBase;
     }
   }
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!busy) { setFiles([]); onOpenChange(next); } }}>
+    <Dialog open={open} onOpenChange={(next) => { if (!busy) { setIndexed(false); setFiles([]); onOpenChange(next); } }}>
       <DialogContent>
         <DialogTitle>Add documents to {kb.name}</DialogTitle>
         <DialogDescription>Upload text, Markdown, CSV, JSON or HTML files to index their contents.</DialogDescription>
-        <Input type="file" multiple accept=".txt,.md,.csv,.json,.htm,.html" disabled={busy} onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
-        <Button onClick={upload} disabled={busy || !files.length}>{busy ? "Indexing…" : "Upload and index"}</Button>
+        <Input type="file" multiple accept=".txt,.md,.csv,.json,.htm,.html" disabled={busy || indexed} onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
+        <Button onClick={upload} disabled={busy || !files.length}>{indexed ? (busy ? "Refreshing…" : "Retry refresh") : busy ? "Indexing…" : "Upload and index"}</Button>
       </DialogContent>
     </Dialog>
   );

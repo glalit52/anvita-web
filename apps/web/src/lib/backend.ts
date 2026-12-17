@@ -184,16 +184,19 @@ export const load = {
 
 export async function loadThread(id: string) {
   const since = lastEventId;
+  const initial = new Set(useApp.getState().threads.find(t => t.id === id)?.messages.map(m => m.id));
   try {
     const t = await get(`/threads/${id}`);
     const local = useApp.getState().threads.find((x) => x.id === id);
     // A snapshot can be older than SSE updates received while it was in flight: keep those.
-    const fresh = (local?.messages ?? []).filter((m) => (touched.get(m.id) ?? 0) > since);
+    const fresh = (local?.messages ?? []).filter((m) => !initial.has(m.id) || (touched.get(m.id) ?? 0) > since);
     const merged: ChatMessage[] = (t.messages ?? []).map((m: S) => fresh.find((f) => f.id === m.id) ?? mapMessage(m));
     for (const f of fresh) if (!merged.some((m) => m.id === f.id)) merged.push(f);
     set({ threads: upsert(useApp.getState().threads, mapThread(t, merged)) });
+    return true;
   } catch (e) {
     if (!(e instanceof ApiError && e.status === 404)) throw e;
+    return false;
   }
 }
 
@@ -520,7 +523,7 @@ export function installLiveActions() {
 }
 
 /** Create a Worker on the server from a template, a description or a chat thread; returns its id. */
-export async function createWorkerVia(body: { from: "blank" } | { from: "template"; templateId: string } | { from: "description"; description: string } | { from: "thread"; threadId: string; name?: string }) {
+export async function createWorkerVia(body: { from: "blank" } | { from: "template"; templateId: string } | { from: "description"; description: string; name?: string; nodes?: Worker["nodes"]; edges?: Worker["edges"] } | { from: "thread"; threadId: string; name?: string; scheduleLabel?: string }) {
   const id = clientWorkerId();
   const w = await post("/workers", { id, ...body });
   applyWorker(w);

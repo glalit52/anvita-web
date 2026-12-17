@@ -4,8 +4,7 @@ import { useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
-import { post } from "@/lib/api";
-import { load } from "@/lib/backend";
+import { createWorkerVia } from "@/lib/backend";
 
 export function SaveWorkerDialog({
   open,
@@ -31,11 +30,10 @@ export function SaveWorkerDialog({
     setBusy(true);
     setError("");
     try {
-      const worker = await post<{ id: string; name: string }>("/workers", { from: "thread", threadId, name: name.trim(), scheduleLabel: `Every ${day} ${time} IST` });
-      onSaved(worker.id, worker.name);
+      const workerId = await createWorkerVia( { from: "thread", threadId, name: name.trim(), scheduleLabel: `Every ${day} ${time} IST` });
+      onSaved(workerId, name.trim());
       onOpenChange(false);
-      await load.workers();
-      router.push(`/workers/${worker.id}`);
+      router.push(`/workers/${workerId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save Worker");
     } finally {

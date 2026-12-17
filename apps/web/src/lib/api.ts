@@ -1,7 +1,7 @@
 "use client";
 
 // An empty production origin supports a same-origin /v1 reverse proxy.
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "")).replace(/\/$/, "");
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "")).replace(/\/$/, "");
 
 export function isLive() {
   return true;

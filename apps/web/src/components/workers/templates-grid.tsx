@@ -10,18 +10,28 @@ import { useApp } from "@/lib/store";
 import { appById } from "@/lib/apps";
 import type { Template } from "@/lib/types";
 
-function useTemplates() {
+export function useTemplates() {
   const [list, setList] = useState<Template[] | null>(null);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    get<{ data: Template[] }>("/templates").then((r) => setList(r.data), (err) => setError(err.message));
-  }, []);
-  return { list, error };
+    let active = true;
+    get<{ data: Template[] }>("/templates").then(
+      r => { if (active) setList(r.data); },
+      err => { if (active) setError(err.message); },
+    );
+    return () => { active = false; };
+  }, [attempt]);
+  return { list, error, retry: () => { setError(""); setAttempt(n => n + 1); } };
 }
 
 export function TemplatesGrid() {
+  const catalog = useTemplates();
+  return <TemplateCatalog {...catalog} />;
+}
+
+export function TemplateCatalog({ list, error, retry }: ReturnType<typeof useTemplates>) {
   const router = useRouter();
-  const { list, error } = useTemplates();
   const all = list ?? [];
   const connections = useApp(s => s.connections);
   const loaded = useApp(s => s.liveReady);
@@ -50,7 +60,7 @@ export function TemplatesGrid() {
       </div>
       <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" disabled={!loaded} checked={connectedOnly} onChange={e => setConnectedOnly(e.target.checked)} /> Only templates with connected apps</label>
     </div>
-    {error && <p role="alert" className="mt-5">{error}</p>}
+    {error && <p role="alert" className="mt-5">{error} <button className="underline" onClick={retry}>Retry</button></p>}
     {!list && !error && <p role="status" className="mt-5">Loading templates…</p>}
     {list && templates.length === 0 && <p className="mt-6 text-[13px] text-muted-foreground">No templates match.</p>}
     <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

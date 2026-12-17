@@ -5,8 +5,7 @@ import { Bot, Check, Clock, Pencil, ShieldCheck, Workflow, X } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AppLogo } from "@/components/brand/app-logo";
-import { useApp, useSetting } from "@/lib/store";
-import { appById } from "@/lib/apps";
+import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { ApprovalPreview } from "./approval-preview";
 
@@ -15,18 +14,26 @@ export function ApprovalCard({ approvalId, compact, selected, onSelect }: { appr
   const decide = useApp((s) => s.decideApproval);
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState<string | null>(null);
-  const [alwaysAllow, setAlwaysAllow] = useSetting<boolean>(`allow:${approval?.requestedBy.name}:${approval?.action}`, false);
+  const [submitting, setSubmitting] = useState(false);
   if (!approval) return null;
 
   const pending = approval.status === "pending";
-  const act = (d: "approved" | "rejected") => {
-    decide(approval.id, d);
-    const edited = body !== null && approval.preview.kind === "email" && body !== approval.preview.body;
-    toast[d === "approved" ? "success" : "message"](
-      d === "approved" ? (edited ? `Approved with your edits — ${appById[approval.appId]?.name} will send the edited version` : `Approved — ${appById[approval.appId]?.name} action will run now`) : "Rejected — the requester has been notified",
-    );
-    if (d === "approved" && alwaysAllow) toast(`Future “${approval.action}” requests from ${approval.requestedBy.name} will run without asking`);
-    setEditing(false);
+  const editable = approval.preview.kind === "email" && ["gmail.send", "outlook.send", "whatsapp.send"].includes(approval.action);
+  const act = async (decision: "approved" | "rejected") => {
+    if (submitting) return;
+    const edited = decision === "approved" && editable && approval.preview.kind === "email" && body !== null && body !== approval.preview.body;
+    const edits = edited ? (approval.action === "whatsapp.send" ? { text: body } : { body }) : undefined;
+    setSubmitting(true);
+    try {
+      await decide(approval.id, decision, undefined, edits);
+      toast.success(edited ? "Approved with your edits" : decision === "approved" ? "Request approved" : "Request rejected");
+      setBody(null);
+      setEditing(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save your decision");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -66,28 +73,26 @@ export function ApprovalCard({ approvalId, compact, selected, onSelect }: { appr
           <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" />
           {approval.reason}
         </p>
-        <ApprovalPreview approval={approval} editable={editing} onBodyChange={setBody} bodyOverride={body ?? undefined} />
+        <ApprovalPreview approval={approval} editable={pending && editing && !submitting} onBodyChange={setBody} bodyOverride={pending ? body ?? undefined : undefined} />
         {pending ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="success" onClick={() => act("approved")}>
+            <Button size="sm" variant="success" disabled={submitting} onClick={() => act("approved")}>
               <Check /> {editing ? "Save & approve" : "Approve"}
             </Button>
-            {!editing && approval.preview.kind === "email" && (
-              <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+            {!editing && editable && (
+              <Button size="sm" variant="outline" disabled={submitting} onClick={() => setEditing(true)}>
                 <Pencil /> Edit
               </Button>
             )}
-            <Button size="sm" variant="ghost" className="text-danger hover:bg-danger-soft" onClick={() => act("rejected")}>
+            <Button size="sm" variant="ghost" className="text-danger hover:bg-danger-soft" disabled={submitting} onClick={() => act("rejected")}>
               <X /> Reject
             </Button>
-            <label className="ml-auto flex items-center gap-1.5 text-[12px] text-muted-foreground">
-              <input type="checkbox" checked={alwaysAllow} onChange={(e) => setAlwaysAllow(e.target.checked)} className="accent-[var(--primary)]" /> Always allow {approval.requestedBy.type === "worker" ? "for this Worker" : "this action"}
-            </label>
+
           </div>
         ) : (
           <div className={cn("flex items-center gap-2 text-[13px] font-medium", approval.status === "approved" ? "text-success" : "text-danger")}>
             {approval.status === "approved" ? <Check className="size-4" /> : <X className="size-4" />}
-            {approval.status === "approved" ? "Approved" : "Rejected"} by {approval.decidedBy ?? "you"}
+            {approval.status === "expired" ? "Expired" : `${approval.status === "approved" ? "Approved" : "Rejected"} by ${approval.decidedBy ?? "you"}`}
           </div>
         )}
       </div>

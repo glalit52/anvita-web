@@ -275,9 +275,14 @@ export function installLiveActions() {
       void sync(() => del(`/threads/${id}`), load.threads);
     },
 
-    decideApproval: (id, decision, by) => {
-      orig.decideApproval(id, decision, by);
-      void sync(() => post(`/approvals/${id}/decision`, { decision }).then((a) => set({ approvals: upsert(useApp.getState().approvals, mapApproval(a)) })), load.approvals);
+    decideApproval: async (id, decision, _by, edits) => {
+      try {
+        const approval = await post(`/approvals/${id}/decision`, { decision, payload: edits });
+        set({ approvals: upsert(useApp.getState().approvals, mapApproval(approval)) });
+      } catch (error) {
+        await load.approvals().catch(() => {});
+        throw error;
+      }
     },
 
     connectApp: (appId, scope = "user") => {

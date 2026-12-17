@@ -37,6 +37,7 @@ export function LiveSync() {
       disconnectEvents();
       loadedFor.current = null;
       useApp.setState({ liveReady: false });
+      if (location.pathname === "/login") return router.replace("/login");
       router.replace(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
     };
     const onMfaRequired = () => {

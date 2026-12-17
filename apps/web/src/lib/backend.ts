@@ -244,6 +244,27 @@ export function registerFile(id: string, file: File) {
   files.set(id, file);
 }
 
+// Keep the latest draft until its PATCH succeeds, including across Studio tab changes.
+const drafts = new Map<string, { fields: Record<string, unknown>; timer: ReturnType<typeof setTimeout> }>();
+function queueWorkerEdit(id: string, fields: Record<string, unknown>) {
+  const previous = drafts.get(id);
+  if (previous) clearTimeout(previous.timer);
+  drafts.set(id, {
+    fields: { ...previous?.fields, ...fields },
+    timer: setTimeout(() => void flushWorker(id).catch(e => toast.error(e.message)), 500),
+  });
+}
+
+export function flushWorker(id: string) {
+  return serial(`worker:${id}`, async () => {
+    const draft = drafts.get(id);
+    if (!draft) return;
+    clearTimeout(draft.timer);
+    rememberWorker(await patch(`/workers/${id}`, draft.fields));
+    if (drafts.get(id) === draft) drafts.delete(id);
+  });
+}
+
 const WORKER_FIELDS = ["name", "description", "emoji", "color", "interaction", "channels", "apps", "trigger", "pinned", "nodes", "edges", "engine"];
 /** Last version/status the server confirmed per worker — publish/rollback decisions compare against it, not the optimistic store. */
 const serverWorker = new Map<string, { version: number; status: string }>();
@@ -324,7 +345,7 @@ export function installLiveActions() {
       const before = useApp.getState().workers.find((x) => x.id === id);
       orig.updateWorker(id, p);
       const fields = pick(p, WORKER_FIELDS);
-      if (Object.keys(fields).length) debounced(`worker:${id}`, fields, (body) => sync(() => patch(`/workers/${id}`, body).then(rememberWorker), load.workers));
+      if (Object.keys(fields).length) queueWorkerEdit(id, fields);
       if (p.version !== undefined || p.status !== undefined) {
         void serial(`worker:${id}`, () =>
           sync(async () => {

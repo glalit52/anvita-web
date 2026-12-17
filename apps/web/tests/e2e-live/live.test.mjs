@@ -53,11 +53,17 @@ test("workers: Autopilot draft is saved and Studio edits persist on the server",
   const { page, go } = await open(t, s);
   await go("/workers/new?mode=describe");
   await page.locator("textarea").first().fill("Every Monday pull Shopify orders and email a summary to the ops team for approval");
+  const preview = page.waitForResponse(r => r.url().endsWith("/v1/workers/draft") && r.request().method() === "POST");
   await page.getByRole("button", { name: /Generate Worker/ }).click();
+  const draft = await (await preview).json();
   await page.getByRole("button", { name: /Open draft/ }).click({ timeout: 15000 });
   await page.waitForURL(/\/workers\/(?!new)/);
   const id = page.url().split("/workers/")[1];
   await page.locator(".react-flow__node").first().waitFor({ timeout: 10000 });
+  const created = await apiCall(s, "GET", `/workers/${id}`);
+  assert.equal(created.name, draft.name);
+  assert.deepEqual(created.nodes, draft.nodes);
+  assert.deepEqual(created.edges, draft.edges);
   const before = await page.locator(".react-flow__node").count();
   await page.getByRole("button", { name: /^Code/ }).first().click();
   // Debounced save: poll the API until the new node lands.

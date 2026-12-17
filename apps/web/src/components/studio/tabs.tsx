@@ -23,28 +23,38 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { EmptyState } from "@/components/ui/misc";
 import { ask, confirm } from "@/components/ui/confirm";
 import { cn, sleep } from "@/lib/utils";
-import { load } from "@/lib/backend";
+import { flushWorker, load } from "@/lib/backend";
 import { fetchRun, type Trace } from "@/lib/workflow";
 import { TraceView } from "./test-run";
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 
 
-function AddCaseDialog({ open, onOpenChange, onAdd }: { open: boolean; onOpenChange: (o: boolean) => void; onAdd: (c: Omit<EvalCase, "id" | "score" | "pass" | "ms">) => void }) {
+function AddCaseDialog({ open, onOpenChange, onAdd }: { open: boolean; onOpenChange: (o: boolean) => void; onAdd: (c: Omit<EvalCase, "id" | "score" | "pass" | "ms">) => Promise<boolean> }) {
+  const pending = useRef(false);
+  const [saving, setSaving] = useState(false);
   const [input, setInput] = useState("");
   const [expected, setExpected] = useState("");
   const [category, setCategory] = useState("other");
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={next => { if (!pending.current) onOpenChange(next); }}>
       <DialogContent>
         <DialogTitle>Add test case</DialogTitle>
         <DialogDescription className="mt-1">Describe an input and what a good response must do. Graded by assertions + an LLM judge.</DialogDescription>
         <form
           className="mt-5 grid gap-4"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
             if (!input.trim() || !expected.trim()) return;
-            onAdd({ input: input.trim(), expected: expected.trim(), category });
+            if (pending.current) return;
+            pending.current = true;
+            setSaving(true);
+            try {
+              if (!await onAdd({ input: input.trim(), expected: expected.trim(), category })) return;
+            } finally {
+              pending.current = false;
+              setSaving(false);
+            }
             setInput("");
             setExpected("");
             onOpenChange(false);
@@ -67,10 +77,10 @@ function AddCaseDialog({ open, onOpenChange, onAdd }: { open: boolean; onOpenCha
             </Select>
           </div>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="ghost" disabled={saving} onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!input.trim() || !expected.trim()}>
+            <Button type="submit" disabled={saving || !input.trim() || !expected.trim()}>
               Add case
             </Button>
           </div>
@@ -96,7 +106,8 @@ export function TestTab({ worker }: { worker: Worker }) {
     try {
       await post(path, c);
       setVersion((v) => v + 1);
-    } catch (err) { toast.error((err as Error).message); }
+      return true;
+    } catch (err) { toast.error((err as Error).message); return false; }
     finally { setBusy(false); }
   }
   async function run() {
@@ -183,11 +194,14 @@ export function RunsTab({ worker }: { worker: Worker }) {
       try {
         const r = await fetchRun(id);
         if (!active) return;
+        setDetailError("");
         setDetail({ retrySteps: r.retrySteps ?? [], receipts: r.receipts ?? [], id: r.id, status: r.status, error: r.error, stepLog: r.stepLog ?? [],
           trace: r.trace ? { ...r.trace, runId: r.id, status: r.status, error: r.error } : null });
         if (!["succeeded", "failed", "cancelled"].includes(r.status)) timer = setTimeout(refreshDetail, 15000);
       } catch (error) {
-        if (active) setDetailError((error as Error).message);
+        if (!active) return;
+        setDetailError((error as Error).message);
+        if (!["succeeded", "failed", "cancelled"].includes(currentStatus ?? "")) timer = setTimeout(refreshDetail, 15000);
       }
     }
     void refreshDetail();
@@ -301,11 +315,9 @@ export function RunsTab({ worker }: { worker: Worker }) {
                 variant="outline"
                 onClick={async () => {
                   if (!open) return;
-                  const input = await ask({ title: "Capture a regression case", description: "Describe the original request or failure.", input: { label: "Test input", minLength: 1 } });
-                  if (!input?.trim()) return;
                   const expected = await ask({ title: "What should the Worker do?", input: { label: "Corrected outcome", minLength: 1 }, confirmLabel: "Save case" });
                   if (!expected?.trim()) return;
-                  void post(`/workers/${worker.id}/evals`, { input, expected, category: "regression" })
+                  void post(`/workers/${worker.id}/evals`, { runId: open.id, expected, category: "regression" })
                     .then(() => toast.success("Regression case added"), (error) => toast.error(error.message));
                 }}
               >
@@ -338,6 +350,7 @@ export function VersionsTab({ worker }: { worker: Worker }) {
     if (version && !(await confirm({ title: `Restore version ${version}?`, description: "This replaces the current graph and instructions with the saved version.", confirmLabel: "Restore" }))) return;
     setBusy(true);
     try {
+      await flushWorker(worker.id);
       await post(version ? `${endpoint}/versions/${version}/restore` : `${endpoint}/publish`, version ? {} : { note, rolloutPercent: percent });
       await load.workers();
       setRevision((n) => n + 1);

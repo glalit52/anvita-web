@@ -23,6 +23,7 @@ import { Label, Textarea } from "@/components/ui/input";
 import { isLive } from "@/lib/api";
 import { fetchTrace, startTestRun, TERMINAL, useWorkflowCatalog, validateGraph, type Issue, type Trace } from "@/lib/workflow";
 import { IssuesList, TraceView } from "./test-run";
+import { flushWorker } from "@/lib/backend";
 import { useApp } from "@/lib/store";
 import { WorkerFlowNode, type FlowNode } from "./flow-node";
 import { nodeMeta, paletteKinds } from "./node-meta";
@@ -58,8 +59,8 @@ export function Builder({ worker }: { worker: Worker }) {
   const [paletteOpen, setPaletteOpen] = useState(true);
   const [panel, setPanel] = useState<"autopilot" | "inspector" | "checks">("autopilot");
   const live = isLive();
-  const catalog = useWorkflowCatalog();
-  const [issues, setIssues] = useState<Issue[]>([]);
+  const { catalog, failed, retry } = useWorkflowCatalog();
+  const [validation, setValidation] = useState<{ key: string; issues: Issue[] | null } | null>(null);
   const [trace, setTrace] = useState<Trace | null>(null);
   const [testOpen, setTestOpen] = useState(false);
   const [expected, setExpected] = useState("");
@@ -69,27 +70,7 @@ export function Builder({ worker }: { worker: Worker }) {
 
   const selected = nodes.find((n) => n.id === selectedId)?.data.node ?? null;
   const updateWorker = useApp((s) => s.updateWorker);
-  const [saved, setSaved] = useState<"saved" | "saving">("saved");
-  const firstRun = useRef(true);
-
-  // Persist graph edits (debounced) so they survive reloads.
-  useEffect(() => {
-    if (firstRun.current) {
-      firstRun.current = false;
-      return;
-    }
-    if (simulatingRef.current) return;
-    setSaved("saving");
-    const t = setTimeout(() => {
-      updateWorker(worker.id, {
-        nodes: nodes.map((n) => ({ ...n.data.node, x: Math.round(n.position.x), y: Math.round(n.position.y) })),
-        edges: edges.map((e) => ({ id: e.id, source: e.source, target: e.target, label: typeof e.label === "string" ? e.label : undefined })),
-      });
-      setSaved("saved");
-    }, 600);
-    return () => clearTimeout(t);
-  }, [nodes, edges, updateWorker, worker.id]);
-
+  const [saved, setSaved] = useState<"saved" | "saving" | "failed">("saved");
   const graph = useCallback(
     () => ({
       nodes: nodes.map((n) => ({ ...n.data.node, x: Math.round(n.position.x), y: Math.round(n.position.y) })),
@@ -98,15 +79,40 @@ export function Builder({ worker }: { worker: Worker }) {
     [nodes, edges],
   );
 
+  const snapshot = JSON.stringify(graph());
+  const previous = useRef(snapshot);
+  useEffect(() => {
+    if (simulatingRef.current || previous.current === snapshot) return;
+    previous.current = snapshot;
+    // Store immediately. The backend adapter coalesces network writes.
+    updateWorker(worker.id, JSON.parse(snapshot));
+    setSaved("saving");
+    let active = true;
+    const timer = setTimeout(() => {
+      flushWorker(worker.id).then(
+        () => { if (active) setSaved("saved"); },
+        () => { if (active) setSaved("failed"); },
+      );
+    }, 450);
+    return () => { active = false; clearTimeout(timer); };
+  }, [snapshot, updateWorker, worker.id]);
+
   // Live mode: check the graph as it changes (loops, missing actions, bad expressions…).
   const graphKey = JSON.stringify(nodes.map((n) => [n.id, n.data.node.kind, n.data.node.config, n.data.node.appId])) + JSON.stringify(edges.map((e) => [e.source, e.target, e.label]));
+  const checked = validation?.key === graphKey ? validation.issues : undefined;
+  const checksMessage = checked === undefined ? "Checking…" : checked === null ? "Validation failed" : "";
+  const issues = useMemo(() => checked ?? [], [checked]);
   useEffect(() => {
-
+    let active = true;
+    setValidation(null);
     const t = setTimeout(() => {
       const g = graph();
-      validateGraph(worker.id, g.nodes, g.edges).then((r) => setIssues(r.issues), () => {});
+      validateGraph(worker.id, g.nodes, g.edges).then(
+        r => { if (active) setValidation({ key: graphKey, issues: r.issues }); },
+        () => { if (active) setValidation({ key: graphKey, issues: null }); },
+      );
     }, 700);
-    return () => clearTimeout(t);
+    return () => { active = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graphKey, live, worker.id]);
 
@@ -143,6 +149,7 @@ export function Builder({ worker }: { worker: Worker }) {
     setTrace(null);
     try {
       const g = graph();
+      await flushWorker(worker.id);
       const run = await startTestRun(worker.id, g.nodes, g.edges, inputs);
       for (let i = 0; i < 600; i++) {
         const t = await fetchTrace(run.id);
@@ -301,10 +308,10 @@ export function Builder({ worker }: { worker: Worker }) {
           )}
         </div>
         <div className="absolute right-3 top-3 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11.5px] text-muted-foreground shadow-soft">
-          {nodes.length} steps · {edges.length} connections · {saved === "saving" ? "saving…" : "saved"}
+          {nodes.length} steps · {edges.length} connections · {saved === "failed" ? "Save failed" : saved === "saving" ? "saving…" : "saved"}
           {((
-            <button type="button" onClick={() => setPanel("checks")} className={cn("ml-2 font-medium cursor-pointer", issues.some((i) => i.level === "error") ? "text-danger" : issues.length ? "text-saffron" : "text-success")}>
-              · {issues.filter((i) => i.level === "error").length ? `${issues.filter((i) => i.level === "error").length} to fix` : issues.length ? `${issues.length} to check` : "ready"}
+            <button type="button" onClick={() => setPanel("checks")} className={cn("ml-2 font-medium cursor-pointer", checksMessage ? "text-muted-foreground" : issues.some((i) => i.level === "error") ? "text-danger" : issues.length ? "text-saffron" : "text-success")}>
+              · {checksMessage || (issues.filter((i) => i.level === "error").length ? `${issues.filter((i) => i.level === "error").length} to fix` : issues.length ? `${issues.length} to check` : "ready")}
             </button>
           ))}
         </div>
@@ -312,6 +319,7 @@ export function Builder({ worker }: { worker: Worker }) {
 
       {/* Right panel */}
       <div className="flex w-full shrink-0 flex-col border-t border-border bg-card lg:w-[360px] lg:border-l lg:border-t-0">
+        {failed && <p role="alert" className="p-3 text-sm">Action catalog unavailable. <button className="underline" onClick={retry}>Retry</button></p>}
         <div className="flex border-b border-border">
           {(((["autopilot", "inspector", "checks"] as const))).map((p) => (
             <button
@@ -345,19 +353,20 @@ export function Builder({ worker }: { worker: Worker }) {
               )}
               <section>
                 <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Checks</p>
-                <IssuesList
+                {checksMessage ? <p role="status">{checksMessage}</p> : <IssuesList
                   issues={issues}
                   titleOf={(id) => nodes.find((n) => n.id === id)?.data.node.title ?? id}
                   onSelectNode={(id) => {
                     setSelectedId(id);
                     setPanel("inspector");
                   }}
-                />
+                />}
               </section>
             </div>
           ) : (
             <Autopilot
               worker={worker}
+              graph={graph}
               onAddNode={(kind, title, subtitle) => {
                 addNode(kind, title, subtitle);
                 setPanel("autopilot");

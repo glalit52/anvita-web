@@ -16,6 +16,7 @@ export interface CustomApi {
 }
 
 export interface SpecPreview {
+  digest: string;
   title: string;
   baseUrl: string | null;
   auth: { type: CustomApi["authType"]; name?: string };
@@ -44,7 +45,7 @@ export function useCustomApis(): CustomApi[] {
 
 export const previewSpec = (body: { spec?: string; specUrl?: string }) => post<SpecPreview>("/custom-apis/preview", body);
 
-export async function importSpec(body: { spec?: string; specUrl?: string; name?: string; baseUrl?: string; authType?: string; authName?: string; secret?: string }) {
+export async function importSpec(body: { digest?: string; spec?: string; specUrl?: string; name?: string; baseUrl?: string; authType?: string; authName?: string; secret?: string }) {
   const api = await post<CustomApi>("/custom-apis", body);
   await reloadCustomApis();
   return api;

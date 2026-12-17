@@ -6,8 +6,8 @@ import type { Connection } from "./types";
 /** Live-mode connection flows against the API. */
 
 /** OAuth: send the browser to the provider; the API redirects back to `returnTo?connected=<app>`. */
-export async function startOAuth(appId: string, opts: { scope: Connection["scope"]; returnTo: string; extra?: Record<string, string> }) {
-  const r = await post<{ url: string }>(`/connections/${appId}/authorize`, { scope: opts.scope, returnTo: opts.returnTo, extra: opts.extra ?? {} });
+export async function startOAuth(appId: string, opts: { scope: Connection["scope"]; sharedWith?: string[]; returnTo: string; extra?: Record<string, string> }) {
+  const r = await post<{ url: string }>(`/connections/${appId}/authorize`, { scope: opts.scope, sharedWith: opts.sharedWith, returnTo: opts.returnTo, extra: opts.extra ?? {} });
   window.location.assign(r.url);
 }
 

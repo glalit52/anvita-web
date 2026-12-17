@@ -17,7 +17,7 @@ import { API_URL, del, isLive, post } from "@/lib/api";
 import { load } from "@/lib/backend";
 import { connectWithCredentials, startOAuth, testConnection } from "@/lib/connect";
 import { importSpec, previewSpec } from "@/lib/custom-apis";
-import { loadCatalog } from "@/lib/workflow";
+
 
 type Scope = Connection["scope"];
 export const GROUPS = ["Marketing", "Finance", "Support", "Sales", "Operations", "Leadership"];
@@ -164,7 +164,7 @@ export function ConnectDialog({ app, onClose, returnTo }: { app: AppDef | null; 
     setError(null);
     try {
       if (m === "oauth") {
-        await startOAuth(app.id, { scope, returnTo: returnTo ?? window.location.pathname, extra: fields });
+        await startOAuth(app.id, { scope, sharedWith: scope === "shared" ? groups : undefined, returnTo: returnTo ?? window.location.pathname, extra: fields });
         return; // the browser is leaving for the provider
       } else if (m === "key") {
         await connectWithCredentials(app.id, scope, fields, scope === "shared" ? groups : undefined);
@@ -522,24 +522,42 @@ export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onO
   const [result, setResult] = useState<{ title: string; ops: Operation[] } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   // Live mode: the server parses the spec and stores it with the API's credentials.
-  const [specText, setSpecText] = useState("");
+  const request = useRef(0);
+  const [source, setSource] = useState<{ spec?: string; specUrl?: string; digest: string } | null>(null);
   const [baseUrl, setBaseUrl] = useState("");
   const [authType, setAuthType] = useState<string>("none");
   const [authName, setAuthName] = useState("");
   const [secret, setSecret] = useState("");
   const [error, setError] = useState("");
   const [importing, setImporting] = useState(false);
-  const livePreview = async (body: { spec?: string; specUrl?: string }) => {
+  const invalidate = () => {
+    request.current++;
+    setSource(null);
+    setResult(null);
+    setBaseUrl("");
+    setAuthName("");
+    setAuthType("none");
+    setSecret("");
+    setState("idle");
+  };
+  const livePreview = async (file?: File) => {
+    invalidate();
+    const id = request.current;
     setState("loading");
     setError("");
     try {
+      const body = file ? { spec: await file.text() } : { specUrl: url.trim() };
+      if (id !== request.current) return;
       const p = await previewSpec(body);
+      if (id !== request.current) return;
+      setSource({ ...body, digest: p.digest });
       setResult({ title: p.title, ops: p.operations.map((o) => ({ method: o.method, path: o.path })) as Operation[] });
       setBaseUrl(p.baseUrl ?? "");
       setAuthType(p.auth.type);
       setAuthName(p.auth.name ?? "");
       setState(p.operations.length ? "parsed" : "error");
     } catch (e) {
+      if (id !== request.current) return;
       setError((e as Error).message);
       setState("error");
     }
@@ -548,17 +566,13 @@ export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onO
   const reset = () => {
     setUrl("");
     setFileName("");
-    setState("idle");
-    setResult(null);
+    invalidate();
   };
 
-  const fetchUrl = () => livePreview({ specUrl: url.trim() });
-
-  const onFile = async (file: File) => {
+  const fetchUrl = () => livePreview();
+  const onFile = (file: File) => {
     setFileName(file.name);
-    const text = await file.text();
-    setSpecText(text);
-    return livePreview({ spec: text });
+    return livePreview(file);
   };
 
   return (
@@ -576,7 +590,7 @@ export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onO
         <DialogDescription className="mt-1">
           Turn any internal REST API into tools Sakha can call. Each operation becomes one action you can use in chat and in Workflow steps.
         </DialogDescription>
-        <div className="mt-5">
+        <fieldset disabled={importing} className="mt-5">
           <Segmented
             value={mode}
             onChange={(m) => {
@@ -588,11 +602,11 @@ export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onO
               { value: "file", label: "Upload file" },
             ]}
           />
-        </div>
+        </fieldset>
         <div className="mt-4">
           {mode === "url" ? (
             <div className="flex gap-2">
-              <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.example.com/openapi.json" />
+              <Input value={url} onChange={(e) => { invalidate(); setUrl(e.target.value); }} placeholder="https://api.example.com/openapi.json" />
               <Button variant="outline" onClick={fetchUrl} disabled={!validUrl(url) || state === "loading"}>
                 {state === "loading" ? <Loader2 className="animate-spin" /> : "Fetch"}
               </Button>
@@ -671,18 +685,17 @@ export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onO
           </div>
         )}
         <div className="mt-6 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" onClick={() => { reset(); onOpenChange(false); }}>
             Cancel
           </Button>
           <Button
             disabled={state !== "parsed" || !result || importing}
             onClick={async () => {
-              if (!result) return;
+              if (!result || !source || importing) return;
               {
                 setImporting(true);
                 try {
-                  const api = await importSpec({ ...(mode === "url" ? { specUrl: url.trim() } : { spec: specText }), baseUrl: baseUrl.trim() || undefined, authType, authName: authName.trim() || undefined, secret: secret || undefined });
-                  void loadCatalog(true);
+                  const api = await importSpec({ ...source, baseUrl: baseUrl.trim() || undefined, authType, authName: authName.trim() || undefined, secret: secret || undefined });
                   toast.success(`${api.name} imported — ${api.operations.length} actions available as api.${api.slug}.*`);
                   reset();
                   setSecret("");

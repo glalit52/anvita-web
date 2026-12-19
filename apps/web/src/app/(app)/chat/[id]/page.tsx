@@ -153,8 +153,8 @@ export default function ThreadPage() {
           </div>
         </div>
         <div className="mx-auto w-full max-w-3xl px-4 pb-4 md:px-6">
-          <Composer onSubmit={(t, extras) => runAgent(thread.id, t, extras)} disabled={running} placeholder={running ? "Anvita is working… you can still add context" : "Reply, refine or ask a follow-up…"} />
-          <p className="mt-1.5 text-center text-[11px] text-muted-foreground">Anvita asks before sending, paying or changing records. Every action is logged.</p>
+          <Composer onSubmit={(t, extras) => runAgent(thread.id, t, extras)} disabled={running} placeholder={running ? "Medha is working… you can still add context" : "Reply, refine or ask a follow-up…"} />
+          <p className="mt-1.5 text-center text-[11px] text-muted-foreground">Medha asks before sending, paying or changing records. Every action is logged.</p>
         </div>
       </div>
       {artifact && (

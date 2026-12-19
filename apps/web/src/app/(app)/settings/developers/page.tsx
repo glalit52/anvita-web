@@ -194,7 +194,7 @@ export default function DevelopersPage() {
     <>
       <SectionHeader
         title="API & MCP"
-        description="Call Anvita and your Workers from code, Claude Code, Cursor or any MCP client."
+        description="Call Medha and your Workers from code, Claude Code, Cursor or any MCP client."
         actions={
           <Button onClick={() => setKeyOpen(true)}>
             <Plus /> Create API key

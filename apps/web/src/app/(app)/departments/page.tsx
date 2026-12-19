@@ -6,7 +6,7 @@ import { PageContainer } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
 import { AppStack } from "@/components/brand/app-logo";
-import { packKey, packs } from "@/lib/mock/packs";
+import { packKey, packs } from "@/lib/mock/departments";
 import { useApp } from "@/lib/store";
 
 export default function DepartmentsPage() {

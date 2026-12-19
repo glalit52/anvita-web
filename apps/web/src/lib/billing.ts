@@ -61,7 +61,7 @@ export async function checkout(credits: number, prefill: { name?: string; email?
       order_id: r.orderId,
       amount: r.amount,
       currency: r.currency,
-      name: "Anvita AI",
+      name: "Medha",
       description: `${credits.toLocaleString("en-IN")} credits`,
       prefill,
       theme: { color: "#5B4CF0" },
@@ -98,7 +98,7 @@ export async function subscribeCheckout(plan: string, interval: "month" | "year"
     const rz = new window.Razorpay!({
       key: r.keyId,
       subscription_id: r.subscriptionId,
-      name: "Anvita AI",
+      name: "Medha",
       description: `${plan[0].toUpperCase()}${plan.slice(1)} plan (${interval}ly)`,
       prefill,
       theme: { color: "#5B4CF0" },

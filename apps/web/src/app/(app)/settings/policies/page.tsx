@@ -44,7 +44,7 @@ function RuleDialog({ open, onOpenChange, initial, onSave }: { open: boolean; on
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogTitle>{initial.name ? "Edit rule" : "New policy rule"}</DialogTitle>
-        <DialogDescription className="mt-1">Rules are evaluated before every action by Anvita or a Worker, in priority order. Deny wins over approve, approve wins over allow.</DialogDescription>
+        <DialogDescription className="mt-1">Rules are evaluated before every action by Medha or a Worker, in priority order. Deny wins over approve, approve wins over allow.</DialogDescription>
         <form
           className="mt-5 grid gap-4"
           onSubmit={(e) => {
@@ -129,7 +129,7 @@ export default function PoliciesPage() {
     <>
       <SectionHeader
         title="Policies & approvals"
-        description="Checked before every action by Anvita or a Worker — independent of what the AI decides."
+        description="Checked before every action by Medha or a Worker — independent of what the AI decides."
         actions={
           <>
             <Segmented
@@ -153,7 +153,7 @@ export default function PoliciesPage() {
       />
       {view === "rules" ? (
         <Card className="divide-y divide-border">
-          {policies.length === 0 && <p className="px-5 py-8 text-center text-[13px] text-muted-foreground">No rules yet. Anvita will ask before every write.</p>}
+          {policies.length === 0 && <p className="px-5 py-8 text-center text-[13px] text-muted-foreground">No rules yet. Medha will ask before every write.</p>}
           {policies.map((p) => (
             <div key={p.id} className={cn("flex flex-wrap items-center gap-3 px-5 py-4", !p.enabled && "opacity-60")}>
               <ShieldCheck className="size-4 text-primary" />

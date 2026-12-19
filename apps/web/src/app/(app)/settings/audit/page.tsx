@@ -53,7 +53,7 @@ export default function AuditPage() {
           options={[
             { value: "all", label: "All" },
             { value: "user", label: "People" },
-            { value: "agent", label: "Anvita" },
+            { value: "agent", label: "Medha" },
             { value: "worker", label: "Workers" },
             { value: "system", label: "System" },
           ]}

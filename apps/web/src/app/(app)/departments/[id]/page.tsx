@@ -12,7 +12,7 @@ import { InteractionBadge } from "@/components/workers/meta";
 import { workerFromTemplate } from "@/components/workers/factory";
 import { confirm } from "@/components/ui/confirm";
 import { appById } from "@/lib/mock/apps";
-import { packById, packKey } from "@/lib/mock/packs";
+import { packById, packKey } from "@/lib/mock/departments";
 import { useApp } from "@/lib/store";
 
 const effectVariant = { allow: "success", approve: "warning", deny: "danger" } as const;

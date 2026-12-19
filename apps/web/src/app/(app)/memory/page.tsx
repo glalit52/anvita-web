@@ -46,14 +46,14 @@ export default function MemoryPage() {
   const forget = async (m: MemoryItem) => {
     if (!(await confirm({ title: "Forget this memory?", description: `“${m.content.slice(0, 120)}${m.content.length > 120 ? "…" : ""}”`, confirmLabel: "Forget", danger: true }))) return;
     removeMemory(m.id);
-    toast("Forgotten — Anvita won't use this again");
+    toast("Forgotten — Medha won't use this again");
   };
 
   return (
     <PageContainer className="max-w-5xl">
       <PageHeader
         title="Memory & Skills"
-        description="What Anvita has learned about your team and how it does recurring work. Fully editable; never used to train models."
+        description="What Medha has learned about your team and how it does recurring work. Fully editable; never used to train models."
         actions={
           tab === "memory" ? (
             <>
@@ -127,7 +127,7 @@ export default function MemoryPage() {
       {tab === "memory" ? (
         list.length === 0 ? (
           <div className="mt-5">
-            <EmptyState icon={<Brain />} title={memories.length ? "No memories match" : "Nothing remembered yet"} description={memories.length ? "Try a different search or filter." : "Anvita learns from your corrections and feedback. You can also add facts yourself."} />
+            <EmptyState icon={<Brain />} title={memories.length ? "No memories match" : "Nothing remembered yet"} description={memories.length ? "Try a different search or filter." : "Medha learns from your corrections and feedback. You can also add facts yourself."} />
           </div>
         ) : (
           <Card className="mt-5 divide-y divide-border">
@@ -169,7 +169,7 @@ export default function MemoryPage() {
         <>
           {skillList.length === 0 && (
             <div className="mt-5">
-              <EmptyState icon={<Sparkles />} title="No skills found" description="Create a skill to teach Anvita a recurring process." />
+              <EmptyState icon={<Sparkles />} title="No skills found" description="Create a skill to teach Medha a recurring process." />
             </div>
           )}
           <div className="mt-5 grid gap-3 md:grid-cols-2">
@@ -188,7 +188,7 @@ export default function MemoryPage() {
                         aria-label={`Delete ${s.name}`}
                         className="-mr-1 -mt-1 opacity-70 hover:text-danger group-hover:opacity-100"
                         onClick={async () => {
-                          if (await confirm({ title: `Delete skill “${s.name}”?`, description: "Anvita will stop using this procedure.", confirmLabel: "Delete", danger: true })) {
+                          if (await confirm({ title: `Delete skill “${s.name}”?`, description: "Medha will stop using this procedure.", confirmLabel: "Delete", danger: true })) {
                             removeSkill(s.id);
                             toast(`${s.name} deleted`);
                           }
@@ -199,7 +199,7 @@ export default function MemoryPage() {
                     </div>
                     <p className="mt-0.5 text-[12.5px] text-muted-foreground">{s.description}</p>
                     <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                      <Badge variant={s.author === "pack" ? "info" : s.author === "anvita" ? "primary" : "default"}>{s.author === "pack" ? s.pack : s.author === "anvita" ? "Learned by Anvita" : "Written by team"}</Badge>
+                      <Badge variant={s.author === "pack" ? "info" : s.author === "anvita" ? "primary" : "default"}>{s.author === "pack" ? s.pack : s.author === "anvita" ? "Learned by Medha" : "Written by team"}</Badge>
                       <span className="text-[12px] text-muted-foreground">used {s.uses}×</span>
                       <span className="ml-auto flex gap-1">
                         {s.tools.map((t) => (

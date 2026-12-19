@@ -1,5 +1,5 @@
 import type { AppDef, Connection } from "../types";
-import { packApps } from "./packs";
+import { packApps } from "./departments";
 
 const coreApps: AppDef[] = [
   { id: "slack", name: "Slack", category: "Communication", color: "#4A154B", glyph: "S", description: "Channels, DMs, files and huddles", provider: "native", popular: true },
@@ -35,7 +35,7 @@ const coreApps: AppDef[] = [
   { id: "postgres", name: "PostgreSQL", category: "Data", color: "#336791", glyph: "PG", description: "Query your databases (read-only)", provider: "mcp" },
   { id: "bigquery", name: "BigQuery", category: "Data", color: "#4386FA", glyph: "BQ", description: "Run SQL on your warehouse", provider: "native" },
   { id: "web", name: "Web browser", category: "Data", color: "#6B7280", glyph: "◎", description: "Search and read the web", provider: "native" },
-  { id: "sandbox", name: "Anvita Computer", category: "Data", color: "#5B4CF0", glyph: "⌘", description: "Runs code, builds files and apps", provider: "native" },
+  { id: "sandbox", name: "Medha's computer", category: "Data", color: "#5B4CF0", glyph: "⌘", description: "Runs code, builds files and apps", provider: "native" },
   { id: "delhivery", name: "Delhivery", category: "Commerce", color: "#E12229", glyph: "D", description: "Shipments, tracking and RTO", provider: "mcp" },
 ];
 

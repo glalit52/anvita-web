@@ -101,7 +101,7 @@ export function SaveWorkerDialog({
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="size-5 text-primary" /> Save as AI Worker
           </DialogTitle>
-          <DialogDescription className="mt-1">Anvita compiled this run into a workflow. Deterministic steps run as code; only judgment steps use AI.</DialogDescription>
+          <DialogDescription className="mt-1">Medha compiled this run into a workflow. Deterministic steps run as code; only judgment steps use AI.</DialogDescription>
           <div className="mt-4 flex items-center gap-2">
             {steps.map((s, i) => (
               <div key={s} className="flex flex-1 items-center gap-2">

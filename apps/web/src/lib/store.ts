@@ -36,7 +36,7 @@ type Decision = "approved" | "rejected";
 type WorkerStatus = Worker["status"];
 export type InboxState = Record<string, { taken?: boolean; resolved?: boolean; notes?: string; replies?: { text: string; time: string }[] }>;
 
-import { packById, packKey, packPolicyName } from "./mock/packs";
+import { packById, packKey, packPolicyName } from "./mock/departments";
 const uid = (p = "") => `${p}${Math.random().toString(36).slice(2, 9)}`;
 export function nowTime() {
   const d = new Date();

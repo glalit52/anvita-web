@@ -25,7 +25,7 @@ type SeriesKey = "workers" | "agent" | "voice";
 
 const allSeries: { key: SeriesKey; label: string; color: string }[] = [
   { key: "workers", label: "AI Workers", color: "var(--series-1)" },
-  { key: "agent", label: "Ask Anvita", color: "var(--series-2)" },
+  { key: "agent", label: "Ask Medha", color: "var(--series-2)" },
   { key: "voice", label: "Voice", color: "var(--series-3)" },
 ];
 
@@ -124,7 +124,7 @@ export default function AnalyticsPage() {
     .sort((a, b) => b.hours - a.hours);
 
   const teams = useMemo(() => {
-    // Live: attribute Ask Anvita usage to the people who ran it; Workers as one row each.
+    // Live: attribute Ask Medha usage to the people who ran it; Workers as one row each.
     if (isLive()) {
       const p = liveUsage.period;
       if (!p) return [];
@@ -344,7 +344,7 @@ export default function AnalyticsPage() {
           <Card className="mt-6">
             <CardHeader>
               <CardTitle>{isLive() ? "By person & Worker" : "By team"} · {days} days</CardTitle>
-              <p className="text-[12.5px] text-muted-foreground">{isLive() ? "Ask Anvita usage by the person who ran it, plus each Worker's runs" : "Worker runs plus Ask Anvita usage attributed to each team"}</p>
+              <p className="text-[12.5px] text-muted-foreground">{isLive() ? "Ask Medha usage by the person who ran it, plus each Worker's runs" : "Worker runs plus Ask Medha usage attributed to each team"}</p>
             </CardHeader>
             <Table>
               <THead>

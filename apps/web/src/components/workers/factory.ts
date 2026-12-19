@@ -1,7 +1,7 @@
 import type { InteractionType, Template, Thread, Worker, WorkerEdge, WorkerNode } from "@/lib/types";
 import { workers as seedWorkers } from "@/lib/mock/workers";
 import { appById } from "@/lib/mock/apps";
-import { packTemplateById } from "@/lib/mock/packs";
+import { packTemplateById } from "@/lib/mock/departments";
 import { clientId } from "@/lib/api";
 
 const uid = () => Math.random().toString(36).slice(2, 8);

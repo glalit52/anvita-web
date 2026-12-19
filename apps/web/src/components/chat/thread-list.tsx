@@ -66,7 +66,7 @@ export function ThreadList() {
         {filtered.length === 0 && <p className="px-2.5 py-6 text-center text-[12.5px] text-muted-foreground">{q ? "No chats match" : "No chats yet"}</p>}
       </div>
       <div className="rounded-xl border border-border bg-card p-3 text-[12px] text-muted-foreground">
-        Chats from <b className="text-foreground">Slack, WhatsApp & Teams</b> appear here too — same Anvita, same memory.
+        Chats from <b className="text-foreground">Slack, WhatsApp & Teams</b> appear here too — same Medha, same memory.
       </div>
     </div>
   );

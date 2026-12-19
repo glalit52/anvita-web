@@ -33,7 +33,7 @@ const KINDS: { kind: Kind; label: string; icon: typeof Globe; blurb: string }[] 
   { kind: "widget", label: "Website chat", icon: Globe, blurb: "A chat bubble on your website, answered by a Worker" },
   { kind: "email", label: "Support email", icon: Mail, blurb: "Answer mail sent to an address like support@yourcompany.in" },
   { kind: "voice", label: "Phone line", icon: Phone, blurb: "A Voice Worker on your phone number (Twilio or compatible)" },
-  { kind: "teams", label: "Microsoft Teams", icon: MessagesSquare, blurb: "Chat with Anvita or a Worker inside Teams" },
+  { kind: "teams", label: "Microsoft Teams", icon: MessagesSquare, blurb: "Chat with Medha or a Worker inside Teams" },
 ];
 const meta = (k: Kind) => KINDS.find((x) => x.kind === k)!;
 
@@ -102,9 +102,9 @@ function CreateDialog({ kind, onClose, onCreated, voiceProviders }: { kind: Kind
           <Field label="Name">
             <Input value={f.name ?? ""} onChange={set("name")} placeholder={m.label} aria-label="Channel name" />
           </Field>
-          <Field label="Answered by" hint="The Worker's instructions, knowledge and apps are used. Leave empty for Anvita.">
+          <Field label="Answered by" hint="The Worker's instructions, knowledge and apps are used. Leave empty for Medha.">
             <Select value={f.workerId ?? ""} onChange={set("workerId")} aria-label="Answered by">
-              <option value="">Anvita (general assistant)</option>
+              <option value="">Medha (general assistant)</option>
               {workers.map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.name}
@@ -194,7 +194,7 @@ export default function ChannelsPage() {
     if (live) void reload();
     else setRows([]);
   }, [live]);
-  const workerName = (id: string | null) => (id ? workers.find((w) => w.id === id)?.name ?? "Worker" : "Anvita");
+  const workerName = (id: string | null) => (id ? workers.find((w) => w.id === id)?.name ?? "Worker" : "Medha");
 
   return (
     <>

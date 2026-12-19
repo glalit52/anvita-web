@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Check, ChevronRight, Code2, Plug, Plus, RefreshCw, Search, Server, Trash2, TriangleAlert } from "lucide-react";
 import { PageContainer } from "@/components/shell/app-shell";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
+import { IntegrationSecurityPanel } from "@/components/integrations/security-panel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -52,6 +53,8 @@ export default function IntegrationsPage() {
           </>
         }
       />
+
+      <IntegrationSecurityPanel onReconnect={(appId) => setManaging(appId)} />
 
       <div className="mt-8 flex items-center gap-2">
         <h2 className="text-[15px] font-semibold">Connected ({connections.length})</h2>

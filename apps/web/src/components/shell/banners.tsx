@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Eye, Info, TriangleAlert, X } from "lucide-react";
+import Link from "next/link";
+import { Eye, Info, OctagonX, TriangleAlert, X } from "lucide-react";
+import { useKillSwitch } from "@/lib/killswitch";
 import { endSupportSession, get, isLive, supportSession, type SupportSessionInfo } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +14,7 @@ export function Banners() {
   const [items, setItems] = useState<Announcement[]>([]);
   const [support, setSupport] = useState<SupportSessionInfo | null>(null);
   const [dismissed, setDismissed] = useState<string[]>([]);
+  const ks = useKillSwitch();
   useEffect(() => {
     setSupport(supportSession());
     try {
@@ -31,7 +34,7 @@ export function Banners() {
     }
   };
   const shown = items.filter((a) => a.level === "critical" || !dismissed.includes(a.id));
-  if (!support && shown.length === 0) return null;
+  if (!support && shown.length === 0 && !ks.engaged) return null;
   return (
     <div className="shrink-0">
       {support && (
@@ -48,6 +51,15 @@ export function Banners() {
           >
             End support session
           </button>
+        </div>
+      )}
+      {ks.engaged && (
+        <div role="alert" data-testid="killswitch-banner" className="flex flex-wrap items-center gap-2 bg-danger px-4 py-1.5 text-[12.5px] font-medium text-white">
+          <OctagonX className="size-4" />
+          <span className="flex-1">All integrations are paused{ks.by ? ` by ${ks.by}` : ""}{ks.reason ? ` — ${ks.reason}` : ""}. Medha and Workers can't use connected apps.</span>
+          <Link href="/integrations" className="rounded bg-white/20 px-2 py-0.5 hover:bg-white/30">
+            Manage
+          </Link>
         </div>
       )}
       {shown.map((a) => (

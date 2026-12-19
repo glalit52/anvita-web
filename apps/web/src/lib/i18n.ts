@@ -4,6 +4,7 @@ import { useApp } from "./store";
 const hi = {
   "nav.home": "होम",
   "nav.ask": "मेधा से पूछें",
+  "nav.jobs": "जॉब्स",
   "nav.workers": "AI वर्कर्स",
   "nav.approvals": "मंज़ूरियाँ",
   "nav.inbox": "हैंडऑफ़ इनबॉक्स",
@@ -43,6 +44,7 @@ export type TKey = keyof typeof hi;
 const en: Record<TKey, string> = {
   "nav.home": "Home",
   "nav.ask": "Ask Medha",
+  "nav.jobs": "Jobs",
   "nav.workers": "AI Workers",
   "nav.approvals": "Approvals",
   "nav.inbox": "Handoff inbox",

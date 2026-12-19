@@ -1,4 +1,5 @@
 "use client";
+import { killSwitchEngaged } from "./killswitch";
 import { appById } from "./mock/apps";
 import { patchBlock, patchStep, useApp, waitFor } from "./store";
 import type { Artifact, ChatBlock, RunStep } from "./types";
@@ -75,6 +76,10 @@ export async function runAgent(threadId: string, text: string, extras?: { attach
 
   for (const step of steps) {
     update((m) => patchStep(m, step.id, { status: "running" }));
+    if (step.kind === "tool" && step.appId && !["web", "sandbox"].includes(step.appId) && killSwitchEngaged()) {
+      update((m) => patchStep(m, step.id, { status: "error", detail: "Blocked — all integrations are paused (kill switch)" }));
+      continue;
+    }
     const conn = useApp.getState().connections.find((c) => c.appId === step.appId);
     const needsConnect = step.kind === "tool" && step.appId && step.appId !== "web" && (!conn || conn.status !== "healthy");
     if (needsConnect && step.appId) {

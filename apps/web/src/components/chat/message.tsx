@@ -43,6 +43,7 @@ import { patchBlock, useApp } from "@/lib/store";
 import type { Artifact, ChatBlock, ChatMessage, RunStep } from "@/lib/types";
 import { cn, formatCredits } from "@/lib/utils";
 import { SaveWorkerDialog } from "./save-worker-dialog";
+import { CreditReceipt } from "./credit-receipt";
 
 export const useChatUI = create<{ artifact: Artifact | null; open: (a: Artifact | null) => void }>((set) => ({
   artifact: null,
@@ -337,6 +338,7 @@ function Feedback({ message }: { message: ChatMessage }) {
         >
           <Copy className="size-3.5" />
         </button>
+        <CreditReceipt message={message} />
       </div>
       {vote === "down" && !saved && (
         <form

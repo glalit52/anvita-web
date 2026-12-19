@@ -19,7 +19,7 @@ import { BillingProfileCard, LiveInvoices, LivePlans } from "@/components/settin
 import { cn, formatCredits, sleep } from "@/lib/utils";
 
 const plans = [
-  { name: "Starter", price: "₹0", sub: "trial credits", features: ["2,000 trial credits", "Slack or WhatsApp", "Ask Anvita + 1 Worker"] },
+  { name: "Starter", price: "₹0", sub: "trial credits", features: ["2,000 trial credits", "Slack or WhatsApp", "Ask Medha + 1 Worker"] },
   { name: "Team", price: "₹4,999", sub: "per workspace / month", features: ["50,000 credits", "All chat channels", "Unlimited Workers", "Approvals & audit log"] },
   { name: "Business", price: "₹19,999", sub: "per workspace / month", features: ["2,00,000 credits", "Studio + evals + versions", "Voice Workers", "SSO & SCIM"] },
   { name: "Enterprise", price: "Custom", sub: "outcome-based pricing", features: ["Pay per resolved outcome", "VPC / on-prem", "Custom DPA & SLAs", "Dedicated success team"] },
@@ -278,7 +278,7 @@ export default function BillingPage() {
         </SettingRow>
         <SettingRow
           title={live ? "Limit per task (credits)" : "Ask before expensive tasks (credits)"}
-          description={live ? "A single task or Worker run stops when it uses more than this. 0 = no limit." : "Anvita asks for confirmation when a single task is estimated above"}
+          description={live ? "A single task or Worker run stops when it uses more than this. 0 = no limit." : "Medha asks for confirmation when a single task is estimated above"}
         >
           <Input inputMode="numeric" value={askDraft} onChange={(e) => setAskDraft(e.target.value.replace(/\D/g, ""))} className="w-36" aria-label="Ask above" />
         </SettingRow>
@@ -347,7 +347,7 @@ export default function BillingPage() {
               onClick={() =>
                 downloadFile(
                   `${i.id}.txt`,
-                  `TAX INVOICE ${i.id}\nAnvita AI Pvt Ltd · GSTIN 27AAXCA0000A1Z5\nBill to: ${isLive() ? workspace.name : "Kesar Foods Pvt Ltd · GSTIN 27AAKCK4410C1ZP"}\nDate: ${i.date}\n\n${isLive() ? "Credit top-up               " : "Subscription (Business plan)"}  ${inr(Math.round(i.amount / 1.18))}\nIGST 18%                        ${inr(i.amount - Math.round(i.amount / 1.18))}\nTotal                           ${inr(i.amount)}\n`,
+                  `TAX INVOICE ${i.id}\nAnvita Pvt Ltd · GSTIN 27AAXCA0000A1Z5\nBill to: ${isLive() ? workspace.name : "Kesar Foods Pvt Ltd · GSTIN 27AAKCK4410C1ZP"}\nDate: ${i.date}\n\n${isLive() ? "Credit top-up               " : "Subscription (Business plan)"}  ${inr(Math.round(i.amount / 1.18))}\nIGST 18%                        ${inr(i.amount - Math.round(i.amount / 1.18))}\nTotal                           ${inr(i.amount)}\n`,
                 )
               }
             >

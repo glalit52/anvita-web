@@ -1,4 +1,4 @@
-# Anvita AI — Technical Architecture (v0.1)
+# Anvita — Technical Architecture (v0.1)
 
 > Companion to `docs/user-journeys.md` and `docs/anvita-ai-product-spec.md`. It describes the
 > target architecture for MVP → Enterprise, with the decisions behind it. Sections marked
@@ -24,7 +24,7 @@ flowchart TB
       U3[Admins & Builders<br/>Web console/Studio]
       U4[Developers<br/>API/MCP]
     end
-    A((Anvita AI Platform))
+    A((Anvita Platform))
     subgraph External
       L[LLM providers<br/>Anthropic Claude, others]
       I[SaaS apps<br/>Google, M365, HubSpot, Salesforce,<br/>Zendesk, Shopify, Jira… via native + aggregator + MCP]
@@ -191,7 +191,7 @@ Implemented as a deterministic pass plus an LLM pass (Opus) that proposes the na
 
 ### 4.10 Memory and Skills Service [MVP]
 - **Memory items:** `{scope: workspace|user|worker, type: fact|preference|glossary|person|process, content, source_run_id, confidence, last_used}`; extracted asynchronously after runs by a Haiku-tier extractor and deduplicated; retrieved by embedding plus recency.
-- **Skills:** reusable procedures (`name`, `when_to_use`, `steps_md`, `tools[]`, optional code snippets in the sandbox) authored by Anvita from successful runs or by users. The Agent Runtime loads the relevant skills into context. Template skills are shipped as **Skill Packs** (e.g. "Marketing analytics", "GST invoicing").
+- **Skills:** reusable procedures (`name`, `when_to_use`, `steps_md`, `tools[]`, optional code snippets in the sandbox) authored by Medha from successful runs or by users. The Agent Runtime loads the relevant skills into context. Template skills are shipped as **Skill Packs** (e.g. "Marketing analytics", "GST invoicing").
 - **User control:** Memory page to view, edit and delete; "forget this" command; never used for model training.
 
 ### 4.11 Policy and Approvals Engine [MVP]

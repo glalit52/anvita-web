@@ -22,7 +22,7 @@ type Mode = "describe" | "template" | "chat" | "blank";
 const modes: { id: Mode; title: string; desc: string; icon: typeof Sparkles }[] = [
   { id: "describe", title: "Describe it", desc: "Tell Autopilot what the Worker should do in plain language.", icon: Wand2 },
   { id: "template", title: "Start from a template", desc: "Proven Workers for support, finance, sales, HR and IT.", icon: LayoutTemplate },
-  { id: "chat", title: "From a past chat", desc: "Turn something Anvita already did well into a Worker.", icon: MessageSquare },
+  { id: "chat", title: "From a past chat", desc: "Turn something Medha already did well into a Worker.", icon: MessageSquare },
   { id: "blank", title: "Blank canvas", desc: "Design the workflow yourself in Studio.", icon: PenTool },
 ];
 
@@ -218,7 +218,7 @@ function NewWorkerInner() {
 
       {mode === "chat" && (
         <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-card">
-          {threads.length === 0 && <p className="p-6 text-center text-[13px] text-muted-foreground">No chats yet — ask Anvita something first.</p>}
+          {threads.length === 0 && <p className="p-6 text-center text-[13px] text-muted-foreground">No chats yet — ask Medha something first.</p>}
           {threads.slice(0, 10).map((t) => (
             <div key={t.id} className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-0">
               <MessageSquare className="size-4 text-muted-foreground" />

@@ -286,7 +286,7 @@ export default function ModelsPage() {
             <Switch checked={pin} onCheckedChange={(v) => { setPin(v); toast.success("Saved"); log("models.region_pinning", v ? "on" : "off"); }} aria-label="Region pinning" />
           </SettingRow>
         )}
-        <SettingRow title="Web browsing" description="Allow Anvita to search and read public websites">
+        <SettingRow title="Web browsing" description="Allow Medha to search and read public websites">
           <Switch checked={web} onCheckedChange={(v) => { setWeb(v); toast.success("Saved"); }} aria-label="Web browsing" />
         </SettingRow>
       </Card>

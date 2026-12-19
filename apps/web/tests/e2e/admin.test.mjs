@@ -39,9 +39,9 @@ test("language switch to Hindi translates the shell", async (t) => {
   const { page, go } = await open(t);
   await go("/settings/profile");
   await page.getByRole("button", { name: "हिन्दी" }).click();
-  await page.getByText("अन्विता से पूछें").first().waitFor();
+  await page.getByText("मेधा से पूछें").first().waitFor();
   await go("/home");
-  await page.getByText("आज अन्विता आपका कौन-सा काम संभाले?").waitFor();
+  await page.getByText("आज मेधा आपका कौन-सा काम संभाले?").waitFor();
 });
 
 test("notifications: mark all read clears the bell count", async (t) => {

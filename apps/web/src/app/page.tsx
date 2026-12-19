@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 const channels = ["slack", "whatsapp", "teams", "gmail", "hubspot", "shopify", "zendesk", "razorpay", "tally", "salesforce", "notion", "jira"];
 
 const loop = [
-  { step: "01", title: "Explore", icon: Bot, text: "Ask Anvita in Slack, WhatsApp or Teams. It plans, uses your apps, writes code on its own computer and delivers finished PDFs, sheets, dashboards and apps." },
+  { step: "01", title: "Explore", icon: Bot, text: "Ask Medha in Slack, WhatsApp or Teams. It plans, uses your apps, writes code on its own computer and delivers finished PDFs, sheets, dashboards and apps." },
   { step: "02", title: "Harden", icon: Sparkles, text: "One click turns a great run into an AI Worker. Deterministic steps become code, judgment stays with AI, approvals and tests are added automatically." },
   { step: "03", title: "Scale", icon: Workflow, text: "Workers run on schedules, triggers, queues, phone lines and APIs — versioned, evaluated, audited and priced per outcome." },
 ];
@@ -53,7 +53,7 @@ export default function Landing() {
               <Sparkles className="size-3.5 text-saffron" /> The AI coworker that becomes your AI workforce
             </span>
             <h1 className="mt-5 text-[40px] font-semibold leading-[1.05] tracking-tight text-balance md:text-[56px]">
-              Anvita does the work. <span className="bg-gradient-to-r from-primary to-saffron bg-clip-text text-transparent">Then makes it automatic.</span>
+              Medha does the work. <span className="bg-gradient-to-r from-primary to-saffron bg-clip-text text-transparent">Then makes it automatic.</span>
             </h1>
             <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-muted-foreground">
               Ask in Slack, WhatsApp or Teams and get finished reports, reconciliations and dashboards. Turn anything that worked into a governed AI Worker — with approvals, tests and audit built in.
@@ -81,7 +81,7 @@ export default function Landing() {
               <div className="mt-3 flex gap-2.5 text-[13px]">
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-amber-500 text-[11px] font-semibold text-white">PS</span>
                 <p>
-                  <b>@Anvita</b> compare last week’s Meta + Google spend with HubSpot deals, make a PDF and email the founders
+                  <b>@Medha</b> compare last week’s Meta + Google spend with HubSpot deals, make a PDF and email the founders
                 </p>
               </div>
               <div className="mt-3 flex gap-2.5">
@@ -195,7 +195,7 @@ export default function Landing() {
       <footer className="border-t border-border py-10">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 text-[13px] text-muted-foreground md:px-6">
           <Logo />
-          <p>© 2026 Anvita AI · Made in India 🇮🇳</p>
+          <p>© 2026 Anvita · Made in India 🇮🇳</p>
         </div>
       </footer>
     </div>

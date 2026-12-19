@@ -31,7 +31,7 @@ export function MemoryDialog({ open, onOpenChange, memory }: { open: boolean; on
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogTitle>{memory ? "Edit memory" : "Add memory"}</DialogTitle>
-        <DialogDescription className="mt-1">Anvita uses this in every relevant chat and Worker run.</DialogDescription>
+        <DialogDescription className="mt-1">Medha uses this in every relevant chat and Worker run.</DialogDescription>
         <form
           className="mt-5 grid gap-4"
           onSubmit={(e) => {
@@ -42,7 +42,7 @@ export function MemoryDialog({ open, onOpenChange, memory }: { open: boolean; on
               toast.success("Memory updated");
             } else {
               add({ scope, type, content: content.trim() });
-              toast.success("Anvita will remember this");
+              toast.success("Medha will remember this");
             }
             onOpenChange(false);
           }}
@@ -68,7 +68,7 @@ export function MemoryDialog({ open, onOpenChange, memory }: { open: boolean; on
             </div>
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="mem-content">What should Anvita remember?</Label>
+            <Label htmlFor="mem-content">What should Medha remember?</Label>
             <Textarea id="mem-content" rows={4} value={content} onChange={(e) => setContent(e.target.value)} placeholder="e.g. Our financial year starts in April. Report revenue in lakhs." autoFocus />
           </div>
           <div className="flex justify-end gap-2">
@@ -111,7 +111,7 @@ export function SkillDialog({ open, onOpenChange }: { open: boolean; onOpenChang
     >
       <DialogContent className="max-w-xl">
         <DialogTitle>New skill</DialogTitle>
-        <DialogDescription className="mt-1">Teach Anvita how your team does a recurring task. It loads the skill whenever the task comes up.</DialogDescription>
+        <DialogDescription className="mt-1">Teach Medha how your team does a recurring task. It loads the skill whenever the task comes up.</DialogDescription>
         <form
           className="mt-5 grid gap-4"
           onSubmit={(e) => {

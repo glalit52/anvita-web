@@ -52,7 +52,7 @@ export function workerTeam(w: Worker) {
   return teamOf[w.id] ?? "Other";
 }
 
-/** Share of Ask Anvita (agent) usage by team — from chat attribution. */
+/** Share of Ask Medha (agent) usage by team — from chat attribution. */
 export const agentShareByTeam: Record<string, number> = { Growth: 0.34, Finance: 0.27, Support: 0.14, Sales: 0.12, IT: 0.05, HR: 0.05, Other: 0.03 };
 
 export const teamMembers: Record<string, number> = { Growth: 2, Finance: 1, Support: 2, Sales: 1, IT: 1, HR: 1, Other: 0 };

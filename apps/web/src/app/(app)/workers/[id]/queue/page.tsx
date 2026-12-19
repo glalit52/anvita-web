@@ -307,7 +307,7 @@ export default function QueuePage() {
               </div>
               {item.status === "needs_review" ? (
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="success" onClick={() => decide("done", Object.keys(drafts).length ? "Posted with your edits — Anvita will learn from them" : `${item.ref} approved and posted to Tally`)}>
+                  <Button variant="success" onClick={() => decide("done", Object.keys(drafts).length ? "Posted with your edits — Medha will learn from them" : `${item.ref} approved and posted to Tally`)}>
                     <Check /> {Object.keys(drafts).length ? "Post with edits" : "Approve & post"}
                   </Button>
                   <Button

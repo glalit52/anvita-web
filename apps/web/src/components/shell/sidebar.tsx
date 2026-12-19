@@ -164,7 +164,7 @@ function SuggestionsCard({ onNavigate }: { onNavigate?: () => void }) {
       <div className="flex items-center gap-2 text-[13px] font-medium">
         <Sparkles className="size-4 text-saffron" /> {live ? `${items!.length} automation${items!.length === 1 ? "" : "s"} suggested` : t("suggestions.card")}
       </div>
-      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{live ? "Anvita noticed requests your team keeps repeating." : t("suggestions.cardSub")}</p>
+      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{live ? "Medha noticed requests your team keeps repeating." : t("suggestions.cardSub")}</p>
       <Link href="/home#suggestions" onClick={onNavigate} className="mt-2 inline-block text-[12px] font-medium text-primary hover:underline">
         {t("suggestions.review")}
       </Link>

@@ -1,6 +1,6 @@
-# Anvita AI — Web app
+# Anvita — Web app
 
-The frontend for Anvita AI: the chat-first AI coworker (Explore) plus the AI Worker Studio
+The client web app for Anvita: Medha, the chat-first AI coworker (Explore), plus the AI Worker Studio
 (Harden → Scale). Every screen in `docs/user-journeys.md` is built and fully interactive:
 everything you create, edit, approve or delete is saved in the browser (localStorage) and
 survives a reload. Data starts from a realistic demo workspace and AI runs are simulated,

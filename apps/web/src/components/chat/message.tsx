@@ -317,7 +317,7 @@ function Feedback({ message }: { message: ChatMessage }) {
           title="Good answer"
           onClick={() => {
             setVote("up");
-            toast("Thanks — Anvita will keep doing it this way");
+            toast("Thanks — Medha will keep doing it this way");
           }}
           className={cn("rounded-md p-1.5 hover:bg-muted hover:text-foreground cursor-pointer", vote === "up" && "text-success")}
         >
@@ -346,10 +346,10 @@ function Feedback({ message }: { message: ChatMessage }) {
             if (!correction.trim()) return;
             addMemory({ scope: "workspace", type: "preference", content: correction.trim() });
             setSaved(true);
-            toast.success("Saved to memory — Anvita will apply this next time", { action: { label: "View", onClick: () => (window.location.href = "/memory") } });
+            toast.success("Saved to memory — Medha will apply this next time", { action: { label: "View", onClick: () => (window.location.href = "/memory") } });
           }}
         >
-          <input autoFocus value={correction} onChange={(e) => setCorrection(e.target.value)} placeholder="What should Anvita do differently? e.g. “Show amounts in lakhs”" aria-label="Correction" className="h-8 flex-1 rounded-lg border border-border bg-card px-2.5 text-[12.5px] outline-none focus:border-ring/60" />
+          <input autoFocus value={correction} onChange={(e) => setCorrection(e.target.value)} placeholder="What should Medha do differently? e.g. “Show amounts in lakhs”" aria-label="Correction" className="h-8 flex-1 rounded-lg border border-border bg-card px-2.5 text-[12.5px] outline-none focus:border-ring/60" />
           <Button size="sm" type="submit" disabled={!correction.trim()}>
             Remember
           </Button>
@@ -390,7 +390,7 @@ export function Message({ message, threadId, onSuggestion }: { message: ChatMess
       <LogoMark size={30} className="mt-0.5" />
       <div className="min-w-0 flex-1">
         <div className="mb-1.5 flex items-center gap-2 text-[12.5px]">
-          <span className="font-semibold">Anvita</span>
+          <span className="font-semibold">Medha</span>
           <span className="text-muted-foreground">{message.time}</span>
           {message.streaming && message.blocks.length === 0 && (
             <span className="inline-flex items-center gap-1 text-muted-foreground">

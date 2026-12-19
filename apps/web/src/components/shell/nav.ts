@@ -24,7 +24,7 @@ export interface NavItem {
 
 export const mainNav: NavItem[] = [
   { href: "/home", tkey: "nav.home", label: "Home", icon: House },
-  { href: "/chat", tkey: "nav.ask", label: "Ask Anvita", icon: MessageSquare },
+  { href: "/chat", tkey: "nav.ask", label: "Ask Medha", icon: MessageSquare },
   { href: "/workers", tkey: "nav.workers", label: "AI Workers", icon: Workflow },
   { href: "/approvals", tkey: "nav.approvals", label: "Approvals", icon: CheckCheck, badge: "approvals" },
   { href: "/inbox", tkey: "nav.inbox", label: "Handoff inbox", icon: Headset, badge: "inbox" },

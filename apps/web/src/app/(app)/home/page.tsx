@@ -155,7 +155,7 @@ export default function HomePage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Work done by Anvita</CardTitle>
+            <CardTitle>Work done by Medha</CardTitle>
             <p className="text-[12.5px] text-muted-foreground">Runs per day, last 30 days</p>
           </CardHeader>
           <CardContent>
@@ -198,7 +198,7 @@ export default function HomePage() {
           {visibleSuggestions.length > 0 && <Badge variant="saffron">{visibleSuggestions.length} new</Badge>}
         </div>
         <div className="grid gap-3 md:grid-cols-3">
-          {visibleSuggestions.length === 0 && <p className="text-[13px] text-muted-foreground md:col-span-3">You're all caught up — Anvita will suggest more automations as it notices repeated work.</p>}
+          {visibleSuggestions.length === 0 && <p className="text-[13px] text-muted-foreground md:col-span-3">You're all caught up — Medha will suggest more automations as it notices repeated work.</p>}
           {visibleSuggestions.map((s) => (
             <Card key={s.id} className="flex flex-col p-4">
               <div className="flex items-center justify-between">
@@ -232,7 +232,7 @@ export default function HomePage() {
                   onClick={() => {
                     if (live) void decide(s.id, "dismiss").catch((e: Error) => toast.error(e.message));
                     else dismiss(Number(s.id));
-                    toast("Suggestion dismissed — Anvita won't suggest it again");
+                    toast("Suggestion dismissed — Medha won't suggest it again");
                   }}
                 >
                   {t("home.notnow")}

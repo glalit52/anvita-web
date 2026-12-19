@@ -45,15 +45,15 @@ export function CommandPalette() {
           <Command loop>
             <div className="flex items-center gap-2 border-b border-border px-4">
               <Sparkles className="size-4 text-primary" />
-              <Command.Input autoFocus placeholder="Ask Anvita, jump to a Worker, page or app…" className="h-12 w-full bg-transparent text-[14px] outline-none placeholder:text-muted-foreground" />
+              <Command.Input autoFocus placeholder="Ask Medha, jump to a Worker, page or app…" className="h-12 w-full bg-transparent text-[14px] outline-none placeholder:text-muted-foreground" />
             </div>
             <Command.List className="max-h-[60vh] overflow-y-auto p-1.5 scrollbar-thin">
               <Command.Empty className="px-3 py-6 text-center text-[13px] text-muted-foreground">
-                No matches — press <b>Enter</b> on “Ask Anvita” to run it as a task.
+                No matches — press <b>Enter</b> on “Ask Medha” to run it as a task.
               </Command.Empty>
               <Command.Group heading="Actions" className={groupCls}>
                 <Command.Item className={itemCls} onSelect={() => go("/chat")}>
-                  <MessageSquare /> Ask Anvita to do something
+                  <MessageSquare /> Ask Medha to do something
                   <ArrowRight className="ml-auto" />
                 </Command.Item>
                 <Command.Item className={itemCls} onSelect={() => go("/workers/new")}>

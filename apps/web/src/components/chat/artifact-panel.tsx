@@ -179,7 +179,7 @@ function DocPreview() {
         <li>Week-over-week growth of 12%, led by Tamil Nadu and Karnataka.</li>
         <li>Three outliers flagged for review.</li>
       </ul>
-      <p className="mt-2">— Anvita, on behalf of Priya</p>
+      <p className="mt-2">— Medha, on behalf of Priya</p>
     </div>
   );
 }
@@ -204,7 +204,7 @@ function DemoArtifactPanel({ artifact, onClose }: { artifact: Artifact; onClose:
   const openWindow = (print: boolean) => {
     const w = window.open("", "_blank");
     if (!w) {
-      toast.error("Pop-up blocked — allow pop-ups for Anvita to open previews");
+      toast.error("Pop-up blocked — allow pop-ups for Medha to open previews");
       return;
     }
     w.document.open();

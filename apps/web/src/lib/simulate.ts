@@ -42,7 +42,7 @@ export async function runAgent(threadId: string, text: string, extras?: { attach
   s.updateThread(threadId, { status: "running" });
 
   const assistantId = crypto.randomUUID();
-  s.pushMessage(threadId, { id: assistantId, role: "assistant", author: "Anvita", time: now(), blocks: [], streaming: true });
+  s.pushMessage(threadId, { id: assistantId, role: "assistant", author: "Medha", time: now(), blocks: [], streaming: true });
   const update = (fn: Parameters<typeof s.updateMessage>[2]) => useApp.getState().updateMessage(threadId, assistantId, fn);
   const append = (b: ChatBlock) => update((m) => ({ ...m, blocks: [...m.blocks, b] }));
 
@@ -109,7 +109,7 @@ export async function runAgent(threadId: string, text: string, extras?: { attach
       title: "Send results by email",
       action: "gmail.send",
       appId: "gmail",
-      requestedBy: { type: "agent", name: "Anvita" },
+      requestedBy: { type: "agent", name: "Medha" },
       onBehalfOf: "Priya Sharma",
       reason: "Policy “External email needs owner approval”",
       risk: "medium",
@@ -118,7 +118,7 @@ export async function runAgent(threadId: string, text: string, extras?: { attach
       status: "pending",
       credits: 4,
       threadId,
-      preview: { kind: "email", to: ["founders@kesarfoods.in"], subject: "Results: " + text.slice(0, 48), body: "Hi team,\n\nSharing the results you asked for — key points are in the summary below and the full file is attached.\n\n— Anvita, on behalf of Priya" },
+      preview: { kind: "email", to: ["founders@kesarfoods.in"], subject: "Results: " + text.slice(0, 48), body: "Hi team,\n\nSharing the results you asked for — key points are in the summary below and the full file is attached.\n\n— Medha, on behalf of Priya" },
     });
     append({ type: "approval", approvalId });
     useApp.getState().updateThread(threadId, { status: "waiting" });

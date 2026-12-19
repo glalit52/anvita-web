@@ -184,7 +184,7 @@ export function Composer({
         value={value}
         autoFocus={autoFocus}
         rows={size === "lg" ? 3 : 1}
-        aria-label="Message Anvita"
+        aria-label="Message Medha"
         onChange={(e) => {
           setValue(e.target.value);
           resize();

@@ -535,7 +535,7 @@ function clientWorkerId() {
 
 // ─── chat ─────────────────────────────────────────────────────────────────────
 
-export async function liveRunAgent(threadId: string, text: string, extras?: { attachments?: { id: string }[]; web?: boolean }) {
+export async function liveRunAgent(threadId: string, text: string, extras?: { attachments?: { id: string }[]; web?: boolean; model?: string }) {
   const s = useApp.getState();
   s.updateThread(threadId, { status: "running" });
   try {
@@ -550,7 +550,7 @@ export async function liveRunAgent(threadId: string, text: string, extras?: { at
       attachments.push(r.data[0].id);
       files.delete(a.id);
     }
-    const r = await post(`/threads/${threadId}/messages`, { text, attachments, web: extras?.web });
+    const r = await post(`/threads/${threadId}/messages`, { text, attachments, web: extras?.web, model: extras?.model });
     // SSE may already have delivered newer versions of these messages; only fill gaps.
     applyMessage(threadId, r.userMessage, true);
     applyMessage(threadId, r.assistantMessage, true);

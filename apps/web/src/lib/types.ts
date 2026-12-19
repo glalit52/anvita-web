@@ -82,7 +82,7 @@ export interface Artifact {
 
 export type ChatBlock =
   | { type: "text"; text: string }
-  | { type: "plan"; steps: string[]; estimate: number; actual?: number }
+  | { type: "plan"; steps: string[]; estimate: number; actual?: number; model?: string }
   | { type: "steps"; steps: RunStep[] }
   | { type: "connect"; appId: string; status: "pending" | "connected" }
   | { type: "approval"; approvalId: string }
@@ -103,7 +103,7 @@ export interface ChatMessage {
 export interface Thread {
   id: string;
   title: string;
-  channel: "web" | "slack" | "whatsapp" | "teams";
+  channel: "web" | "slack" | "whatsapp" | "teams" | "email";
   channelLabel?: string;
   updatedAt: string;
   pinned?: boolean;
@@ -334,6 +334,10 @@ export interface McpServer {
   status: "healthy" | "error";
   toolNames?: string[];
   lastError?: string | null;
+  /** Admin review gate: pending servers' tools aren't offered to Medha or Workers until approved. */
+  review?: "pending" | "approved" | "rejected";
+  requestedBy?: string;
+  reviewedBy?: string;
 }
 
 export interface Profile {

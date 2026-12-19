@@ -64,3 +64,51 @@ up to what was billed.
 `GET /packs` items may add these optional fields (the UI shows them when present):
 `department`, `frameworks: string[]`, `guardrails: string[]`, `starterTasks: string[]`,
 `policyRules: [{ name, appliesTo, condition, effect, approvers? }]`.
+
+## 6. Compliance centre (DPDP Act 2023, CERT-In)
+
+Every write here is audit-logged.
+
+- `GET` and `PATCH /compliance/config`: the workspace's DPO contact, grievance officer and retention defaults.
+- `GET` and `POST /compliance/notices`: consent notices. Publishing creates a new version and supersedes the old one.
+- `GET` and `POST /compliance/requests`, and `PATCH /compliance/requests/{id}`: data-principal requests. The PATCH can verify, assign, fulfil or reject a request.
+- `GET` and `POST /compliance/breaches`, and `PATCH /compliance/breaches/{id}`. The PATCH records:
+  - the assessment
+  - the CERT-In report (due within 6 hours)
+  - notice to the Data Protection Board and to affected people
+  - the detailed report
+  - closure
+- `GET /compliance/controls` and `POST /compliance/controls/{id}/evidence/{evidenceId}/collect`: control evidence.
+
+## 7. Medha's email address
+
+Each workspace gets `medha@<workspace-slug>.anvita.ai`. People email, forward or CC it, and Medha takes the message as a task.
+
+- Inbound mail creates a thread with `channel: "email"`, `channelLabel: "Email · CC'd by <sender>"`, and runs Medha on it. Attachments become files.
+- `GET /medha-email` → `{ address, enabled, companyOnly, replyExternalNeedsApproval, allowed: string[] }`
+- `PATCH /medha-email` takes any of those fields except `address`. Owner/admin only.
+- `POST /medha-email/test` → `{ threadId }`: sends a sample email to Medha and returns the thread it created.
+- Rules the server must enforce:
+  - With `companyOnly`, ignore senders outside the workspace's verified domains and the `allowed` list.
+  - With `replyExternalNeedsApproval`, any reply to an outside address is an approval, not a send.
+
+## 8. Model choice per message
+
+- `POST /threads/{id}/messages` accepts `model: "auto" | "fast" | "balanced" | "precise"`. Missing means `auto`.
+- The server maps each tier to a real model, and may still route individual steps (for example, use a fast model for lookups under `auto`).
+- The `plan` block gains `model?: string` (the tier label that ran). Its `estimate` should reflect the tier's cost. The UI shows 0.5× for Fast, 1× for Balanced and Auto, and 2.2× for Precise; the server's real ratios win.
+
+## 9. Admin review for new MCP servers and imported APIs
+
+- Workspace setting `integrations.mcpReview: boolean`, default `true`. Owner/admin only.
+- When it's on, `POST /mcp-servers` and `/custom-apis` return `review: "pending"` and `requestedBy`. The server must not expose a pending or rejected server's tools to Medha or Workers.
+- `POST /mcp-servers/{id}/review` with body `{ decision: "approved" | "rejected", note? }` is owner/admin only. It sets `review` and `reviewedBy`, and writes `mcp.server.approved` / `mcp.server.rejected` to the audit log.
+- Notify owners and admins when a request is waiting.
+
+## 10. Worker business value (ROI)
+
+The UI calculates value from the Worker stats it already has: `hoursSaved30d × hourly cost + resolved runs × value per outcome`, against `runs30d × avgCredits × ₹0.045`. For this to work across devices and in reports, the backend needs to store:
+
+- `PATCH /workers/{id}` accepts `roi: { hourlyCost: number, valuePerOutcome: number }` (INR).
+- Return `roi` on `GET /workers/{id}`.
+- Optional: `/analytics` totals value created per Worker, using the same formula.

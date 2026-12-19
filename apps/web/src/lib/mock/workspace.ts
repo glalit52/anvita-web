@@ -154,6 +154,27 @@ export const threads: Thread[] = [
   },
   { id: "t-diwali", title: "Diwali gifting landing page copy", channel: "web", updatedAt: "yesterday", status: "done", messages: [] },
   { id: "t-rto", title: "Why is RTO high in Tamil Nadu?", channel: "whatsapp", channelLabel: "WhatsApp", updatedAt: "yesterday", status: "done", messages: [] },
+  {
+    id: "t-email-distributor",
+    title: "Reorder terms with Gujarat distributor",
+    channel: "email",
+    channelLabel: "Email · CC'd by Aman Gupta",
+    updatedAt: "3 h",
+    status: "done",
+    messages: [
+      { id: "m1", role: "user", author: "Aman Gupta", time: "11:02", blocks: [{ type: "text", text: "Rakesh, looping in Medha (cc). @Medha — please pull our last 6 months of orders from Gujarat Foods, summarise volumes and returns, and suggest reorder terms we can offer for Q4." }] },
+      {
+        id: "m2",
+        role: "assistant",
+        author: "Medha",
+        time: "11:04",
+        blocks: [
+          { type: "steps", steps: [ { id: "s1", label: "Queried Shopify B2B orders", detail: "Gujarat Foods · 23 orders", kind: "tool", appId: "shopify", status: "done", credits: 28 }, { id: "s2", label: "Checked returns and credit notes", detail: "Tally · 4 credit notes", kind: "tool", appId: "tally", status: "done", credits: 22 }, { id: "s3", label: "Compared with other distributors", kind: "code", appId: "sandbox", status: "done", credits: 160 } ] },
+          { type: "text", text: "Replied on the thread (to Aman only, since Rakesh is external):\n\n• **Volume:** ₹38.4L across 23 orders, up 18% vs the previous 6 months; Kaju Katli and dry-fruit hampers are 61%.\n• **Returns:** 2.1% by value (network average 3.4%).\n• **Suggested Q4 terms:** 3% volume rebate above ₹15L for the quarter, 45-day credit (from 30), and priority dispatch during Diwali week.\n\nWant me to draft the reply to Rakesh? It will come to you for approval before it's sent." },
+        ],
+      },
+    ],
+  },
   { id: "t-hiring", title: "Shortlist for Brand Manager role", channel: "teams", channelLabel: "Teams · HR", updatedAt: "Mon", status: "done", messages: [] },
   { id: "t-comp", title: "Competitor pricing tracker (dashboard)", channel: "web", updatedAt: "Fri", status: "done", messages: [] },
 ];

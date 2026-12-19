@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { confirm } from "@/components/ui/confirm";
 import { SectionHeader } from "@/components/settings-section";
 import { Field } from "@/components/settings/field";
+import { MedhaEmailCard } from "@/components/settings/medha-email";
 import { del, get, isLive, patch, post } from "@/lib/api";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -198,7 +199,8 @@ export default function ChannelsPage() {
 
   return (
     <>
-      <SectionHeader title="Channels" description="Where customers and teammates reach your Workers — besides Slack and WhatsApp, which you connect in Integrations." />
+      <SectionHeader title="Channels" description="Where customers and teammates reach Medha and your Workers — besides Slack and WhatsApp, which you connect in Integrations." />
+      <MedhaEmailCard />
       <div className="grid gap-3 sm:grid-cols-2">
         {KINDS.map((k) => (
           <button

@@ -119,12 +119,13 @@ function StepsBlock({ steps }: { steps: RunStep[] }) {
   );
 }
 
-function PlanBlock({ steps, estimate, actual }: { steps: string[]; estimate: number; actual?: number }) {
+function PlanBlock({ steps, estimate, actual, model }: { steps: string[]; estimate: number; actual?: number; model?: string }) {
   return (
     <div className="rounded-xl border border-border bg-card p-3.5">
       <div className="flex items-center gap-2 text-[13px]">
         <ListChecks className="size-4 text-primary" />
         <span className="font-medium">Plan</span>
+        {model && <span className="rounded-md border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">{model}</span>}
         <span className="ml-auto inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11.5px] text-muted-foreground tabular-nums">
           <Coins className="size-3" /> est. {formatCredits(estimate)} credits
           {actual !== undefined && <span className="text-foreground"> · actual {formatCredits(actual)}</span>}

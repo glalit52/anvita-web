@@ -101,6 +101,7 @@ interface Actions {
   updateConnection: (appId: string, patch: Partial<Connection>) => void;
   addMcpServer: (s: Omit<McpServer, "id">) => void;
   removeMcpServer: (id: string) => void;
+  reviewMcpServer: (id: string, decision: "approved" | "rejected") => void;
   // workers
   addWorker: (w: Worker) => void;
   updateWorker: (id: string, patch: Partial<Worker>) => void;
@@ -270,8 +271,17 @@ export const useApp = create<Data & Actions>()(
         },
         updateConnection: (appId, patch) => set((s) => ({ connections: s.connections.map((c) => (c.appId === appId ? { ...c, ...patch } : c)) })),
         addMcpServer: (srv) => {
-          set((s) => ({ mcpServers: [...s.mcpServers, { ...srv, id: uid("mcp") }] }));
-          log("mcp.server.added", srv.url);
+          const gated = get().settings["integrations.mcpReview"] !== false;
+          const me = get().profile.name || "You";
+          set((s) => ({ mcpServers: [...s.mcpServers, { ...srv, id: uid("mcp"), ...(gated ? { review: "pending" as const, requestedBy: me } : {}) }] }));
+          log(gated ? "mcp.server.requested" : "mcp.server.added", srv.url);
+        },
+        reviewMcpServer: (id, decision) => {
+          const srv = get().mcpServers.find((m) => m.id === id);
+          if (!srv) return;
+          const me = get().profile.name || "You";
+          set((s) => ({ mcpServers: s.mcpServers.map((m) => (m.id === id ? { ...m, review: decision, reviewedBy: me } : m)) }));
+          log(`mcp.server.${decision}`, srv.url);
         },
         removeMcpServer: (id) => set((s) => ({ mcpServers: s.mcpServers.filter((m) => m.id !== id) })),
 

@@ -1,4 +1,5 @@
 "use client";
+import { ChannelIcon } from "@/components/chat/channel-icon";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -67,7 +68,7 @@ export default function ThreadPage() {
     <div className="flex h-full">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center gap-3 border-b border-border px-4 py-2.5 md:px-6">
-          {thread.channel === "web" ? <Globe className="size-4 text-muted-foreground" /> : <AppLogo appId={thread.channel} size={20} />}
+          <ChannelIcon channel={thread.channel} size={20} />
           <div className="min-w-0 flex-1">
             {editing ? (
               <form

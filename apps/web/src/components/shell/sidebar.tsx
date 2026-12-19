@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronsUpDown, CircleHelp, Plus, ShieldCheck, Sparkles } from "lucide-react";
+import { ChevronsUpDown, CircleHelp, Gift, Plus, ShieldCheck, Sparkles } from "lucide-react";
+import { LATEST_CHANGE } from "@/lib/changelog";
 import { useEffect, useState } from "react";
 import { get, isLive, supportSession } from "@/lib/api";
 import { useSuggestions } from "@/lib/suggestions";
@@ -129,12 +130,29 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <nav className="flex flex-col gap-0.5">
           <NavLink item={settingsNav} onNavigate={onNavigate} />
           <StaffLink onNavigate={onNavigate} />
+          <WhatsNewLink onNavigate={onNavigate} />
           <Link href="/help" onClick={onNavigate} className="flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px] font-medium text-muted-foreground hover:bg-card hover:text-foreground">
             <CircleHelp className="size-[17px]" /> {t("nav.help")}
           </Link>
         </nav>
       </div>
     </aside>
+  );
+}
+
+function WhatsNewLink({ onNavigate }: { onNavigate?: () => void }) {
+  const [seen] = useSetting("whatsNew.seen", "");
+  const pathname = usePathname();
+  const unread = seen !== LATEST_CHANGE;
+  return (
+    <Link
+      href="/whats-new"
+      onClick={onNavigate}
+      className={cn("flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px] font-medium hover:bg-card hover:text-foreground", pathname === "/whats-new" ? "bg-card text-foreground" : "text-muted-foreground")}
+    >
+      <Gift className="size-[17px]" /> <span className="flex-1">What&apos;s new</span>
+      {unread && <span className="size-2 rounded-full bg-primary" aria-label="New updates" />}
+    </Link>
   );
 }
 

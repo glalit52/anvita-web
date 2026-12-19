@@ -26,6 +26,9 @@ export default function IntegrationsPage() {
   const connections = useApp((s) => s.connections);
   const mcpServers = useApp((s) => s.mcpServers);
   const removeMcp = useApp((s) => s.removeMcpServer);
+  const reviewMcp = useApp((s) => s.reviewMcpServer);
+  const role = useApp((s) => s.workspaceInfo.role);
+  const canReview = !isLive() || role === "owner" || role === "admin";
   const [cat, setCat] = useState("All");
   const [q, setQ] = useState("");
   const [connecting, setConnecting] = useState<AppDef | null>(null);
@@ -183,11 +186,29 @@ export default function IntegrationsPage() {
                 </div>
                 <p className="truncate font-mono text-[11.5px] text-muted-foreground">{m.url}</p>
                 {m.status !== "healthy" && m.lastError && <p className="truncate text-[11.5px] text-danger">{m.lastError}</p>}
+                {m.review === "pending" && <p className="text-[11.5px] text-warning">Requested by {m.requestedBy ?? "a member"} · tools are off until an admin approves</p>}
+                {m.review === "rejected" && <p className="text-[11.5px] text-danger">Rejected by {m.reviewedBy ?? "an admin"} · tools stay off</p>}
               </div>
               <span className="text-[12px] text-muted-foreground">
                 {m.tools} tools · {m.auth === "none" ? "no auth" : m.auth}
               </span>
-              <Badge variant={m.status === "healthy" ? "success" : "danger"}>{m.status === "healthy" ? "Healthy" : "Error"}</Badge>
+              {m.review === "pending" ? (
+                <Badge variant="warning">Pending review</Badge>
+              ) : m.review === "rejected" ? (
+                <Badge variant="danger">Rejected</Badge>
+              ) : (
+                <Badge variant={m.status === "healthy" ? "success" : "danger"}>{m.status === "healthy" ? "Healthy" : "Error"}</Badge>
+              )}
+              {m.review === "pending" && canReview && (
+                <>
+                  <Button size="sm" variant="outline" aria-label={`Approve ${m.name}`} onClick={() => { reviewMcp(m.id, "approved"); toast.success(`${m.name} approved — ${m.tools} tools now available`); }}>
+                    Approve
+                  </Button>
+                  <Button size="sm" variant="ghost" aria-label={`Reject ${m.name}`} onClick={() => { reviewMcp(m.id, "rejected"); toast(`${m.name} rejected`); }}>
+                    Reject
+                  </Button>
+                </>
+              )}
               {isLive() && (
                 <Button
                   size="icon-sm"

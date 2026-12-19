@@ -11,6 +11,7 @@ import { confirm } from "@/components/ui/confirm";
 import { AppLogo } from "@/components/brand/app-logo";
 import { appById } from "@/lib/mock/apps";
 import { useApp, useSetting } from "@/lib/store";
+import { Switch } from "@/components/ui/switch";
 import { credentialAgeDays, useKillSwitch } from "@/lib/killswitch";
 import { cn } from "@/lib/utils";
 import { isLive } from "@/lib/api";
@@ -22,6 +23,7 @@ export function IntegrationSecurityPanel({ onReconnect }: { onReconnect: (appId:
   const role = useApp((s) => s.workspaceInfo.role);
   const ks = useKillSwitch();
   const [rotatedRaw, setRotatedRaw] = useSetting("integrations.rotated", "{}");
+  const [mcpReview, setMcpReview] = useSetting("integrations.mcpReview", true);
   const [engaging, setEngaging] = useState(false);
   const [why, setWhy] = useState("");
   const [busy, setBusy] = useState(false);
@@ -116,6 +118,15 @@ export function IntegrationSecurityPanel({ onReconnect }: { onReconnect: (appId:
             </div>
           ))}
         </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 border-t border-border px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-medium">Admins review new MCP servers and custom APIs</p>
+          <p className="text-[12px] text-muted-foreground">
+            {isLive() ? "Needs the backend to hold new servers for review — coming soon." : "A server someone adds stays off until an owner or admin approves it. Stops unvetted tools reaching Medha."}
+          </p>
+        </div>
+        <Switch checked={!isLive() && mcpReview} disabled={!canManage || isLive()} onCheckedChange={(v) => { setMcpReview(v); useApp.getState().log("policy.mcp_review", v ? "on" : "off"); }} aria-label="Require admin review for new MCP servers" />
       </div>
       <Dialog open={engaging} onOpenChange={setEngaging}>
         <DialogContent>

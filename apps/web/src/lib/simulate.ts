@@ -1,4 +1,5 @@
 "use client";
+import { modelTier, type ModelTier } from "@/lib/models";
 import { killSwitchEngaged } from "./killswitch";
 import { appById } from "./mock/apps";
 import { patchBlock, patchStep, useApp, waitFor } from "./store";
@@ -34,7 +35,7 @@ function artifactFor(text: string): Artifact | null {
   return null;
 }
 
-export async function runAgent(threadId: string, text: string, extras?: { attachments?: Artifact[]; web?: boolean }) {
+export async function runAgent(threadId: string, text: string, extras?: { attachments?: Artifact[]; web?: boolean; model?: ModelTier }) {
   // Live mode: the backend runs the agent and streams the result back over SSE.
   if (isLive()) return liveRunAgent(threadId, text, extras);
   const attachments = extras?.attachments ?? [];
@@ -62,8 +63,9 @@ export async function runAgent(threadId: string, text: string, extras?: { attach
     art ? `Build the ${{ pdf: "PDF report", sheet: "spreadsheet", chart: "chart", dashboard: "live dashboard", doc: "draft", app: "mini app" }[art.kind]}` : "Write up the answer",
     ...(needsApproval ? ["Send it (I'll ask for your approval first)"] : []),
   ];
-  const estimate = 120 + apps.length * 60 + (art ? 300 : 80) + (needsApproval ? 10 : 0);
-  append({ type: "plan", steps: planSteps, estimate });
+  const tier = modelTier(extras?.model);
+  const estimate = Math.round((120 + apps.length * 60 + (art ? 300 : 80) + (needsApproval ? 10 : 0)) * tier.costFactor);
+  append({ type: "plan", steps: planSteps, estimate, model: tier.label });
   await sleep(600);
 
   const steps: RunStep[] = [

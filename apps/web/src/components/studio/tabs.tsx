@@ -1,4 +1,5 @@
 "use client";
+import { RoiCard } from "@/components/studio/roi-card";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -979,6 +980,9 @@ export function OverviewTab({ worker }: { worker: Worker }) {
               </p>
             </CardContent>
           </Card>
+          <div className="lg:col-span-3">
+            <RoiCard worker={worker} automation={auto} />
+          </div>
         </div>
       )}
     </div>

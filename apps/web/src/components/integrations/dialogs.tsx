@@ -545,7 +545,8 @@ export function AddMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             disabled={test !== "ok" || !name.trim()}
             onClick={() => {
               add({ name: name.trim(), url: url.trim(), auth, tools, status: "healthy" });
-              toast.success(`${name} added — ${tools} tools available to Medha`);
+              if (useApp.getState().settings["integrations.mcpReview"] !== false) toast.success(`${name} sent for admin review — its ${tools} tools switch on once approved`);
+              else toast.success(`${name} added — ${tools} tools available to Medha`);
               reset();
               onOpenChange(false);
             }}
@@ -805,7 +806,8 @@ export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onO
                 return;
               }
               add({ name: `${result.title} (OpenAPI)`, url: mode === "url" ? url.trim() : `file://${fileName}`, auth: "bearer", tools: result.ops.length, status: "healthy" });
-              toast.success(`${result.title} imported — ${result.ops.length} actions available`);
+              if (useApp.getState().settings["integrations.mcpReview"] !== false) toast.success(`${result.title} sent for admin review — ${result.ops.length} actions switch on once approved`);
+              else toast.success(`${result.title} imported — ${result.ops.length} actions available`);
               reset();
               onOpenChange(false);
             }}

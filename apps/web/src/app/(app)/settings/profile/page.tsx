@@ -14,6 +14,8 @@ import { NotifyChannels } from "@/components/settings/notify-channels";
 import { isLive } from "@/lib/api";
 import { Suspense } from "react";
 import { Field } from "@/components/settings/field";
+import { useJobs } from "@/lib/jobs";
+import { useCompliance } from "@/lib/compliance";
 import { useApp } from "@/lib/store";
 import type { Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -138,6 +140,8 @@ export default function ProfilePage() {
             onClick={async () => {
               if (await confirm({ title: "Reset all demo data?", description: "This removes everything you created or changed in this browser.", confirmLabel: "Reset", danger: true })) {
                 resetDemo();
+                useJobs.getState().reset();
+                useCompliance.getState().reset();
                 toast.success("Demo data restored");
               }
             }}

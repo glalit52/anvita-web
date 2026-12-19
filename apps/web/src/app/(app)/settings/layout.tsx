@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Brain, CircleUser, CreditCard, KeyRound, MessagesSquare, ScrollText, Shield, ShieldCheck, Users } from "lucide-react";
+import { Bell, Brain, CircleUser, CreditCard, FileCheck2, KeyRound, MessagesSquare, ScrollText, Shield, ShieldCheck, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const items = [
   { href: "/settings/profile", label: "Profile", icon: CircleUser },
   { href: "/settings/members", label: "Members & roles", icon: Users },
   { href: "/settings/security", label: "Security & SSO", icon: Shield },
+  { href: "/settings/compliance", label: "Compliance", icon: FileCheck2 },
   { href: "/settings/policies", label: "Policies & approvals", icon: ShieldCheck },
   { href: "/settings/channels", label: "Channels", icon: MessagesSquare },
   { href: "/settings/models", label: "Models & data", icon: Brain },

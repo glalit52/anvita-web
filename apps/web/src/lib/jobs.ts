@@ -188,12 +188,14 @@ interface JobsState {
   /** Medha posts its next check-in (demo). */
   advance: (id: string) => void;
   answer: (id: string, updateId: string, choice: string) => void;
+  reset: () => void;
 }
 
 export const useJobs = create<JobsState>()(
   persist(
     (set, get) => ({
       jobs: seedJobs(),
+      reset: () => set({ jobs: seedJobs() }),
       add: (j) => set((s) => ({ jobs: [j, ...s.jobs] })),
       update: (id, patch) => set((s) => ({ jobs: s.jobs.map((j) => (j.id === id ? { ...j, ...patch } : j)) })),
       remove: (id) => set((s) => ({ jobs: s.jobs.filter((j) => j.id !== id) })),

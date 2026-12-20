@@ -67,7 +67,7 @@ function hitsFor(kb: KnowledgeBase, q: string): Hit[] {
       doc: s.label,
       where: `Passage ${i * 3 + 2}`,
       score: 0.88 - i * 0.07,
-      text: `…relevant passage from ${s.label} mentioning ${words.length ? words.map((w) => `**${w}**`).join(" and ") : "your question"}, with the surrounding context Anvita would cite in an answer…`,
+      text: `…relevant passage from ${s.label} mentioning ${words.length ? words.map((w) => `**${w}**`).join(" and ") : "your question"}, with the surrounding context Medha would cite in an answer…`,
     }));
 }
 
@@ -143,7 +143,7 @@ export default function KnowledgePage() {
     <PageContainer>
       <PageHeader
         title="Knowledge"
-        description="Sources Anvita and your Workers search to answer with citations. Permissions from the source are respected."
+        description="Sources Medha and your Workers search to answer with citations. Permissions from the source are respected."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus /> New knowledge base

@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronsUpDown, CircleHelp, Plus, ShieldCheck, Sparkles } from "lucide-react";
+import { ChevronsUpDown, CircleHelp, Gift, Plus, Sparkles } from "lucide-react";
+import { LATEST_CHANGE } from "@/lib/changelog";
 import { useEffect, useState } from "react";
-import { get, isLive, supportSession } from "@/lib/api";
+import { isLive } from "@/lib/api";
 import { useSuggestions } from "@/lib/suggestions";
 import { Logo } from "@/components/brand/logo";
 import { useApp, useSetting } from "@/lib/store";
@@ -128,7 +129,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <SuggestionsCard onNavigate={onNavigate} />
         <nav className="flex flex-col gap-0.5">
           <NavLink item={settingsNav} onNavigate={onNavigate} />
-          <StaffLink onNavigate={onNavigate} />
+          <WhatsNewLink onNavigate={onNavigate} />
           <Link href="/help" onClick={onNavigate} className="flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px] font-medium text-muted-foreground hover:bg-card hover:text-foreground">
             <CircleHelp className="size-[17px]" /> {t("nav.help")}
           </Link>
@@ -138,15 +139,22 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-/** Shown only to Anvita platform staff (the API answers 404 for everyone else). */
-function StaffLink({ onNavigate }: { onNavigate?: () => void }) {
-  const [staff, setStaff] = useState(false);
-  useEffect(() => {
-    if (isLive() && !supportSession()) get("/admin/me").then(() => setStaff(true), () => {});
-  }, []);
-  if (!staff) return null;
-  return <NavLink item={{ href: "/admin", tkey: "nav.admin", label: "Platform console", icon: ShieldCheck }} onNavigate={onNavigate} />;
+function WhatsNewLink({ onNavigate }: { onNavigate?: () => void }) {
+  const [seen] = useSetting("whatsNew.seen", "");
+  const pathname = usePathname();
+  const unread = seen !== LATEST_CHANGE;
+  return (
+    <Link
+      href="/whats-new"
+      onClick={onNavigate}
+      className={cn("flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px] font-medium hover:bg-card hover:text-foreground", pathname === "/whats-new" ? "bg-card text-foreground" : "text-muted-foreground")}
+    >
+      <Gift className="size-[17px]" /> <span className="flex-1">What&apos;s new</span>
+      {unread && <span className="size-2 rounded-full bg-primary" aria-label="New updates" />}
+    </Link>
+  );
 }
+
 
 /** "N automations suggested": live counts from the API; sample text in demo mode. */
 function SuggestionsCard({ onNavigate }: { onNavigate?: () => void }) {
@@ -164,7 +172,7 @@ function SuggestionsCard({ onNavigate }: { onNavigate?: () => void }) {
       <div className="flex items-center gap-2 text-[13px] font-medium">
         <Sparkles className="size-4 text-saffron" /> {live ? `${items!.length} automation${items!.length === 1 ? "" : "s"} suggested` : t("suggestions.card")}
       </div>
-      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{live ? "Anvita noticed requests your team keeps repeating." : t("suggestions.cardSub")}</p>
+      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{live ? "Medha noticed requests your team keeps repeating." : t("suggestions.cardSub")}</p>
       <Link href="/home#suggestions" onClick={onNavigate} className="mt-2 inline-block text-[12px] font-medium text-primary hover:underline">
         {t("suggestions.review")}
       </Link>

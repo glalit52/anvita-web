@@ -6,7 +6,7 @@ test("product tour: walks the main areas once and remembers it", async (t) => {
   const s = await signup();
   const { page, go, errors } = await open(t, s);
   await go("/home?tour=1");
-  const tour = page.getByRole("dialog", { name: "Ask Anvita" });
+  const tour = page.getByRole("dialog", { name: "Ask Medha" });
   await tour.waitFor();
   await tour.getByText("1 of 5").waitFor();
   for (const next of ["AI Workers", "Approvals", "Integrations", "Settings"]) {
@@ -16,15 +16,15 @@ test("product tour: walks the main areas once and remembers it", async (t) => {
   await page.getByRole("button", { name: "Back" }).click();
   await page.getByRole("dialog", { name: "Integrations" }).waitFor();
   await page.keyboard.press("ArrowRight");
-  await page.getByRole("button", { name: "Start with Ask Anvita" }).click();
+  await page.getByRole("button", { name: "Start with Ask Medha" }).click();
   await page.waitForURL(/\/chat/);
   assert.equal(await page.evaluate(() => localStorage.getItem("anvita-tour-done-v1")), "1");
   // From Help it can be taken again.
   await go("/help");
   await page.getByRole("link", { name: /Product tour/ }).click();
-  await page.getByRole("dialog", { name: "Ask Anvita" }).waitFor();
+  await page.getByRole("dialog", { name: "Ask Medha" }).waitFor();
   await page.keyboard.press("Escape");
-  assert.equal(await page.getByRole("dialog", { name: "Ask Anvita" }).count(), 0);
+  assert.equal(await page.getByRole("dialog", { name: "Ask Medha" }).count(), 0);
   assert.deepEqual(errors, []);
 });
 
@@ -48,7 +48,7 @@ test("connect dialog shows a setup guide; developers page links the live API ref
   const [docs] = await Promise.all([page.context().waitForEvent("page"), ref.getByRole("button", { name: "Open API reference" }).click()]);
   await docs.waitForLoadState();
   assert.equal(new URL(docs.url()).pathname.replace(/\/$/, ""), "/docs");
-  await docs.getByText("Anvita AI API").first().waitFor({ timeout: 15000 });
+  await docs.getByText("Anvita API").first().waitFor({ timeout: 15000 });
   assert.match(await page.locator("pre", { hasText: "mcpServers" }).textContent(), new RegExp(`${API}/v1/mcp`));
 
   // The MCP endpoint the snippet points at answers with a key.

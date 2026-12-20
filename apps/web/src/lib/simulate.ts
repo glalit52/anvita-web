@@ -1,4 +1,6 @@
 "use client";
+import { modelTier, type ModelTier } from "@/lib/models";
+import { killSwitchEngaged } from "./killswitch";
 import { appById } from "./mock/apps";
 import { patchBlock, patchStep, useApp, waitFor } from "./store";
 import type { Artifact, ChatBlock, RunStep } from "./types";
@@ -33,7 +35,7 @@ function artifactFor(text: string): Artifact | null {
   return null;
 }
 
-export async function runAgent(threadId: string, text: string, extras?: { attachments?: Artifact[]; web?: boolean }) {
+export async function runAgent(threadId: string, text: string, extras?: { attachments?: Artifact[]; web?: boolean; model?: ModelTier }) {
   // Live mode: the backend runs the agent and streams the result back over SSE.
   if (isLive()) return liveRunAgent(threadId, text, extras);
   const attachments = extras?.attachments ?? [];
@@ -42,7 +44,7 @@ export async function runAgent(threadId: string, text: string, extras?: { attach
   s.updateThread(threadId, { status: "running" });
 
   const assistantId = crypto.randomUUID();
-  s.pushMessage(threadId, { id: assistantId, role: "assistant", author: "Anvita", time: now(), blocks: [], streaming: true });
+  s.pushMessage(threadId, { id: assistantId, role: "assistant", author: "Medha", time: now(), blocks: [], streaming: true });
   const update = (fn: Parameters<typeof s.updateMessage>[2]) => useApp.getState().updateMessage(threadId, assistantId, fn);
   const append = (b: ChatBlock) => update((m) => ({ ...m, blocks: [...m.blocks, b] }));
 
@@ -61,8 +63,9 @@ export async function runAgent(threadId: string, text: string, extras?: { attach
     art ? `Build the ${{ pdf: "PDF report", sheet: "spreadsheet", chart: "chart", dashboard: "live dashboard", doc: "draft", app: "mini app" }[art.kind]}` : "Write up the answer",
     ...(needsApproval ? ["Send it (I'll ask for your approval first)"] : []),
   ];
-  const estimate = 120 + apps.length * 60 + (art ? 300 : 80) + (needsApproval ? 10 : 0);
-  append({ type: "plan", steps: planSteps, estimate });
+  const tier = modelTier(extras?.model);
+  const estimate = Math.round((120 + apps.length * 60 + (art ? 300 : 80) + (needsApproval ? 10 : 0)) * tier.costFactor);
+  append({ type: "plan", steps: planSteps, estimate, model: tier.label });
   await sleep(600);
 
   const steps: RunStep[] = [
@@ -75,6 +78,10 @@ export async function runAgent(threadId: string, text: string, extras?: { attach
 
   for (const step of steps) {
     update((m) => patchStep(m, step.id, { status: "running" }));
+    if (step.kind === "tool" && step.appId && !["web", "sandbox"].includes(step.appId) && killSwitchEngaged()) {
+      update((m) => patchStep(m, step.id, { status: "error", detail: "Blocked — all integrations are paused (kill switch)" }));
+      continue;
+    }
     const conn = useApp.getState().connections.find((c) => c.appId === step.appId);
     const needsConnect = step.kind === "tool" && step.appId && step.appId !== "web" && (!conn || conn.status !== "healthy");
     if (needsConnect && step.appId) {
@@ -109,7 +116,7 @@ export async function runAgent(threadId: string, text: string, extras?: { attach
       title: "Send results by email",
       action: "gmail.send",
       appId: "gmail",
-      requestedBy: { type: "agent", name: "Anvita" },
+      requestedBy: { type: "agent", name: "Medha" },
       onBehalfOf: "Priya Sharma",
       reason: "Policy “External email needs owner approval”",
       risk: "medium",
@@ -118,7 +125,7 @@ export async function runAgent(threadId: string, text: string, extras?: { attach
       status: "pending",
       credits: 4,
       threadId,
-      preview: { kind: "email", to: ["founders@kesarfoods.in"], subject: "Results: " + text.slice(0, 48), body: "Hi team,\n\nSharing the results you asked for — key points are in the summary below and the full file is attached.\n\n— Anvita, on behalf of Priya" },
+      preview: { kind: "email", to: ["founders@kesarfoods.in"], subject: "Results: " + text.slice(0, 48), body: "Hi team,\n\nSharing the results you asked for — key points are in the summary below and the full file is attached.\n\n— Medha, on behalf of Priya" },
     });
     append({ type: "approval", approvalId });
     useApp.getState().updateThread(threadId, { status: "waiting" });

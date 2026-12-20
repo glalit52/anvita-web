@@ -1,26 +1,21 @@
 "use client";
+import { ChannelIcon } from "./channel-icon";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Globe, Loader2, PauseCircle, Pin, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { useApp } from "@/lib/store";
-import { AppLogo } from "@/components/brand/app-logo";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Thread } from "@/lib/types";
 import { ThreadMenu } from "./thread-actions";
-
-function ChannelIcon({ t }: { t: Thread }) {
-  if (t.channel === "web") return <span className="flex size-[18px] items-center justify-center rounded-md bg-muted text-muted-foreground"><Globe className="size-3" /></span>;
-  return <AppLogo appId={t.channel} size={18} />;
-}
 
 function Row({ t }: { t: Thread }) {
   const pathname = usePathname();
   const active = pathname === `/chat/${t.id}`;
   return (
     <Link href={`/chat/${t.id}`} className={cn("group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition-colors hover:bg-card", active && "bg-card shadow-sm ring-1 ring-border")}>
-      <ChannelIcon t={t} />
+      <ChannelIcon channel={t.channel} />
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate", active ? "font-medium" : "")}>{t.title}</span>
         <span className="block truncate text-[11.5px] text-muted-foreground">
@@ -66,7 +61,7 @@ export function ThreadList() {
         {filtered.length === 0 && <p className="px-2.5 py-6 text-center text-[12.5px] text-muted-foreground">{q ? "No chats match" : "No chats yet"}</p>}
       </div>
       <div className="rounded-xl border border-border bg-card p-3 text-[12px] text-muted-foreground">
-        Chats from <b className="text-foreground">Slack, WhatsApp & Teams</b> appear here too — same Anvita, same memory.
+        Chats from <b className="text-foreground">Slack, WhatsApp & Teams</b> appear here too — same Medha, same memory.
       </div>
     </div>
   );

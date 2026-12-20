@@ -27,7 +27,7 @@ export const approvals: Approval[] = [
     title: "Send weekly growth report to founders",
     action: "gmail.send",
     appId: "gmail",
-    requestedBy: { type: "agent", name: "Anvita" },
+    requestedBy: { type: "agent", name: "Medha" },
     onBehalfOf: "Priya Sharma",
     reason: "External recipients (investors@) — policy “External email needs owner approval”",
     risk: "medium",
@@ -40,7 +40,7 @@ export const approvals: Approval[] = [
       kind: "email",
       to: ["founders@kesarfoods.in", "investors@saffronvc.in"],
       subject: "Weekly growth: ROAS 3.4x (+0.3), CAC ₹412 (−6%)",
-      body: "Hi all,\n\nHighlights for 20–26 Oct:\n• Blended ROAS 3.4x vs 3.1x last week; Meta carried the lift (Diwali creatives).\n• CAC down 6% to ₹412; Google Search CAC up 22% — recommend trimming generic keywords.\n• 38 new B2B deals in HubSpot (₹46.2L pipeline), 9 from the Diwali gifting campaign.\n\nFull PDF attached.\n— Anvita, on behalf of Priya",
+      body: "Hi all,\n\nHighlights for 20–26 Oct:\n• Blended ROAS 3.4x vs 3.1x last week; Meta carried the lift (Diwali creatives).\n• CAC down 6% to ₹412; Google Search CAC up 22% — recommend trimming generic keywords.\n• 38 new B2B deals in HubSpot (₹46.2L pipeline), 9 from the Diwali gifting campaign.\n\nFull PDF attached.\n— Medha, on behalf of Priya",
     },
   },
   {
@@ -102,11 +102,11 @@ export const threads: Thread[] = [
     status: "waiting",
     pinned: true,
     messages: [
-      { id: "m1", role: "user", author: "Priya Sharma", time: "10:31", blocks: [{ type: "text", text: "@Anvita compare last week's Meta + Google ad spend with HubSpot deals created, make a PDF and email it to the founders and investors@saffronvc.in" }] },
+      { id: "m1", role: "user", author: "Priya Sharma", time: "10:31", blocks: [{ type: "text", text: "@Medha compare last week's Meta + Google ad spend with HubSpot deals created, make a PDF and email it to the founders and investors@saffronvc.in" }] },
       {
         id: "m2",
         role: "assistant",
-        author: "Anvita",
+        author: "Medha",
         time: "10:31",
         blocks: [
           { type: "plan", steps: ["Pull Meta Ads + Google Ads spend for 20–26 Oct", "Fetch HubSpot deals created in the same week", "Join by campaign/UTM, compute ROAS and CAC", "Build a 4-page PDF with charts", "Email founders + investors (needs your approval)"], estimate: 1200, actual: 1092 },
@@ -141,7 +141,7 @@ export const threads: Thread[] = [
       {
         id: "m2",
         role: "assistant",
-        author: "Anvita",
+        author: "Medha",
         time: "09:14",
         blocks: [
           { type: "steps", steps: [ { id: "s1", label: "Exported purchase register", detail: "Tally · 412 vouchers", kind: "tool", appId: "tally", status: "done", credits: 30 }, { id: "s2", label: "Read GSTR-2B JSON", detail: "Drive / GST / 2B_Sep.json", kind: "tool", appId: "gdrive", status: "done", credits: 12 }, { id: "s3", label: "Matched by GSTIN + invoice no.", kind: "code", appId: "sandbox", status: "done", credits: 220 } ] },
@@ -154,6 +154,27 @@ export const threads: Thread[] = [
   },
   { id: "t-diwali", title: "Diwali gifting landing page copy", channel: "web", updatedAt: "yesterday", status: "done", messages: [] },
   { id: "t-rto", title: "Why is RTO high in Tamil Nadu?", channel: "whatsapp", channelLabel: "WhatsApp", updatedAt: "yesterday", status: "done", messages: [] },
+  {
+    id: "t-email-distributor",
+    title: "Reorder terms with Gujarat distributor",
+    channel: "email",
+    channelLabel: "Email · CC'd by Aman Gupta",
+    updatedAt: "3 h",
+    status: "done",
+    messages: [
+      { id: "m1", role: "user", author: "Aman Gupta", time: "11:02", blocks: [{ type: "text", text: "Rakesh, looping in Medha (cc). @Medha — please pull our last 6 months of orders from Gujarat Foods, summarise volumes and returns, and suggest reorder terms we can offer for Q4." }] },
+      {
+        id: "m2",
+        role: "assistant",
+        author: "Medha",
+        time: "11:04",
+        blocks: [
+          { type: "steps", steps: [ { id: "s1", label: "Queried Shopify B2B orders", detail: "Gujarat Foods · 23 orders", kind: "tool", appId: "shopify", status: "done", credits: 28 }, { id: "s2", label: "Checked returns and credit notes", detail: "Tally · 4 credit notes", kind: "tool", appId: "tally", status: "done", credits: 22 }, { id: "s3", label: "Compared with other distributors", kind: "code", appId: "sandbox", status: "done", credits: 160 } ] },
+          { type: "text", text: "Replied on the thread (to Aman only, since Rakesh is external):\n\n• **Volume:** ₹38.4L across 23 orders, up 18% vs the previous 6 months; Kaju Katli and dry-fruit hampers are 61%.\n• **Returns:** 2.1% by value (network average 3.4%).\n• **Suggested Q4 terms:** 3% volume rebate above ₹15L for the quarter, 45-day credit (from 30), and priority dispatch during Diwali week.\n\nWant me to draft the reply to Rakesh? It will come to you for approval before it's sent." },
+        ],
+      },
+    ],
+  },
   { id: "t-hiring", title: "Shortlist for Brand Manager role", channel: "teams", channelLabel: "Teams · HR", updatedAt: "Mon", status: "done", messages: [] },
   { id: "t-comp", title: "Competitor pricing tracker (dashboard)", channel: "web", updatedAt: "Fri", status: "done", messages: [] },
 ];
@@ -195,7 +216,7 @@ export const policies: Policy[] = [
 
 export const auditEvents: AuditEvent[] = [
   { id: "a1", time: "10:42:13", actor: "Customer Support", actorType: "worker", action: "whatsapp.messages.send", target: "Conversation +91 99••• 4410", channel: "WhatsApp" },
-  { id: "a2", time: "10:40:02", actor: "Anvita", actorType: "agent", action: "approval.requested", target: "gmail.send → investors@saffronvc.in", channel: "Slack #growth" },
+  { id: "a2", time: "10:40:02", actor: "Medha", actorType: "agent", action: "approval.requested", target: "gmail.send → investors@saffronvc.in", channel: "Slack #growth" },
   { id: "a3", time: "10:38:20", actor: "Invoice Processing", actorType: "worker", action: "approval.requested", target: "tally.vouchers.create SPP/24-25/0912", channel: "Queue" },
   { id: "a4", time: "10:31:47", actor: "Priya Sharma", actorType: "user", action: "connection.created", target: "Google Ads (user scope)", channel: "Slack", ip: "49.36.••.12" },
   { id: "a5", time: "10:20:58", actor: "IT Helpdesk (Voice)", actorType: "worker", action: "okta.users.reset_password", target: "farhan@kesarfoods.in", channel: "Voice" },

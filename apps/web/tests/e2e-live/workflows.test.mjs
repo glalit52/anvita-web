@@ -126,7 +126,7 @@ test("chat: the agent runs Python in the sandbox and the file opens as a real pr
   const s = await signup();
   const { page, go } = await open(t, s);
   await go("/home");
-  const box = page.getByPlaceholder(/Ask Anvita/).first();
+  const box = page.getByPlaceholder(/Ask Medha/).first();
   await box.fill("Please calculate the totals for me");
   await box.press("Enter");
   await page.waitForURL(/\/chat\//);

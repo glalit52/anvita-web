@@ -1,4 +1,5 @@
 "use client";
+import { ChannelIcon } from "@/components/chat/channel-icon";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -67,7 +68,7 @@ export default function ThreadPage() {
     <div className="flex h-full">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center gap-3 border-b border-border px-4 py-2.5 md:px-6">
-          {thread.channel === "web" ? <Globe className="size-4 text-muted-foreground" /> : <AppLogo appId={thread.channel} size={20} />}
+          <ChannelIcon channel={thread.channel} size={20} />
           <div className="min-w-0 flex-1">
             {editing ? (
               <form
@@ -153,8 +154,8 @@ export default function ThreadPage() {
           </div>
         </div>
         <div className="mx-auto w-full max-w-3xl px-4 pb-4 md:px-6">
-          <Composer onSubmit={(t, extras) => runAgent(thread.id, t, extras)} disabled={running} placeholder={running ? "Anvita is working… you can still add context" : "Reply, refine or ask a follow-up…"} />
-          <p className="mt-1.5 text-center text-[11px] text-muted-foreground">Anvita asks before sending, paying or changing records. Every action is logged.</p>
+          <Composer onSubmit={(t, extras) => runAgent(thread.id, t, extras)} disabled={running} placeholder={running ? "Medha is working… you can still add context" : "Reply, refine or ask a follow-up…"} />
+          <p className="mt-1.5 text-center text-[11px] text-muted-foreground">Medha asks before sending, paying or changing records. Every action is logged.</p>
         </div>
       </div>
       {artifact && (

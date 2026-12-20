@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Check, ChevronRight, Code2, Plug, Plus, RefreshCw, Search, Server, Trash2, TriangleAlert } from "lucide-react";
 import { PageContainer } from "@/components/shell/app-shell";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
+import { IntegrationSecurityPanel } from "@/components/integrations/security-panel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -25,6 +26,9 @@ export default function IntegrationsPage() {
   const connections = useApp((s) => s.connections);
   const mcpServers = useApp((s) => s.mcpServers);
   const removeMcp = useApp((s) => s.removeMcpServer);
+  const reviewMcp = useApp((s) => s.reviewMcpServer);
+  const role = useApp((s) => s.workspaceInfo.role);
+  const canReview = !isLive() || role === "owner" || role === "admin";
   const [cat, setCat] = useState("All");
   const [q, setQ] = useState("");
   const [connecting, setConnecting] = useState<AppDef | null>(null);
@@ -53,6 +57,8 @@ export default function IntegrationsPage() {
         }
       />
 
+      <IntegrationSecurityPanel onReconnect={(appId) => setManaging(appId)} />
+
       <div className="mt-8 flex items-center gap-2">
         <h2 className="text-[15px] font-semibold">Connected ({connections.length})</h2>
         {issues > 0 && (
@@ -63,7 +69,7 @@ export default function IntegrationsPage() {
       </div>
       {connections.length === 0 ? (
         <div className="mt-3">
-          <EmptyState icon={<Plug />} title="No apps connected" description="Connect the tools your team uses so Anvita can read data and take action." />
+          <EmptyState icon={<Plug />} title="No apps connected" description="Connect the tools your team uses so Medha can read data and take action." />
         </div>
       ) : (
         <Card className="mt-3 overflow-hidden">
@@ -154,7 +160,7 @@ export default function IntegrationsPage() {
               aria-label={`Remove ${api.name}`}
               className="hover:text-danger"
               onClick={async () => {
-                if (await confirm({ title: `Remove ${api.name}?`, description: `Its ${api.operations.length} actions will no longer be available to Anvita or Workers.`, confirmLabel: "Remove", danger: true })) {
+                if (await confirm({ title: `Remove ${api.name}?`, description: `Its ${api.operations.length} actions will no longer be available to Medha or Workers.`, confirmLabel: "Remove", danger: true })) {
                   try {
                     await removeCustomApi(api.id);
                     toast(`${api.name} removed`);
@@ -180,11 +186,29 @@ export default function IntegrationsPage() {
                 </div>
                 <p className="truncate font-mono text-[11.5px] text-muted-foreground">{m.url}</p>
                 {m.status !== "healthy" && m.lastError && <p className="truncate text-[11.5px] text-danger">{m.lastError}</p>}
+                {m.review === "pending" && <p className="text-[11.5px] text-warning">Requested by {m.requestedBy ?? "a member"} · tools are off until an admin approves</p>}
+                {m.review === "rejected" && <p className="text-[11.5px] text-danger">Rejected by {m.reviewedBy ?? "an admin"} · tools stay off</p>}
               </div>
               <span className="text-[12px] text-muted-foreground">
                 {m.tools} tools · {m.auth === "none" ? "no auth" : m.auth}
               </span>
-              <Badge variant={m.status === "healthy" ? "success" : "danger"}>{m.status === "healthy" ? "Healthy" : "Error"}</Badge>
+              {m.review === "pending" ? (
+                <Badge variant="warning">Pending review</Badge>
+              ) : m.review === "rejected" ? (
+                <Badge variant="danger">Rejected</Badge>
+              ) : (
+                <Badge variant={m.status === "healthy" ? "success" : "danger"}>{m.status === "healthy" ? "Healthy" : "Error"}</Badge>
+              )}
+              {m.review === "pending" && canReview && (
+                <>
+                  <Button size="sm" variant="outline" aria-label={`Approve ${m.name}`} onClick={() => { reviewMcp(m.id, "approved"); toast.success(`${m.name} approved — ${m.tools} tools now available`); }}>
+                    Approve
+                  </Button>
+                  <Button size="sm" variant="ghost" aria-label={`Reject ${m.name}`} onClick={() => { reviewMcp(m.id, "rejected"); toast(`${m.name} rejected`); }}>
+                    Reject
+                  </Button>
+                </>
+              )}
               {isLive() && (
                 <Button
                   size="icon-sm"
@@ -210,7 +234,7 @@ export default function IntegrationsPage() {
                 aria-label={`Remove ${m.name}`}
                 className="hover:text-danger"
                 onClick={async () => {
-                  if (await confirm({ title: `Remove ${m.name}?`, description: `Its ${m.tools} tools will no longer be available to Anvita or Workers.`, confirmLabel: "Remove", danger: true })) {
+                  if (await confirm({ title: `Remove ${m.name}?`, description: `Its ${m.tools} tools will no longer be available to Medha or Workers.`, confirmLabel: "Remove", danger: true })) {
                     removeMcp(m.id);
                     toast(`${m.name} removed`);
                   }

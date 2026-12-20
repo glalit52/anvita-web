@@ -1,12 +1,12 @@
-# Anvita AI — Product & Architecture Spec (v0.1)
+# Anvita — Product & Architecture Spec (v0.1)
 
-> Anvita AI combines **Viktor's ambient, do-anything AI coworker** with **Ema's governed,
+> Anvita combines **Viktor's ambient, do-anything AI coworker** with **Ema's governed,
 > enterprise "AI Employee" factory**. See `docs/research/viktor.md` and `docs/research/ema.md`
 > for the source teardowns.
 
 ## 1. Thesis
 
-| | Viktor | Ema | **Anvita AI** |
+| | Viktor | Ema | **Anvita** |
 |---|---|---|---|
 | Shape | One generalist coworker in chat | Many specialist AI Employees built in a studio | **A generalist coworker that can hire, build and manage specialist AI Workers** |
 | Setup | Zero (install in Slack) | Heavy (sales and a builder) | Self-serve start, enterprise depth on demand |
@@ -149,7 +149,7 @@ AuditEvent(actor, action, target, ts, hash_chain) · UsageEvent(credits, kind, r
 2. **AI Workers:** gallery and templates, Studio canvas with Autopilot side panel, KB manager, triggers, evals, versions, publish.
 3. **Work queue:** a per-Worker table of items with status, HITL review and edit, and bulk actions.
 4. **Integrations:** catalog, connect, share-with, per-user vs. workspace auth.
-5. **Memory and skills:** view, edit and delete what Anvita knows.
+5. **Memory and skills:** view, edit and delete what Medha knows.
 6. **Admin:** members and roles, SSO and SCIM, policies and approvals, audit log, data residency, model allow-list, budgets and usage, billing.
 7. **Analytics:** runs, success rate, time saved, cost per outcome, top Workers.
 

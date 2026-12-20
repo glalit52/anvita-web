@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Thin client for the Anvita backend (anvita-ai-worker-backend). Live mode is on when
+ * Thin client for the Anvita backend (anvita-api). Live mode is on when
  * NEXT_PUBLIC_API_URL is set; otherwise the app runs on its local demo store.
  */
 
@@ -210,6 +210,28 @@ export function startSupportSession(accessToken: string, workspaceId: string, in
   setSession({ accessToken, refreshToken: "", workspaceId });
 }
 
+/**
+ * The staff console (anvita-console) opens `/home#support_token=…&workspace=…&name=…&expires=…`.
+ * Start the read-only session from it and strip the token from the address bar and history.
+ */
+function consumeSupportLink() {
+  try {
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    const token = hash.get("support_token");
+    if (!token) return;
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    const workspaceId = hash.get("workspace");
+    if (!workspaceId) return;
+    const expires = hash.get("expires") || new Date(Date.now() + 4 * 3_600_000).toISOString();
+    startSupportSession(token, workspaceId, { workspaceName: hash.get("name") || "this workspace", expiresAt: expires });
+  } catch {
+    // malformed link: ignore it
+  }
+}
+
+/** Where staff go back to when they end a support session (the separate staff console). */
+export const CONSOLE_URL = (process.env.NEXT_PUBLIC_CONSOLE_URL ?? "").replace(/\/$/, "");
+
 export function endSupportSession() {
   try {
     const raw = localStorage.getItem(STAFF_KEY);
@@ -219,3 +241,6 @@ export function endSupportSession() {
     setSession(null);
   }
 }
+
+// Last, so every constant above is initialised.
+if (typeof window !== "undefined") consumeSupportLink();

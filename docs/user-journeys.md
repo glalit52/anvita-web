@@ -1,7 +1,7 @@
-# Anvita AI — User Journeys (v0.1)
+# Anvita — User Journeys (v0.1)
 
 > Builds on `docs/anvita-ai-product-spec.md`. Each journey states the trigger, the step-by-step
-> flow (what the user does, what Anvita does, which system components are involved), the success
+> flow (what the user does, what Medha does, which system components are involved), the success
 > metric, and the edge cases. Component names match `docs/technical-architecture.md`.
 
 ## 0. Personas
@@ -38,16 +38,16 @@ governed Workers (Ema-style).
 
 ## J1. Sign up and first win (P1, self-serve)
 
-**Trigger:** lands on anvita.ai from an ad, a referral, or "Sent by Anvita" in a shared artifact.
+**Trigger:** lands on anvita.ai from an ad, a referral, or "Sent by Medha" in a shared artifact.
 **Goal:** first useful deliverable in **under 10 minutes**.
 
-| # | User does | Anvita does | Components |
+| # | User does | Medha does | Components |
 |---|---|---|---|
 | 1 | Clicks "Start free" and signs in with Google or Microsoft | Creates Org and Workspace, grants trial credits (e.g. ₹2,000 / $25) | Auth (WorkOS/Clerk), Billing |
 | 2 | Picks a home channel: **Slack**, **WhatsApp**, **Teams** or **Web only** | Starts the OAuth install for Slack or Teams; for WhatsApp, shows a QR code or number to message | Channel Gateway |
 | 3 | Selects role and goals ("Marketing reports", "Customer support", "Sales follow-ups") | Recommends 3–5 integrations and 3 starter tasks | Onboarding service |
 | 4 | Connects the apps (Google Workspace, HubSpot, Shopify…) using connect cards | Stores OAuth tokens in the vault and runs a quick read-only health check | Tool Layer, Secrets vault |
-| 5 | *(Optional, consented)* "Let Anvita learn your workspace" | Reads selected channels and docs, builds the initial **workspace memory** (glossary, people, processes) and posts *"Here are 5 things I can take off your plate"* (Viktor pattern) | Memory service, Knowledge ingestion |
+| 5 | *(Optional, consented)* "Let Medha learn your workspace" | Reads selected channels and docs, builds the initial **workspace memory** (glossary, people, processes) and posts *"Here are 5 things I can take off your plate"* (Viktor pattern) | Memory service, Knowledge ingestion |
 | 6 | Taps one suggestion, e.g. "Weekly sales summary" | Runs J2 and delivers the artifact | Agent Runtime, Sandbox |
 | 7 | Invites teammates or adds Anvita to more channels | Sends invites; Anvita introduces itself in the channel | Channel Gateway |
 
@@ -110,7 +110,7 @@ sequenceDiagram
 
 **Trigger:** the "Save as AI Worker" button, or *"@Anvita do this every Monday at 9"*.
 
-| # | User does | Anvita does | Components |
+| # | User does | Medha does | Components |
 |---|---|---|---|
 | 1 | Clicks **Save as AI Worker** | **Run→Workflow Compiler** turns the run trace into a draft DAG: `trigger → tool steps → code step (frozen script) → agent step (summary) → approval → send` | Compiler, Workflow Engine |
 | 2 | Reviews the draft in a compact card (Slack) or in Studio (Web) | Infers **parameters** (date range, recipients, accounts) and suggests a **schedule or trigger** | Studio API |
@@ -132,7 +132,7 @@ Ema-style reliability with Viktor-style creation.
 **Trigger:** "New AI Worker" in Web, from a **template**, a **description** (Autopilot), or a **saved run** (J3).
 **Example:** Rahul builds a *Customer Support Worker* for WhatsApp plus web widget, backed by Zendesk and Shopify.
 
-| # | Stage | User does | Anvita does |
+| # | Stage | User does | Medha does |
 |---|---|---|---|
 | 1 | **Start** | Picks the "Customer Support" template or types *"Answer order-status and return questions on WhatsApp, create Zendesk tickets for refunds > ₹5,000"* | **Autopilot** generates the DAG, required connections, KB slots, policies and a starter test set |
 | 2 | **Knowledge** | Adds sources: help-center URL, Google Drive folder, returns-policy PDF | Ingests, chunks, embeds and sets up a sync schedule; shows coverage ("42 docs, 3 failed") |

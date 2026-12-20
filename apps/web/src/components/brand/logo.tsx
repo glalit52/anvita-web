@@ -22,7 +22,7 @@ export function Logo({ className }: { className?: string }) {
     <span className={cn("inline-flex items-center gap-2", className)}>
       <LogoMark />
       <span className="text-[17px] font-semibold tracking-tight">
-        Anvita<span className="text-primary"> AI</span>
+        Anvita
       </span>
     </span>
   );

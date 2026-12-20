@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowUp, AtSign, FileText, Globe, Mic, MicOff, Paperclip, Workflow, X } from "lucide-react";
+import { ArrowUp, AtSign, Check, ChevronDown, Cpu, FileText, Globe, Mic, MicOff, Paperclip, Workflow, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { AppLogo } from "@/components/brand/app-logo";
-import { useApp } from "@/lib/store";
+import { useApp, useSetting } from "@/lib/store";
+import { MODEL_TIERS, modelTier, type ModelTier } from "@/lib/models";
 import { registerFile } from "@/lib/backend";
 import { appById } from "@/lib/mock/apps";
 import { formatBytes } from "@/lib/download";
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils";
 export interface ComposerExtras {
   attachments: Artifact[];
   web: boolean;
+  model?: ModelTier;
 }
 
 function kindFor(name: string): Artifact["kind"] {
@@ -56,6 +58,8 @@ export function Composer({
   const [value, setValue] = useState("");
   const [files, setFiles] = useState<(Artifact & { size?: string })[]>([]);
   const [web, setWeb] = useState(false);
+  const [model, setModel] = useSetting("chat.model", "auto");
+  const [modelOpen, setModelOpen] = useState(false);
   const [listening, setListening] = useState(false);
   const [mentionOpen, setMentionOpen] = useState(false);
   const [workerOpen, setWorkerOpen] = useState(false);
@@ -92,7 +96,7 @@ export function Composer({
     const v = value.trim();
     if ((!v && !files.length) || disabled) return;
     recRef.current?.stop();
-    onSubmit(v || `Please look at the attached file${files.length > 1 ? "s" : ""}`, { attachments: files, web });
+    onSubmit(v || `Please look at the attached file${files.length > 1 ? "s" : ""}`, { attachments: files, web, model: model as ModelTier });
     setValue("");
     setFiles([]);
     if (ref.current) ref.current.style.height = "auto";
@@ -184,7 +188,7 @@ export function Composer({
         value={value}
         autoFocus={autoFocus}
         rows={size === "lg" ? 3 : 1}
-        aria-label="Message Anvita"
+        aria-label="Message Medha"
         onChange={(e) => {
           setValue(e.target.value);
           resize();
@@ -259,6 +263,34 @@ export function Composer({
             <Globe className="size-4" />
           </button>
         </Tooltip>
+        <Popover open={modelOpen} onOpenChange={setModelOpen}>
+          <Tooltip content="Choose model">
+            <PopoverTrigger asChild>
+              <button type="button" className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-[12px] text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer" aria-label={`Model: ${modelTier(model).label}`}>
+                <Cpu className="size-3.5" /> {modelTier(model).label} <ChevronDown className="size-3" />
+              </button>
+            </PopoverTrigger>
+          </Tooltip>
+          <PopoverContent align="start" className="w-80 p-1.5">
+            <p className="px-2 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Model</p>
+            {MODEL_TIERS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={model === m.id}
+                onClick={() => { setModel(m.id); setModelOpen(false); }}
+                className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-muted cursor-pointer"
+              >
+                <Check className={cn("mt-0.5 size-3.5 shrink-0", model === m.id ? "text-primary" : "invisible")} />
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1.5 text-[13px] font-medium">{m.label}<span className="text-[11px] font-normal text-muted-foreground tabular-nums">{m.costFactor === 1 ? "1×" : `${m.costFactor}×`} credits</span></span>
+                  <span className="block text-[12px] text-muted-foreground">{m.hint}</span>
+                </span>
+              </button>
+            ))}
+          </PopoverContent>
+        </Popover>
         <Popover open={workerOpen} onOpenChange={setWorkerOpen}>
           <Tooltip content="Run an AI Worker">
             <PopoverTrigger asChild>

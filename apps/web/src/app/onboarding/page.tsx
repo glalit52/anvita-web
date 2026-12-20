@@ -17,8 +17,8 @@ import { useApp, useSetting } from "@/lib/store";
 const roles = ["Founder / CEO", "Operations", "Finance & accounts", "Sales", "Marketing", "Customer support", "HR", "IT"];
 const goals = ["Weekly business reports", "Customer support on WhatsApp", "GST & accounting work", "Sales follow-ups", "Marketing analytics", "Hiring & onboarding", "IT helpdesk", "Research"];
 const homeChannels = [
-  { id: "slack", label: "Slack", desc: "Add Anvita to your Slack workspace" },
-  { id: "whatsapp", label: "WhatsApp", desc: "Message Anvita like a teammate" },
+  { id: "slack", label: "Slack", desc: "Add Medha to your Slack workspace" },
+  { id: "whatsapp", label: "WhatsApp", desc: "Message Medha like a teammate" },
   { id: "teams", label: "Microsoft Teams", desc: "Chat and channels in Teams" },
   { id: "web", label: "Web only", desc: "Use the Anvita app for now" },
 ];
@@ -77,7 +77,7 @@ export default function OnboardingPage() {
             <div className="grid gap-5">
               <div>
                 <h1 className="text-[24px] font-semibold tracking-tight">Create your workspace</h1>
-                <p className="mt-1 text-muted-foreground">Everyone in your company shares one Anvita — one memory, one set of Workers.</p>
+                <p className="mt-1 text-muted-foreground">Everyone in your company shares one Medha — one memory, one set of Workers.</p>
               </div>
               <div className="grid gap-1.5">
                 <Label>Company name</Label>
@@ -101,7 +101,7 @@ export default function OnboardingPage() {
             <div className="grid gap-6">
               <div>
                 <h1 className="text-[24px] font-semibold tracking-tight">What do you do?</h1>
-                <p className="mt-1 text-muted-foreground">So Anvita can suggest the right first tasks.</p>
+                <p className="mt-1 text-muted-foreground">So Medha can suggest the right first tasks.</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {roles.map((r) => (
@@ -130,7 +130,7 @@ export default function OnboardingPage() {
           {step === 2 && (
             <div className="grid gap-5">
               <div>
-                <h1 className="text-[24px] font-semibold tracking-tight">Where should Anvita live?</h1>
+                <h1 className="text-[24px] font-semibold tracking-tight">Where should Medha live?</h1>
                 <p className="mt-1 text-muted-foreground">You can add more channels any time. The web app always works.</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -158,7 +158,7 @@ export default function OnboardingPage() {
                     ))}
                   </div>
                   <p className="text-[13px] text-muted-foreground">
-                    Scan to message <b className="text-foreground">Anvita · +91 80 4718 0000</b> on WhatsApp. Your number is linked to this workspace after a one-time code.
+                    Scan to message <b className="text-foreground">Medha · +91 80 4718 0000</b> on WhatsApp. Your number is linked to this workspace after a one-time code.
                   </p>
                 </div>
               )}
@@ -169,7 +169,7 @@ export default function OnboardingPage() {
             <div className="grid gap-5">
               <div>
                 <h1 className="text-[24px] font-semibold tracking-tight">Connect your apps</h1>
-                <p className="mt-1 text-muted-foreground">Recommended for your goals. Anvita starts with read-only access and asks before any write.</p>
+                <p className="mt-1 text-muted-foreground">Recommended for your goals. Medha starts with read-only access and asks before any write.</p>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 {suggestedApps.map((a) => {
@@ -215,8 +215,8 @@ export default function OnboardingPage() {
           {step === 4 && (
             <div className="grid gap-5">
               <div>
-                <h1 className="text-[24px] font-semibold tracking-tight">Let Anvita learn how you work</h1>
-                <p className="mt-1 text-muted-foreground">Optional. Anvita reads the sources you pick and builds workspace memory — glossary, people, processes. You can view or delete anything it learns.</p>
+                <h1 className="text-[24px] font-semibold tracking-tight">Let Medha learn how you work</h1>
+                <p className="mt-1 text-muted-foreground">Optional. Medha reads the sources you pick and builds workspace memory — glossary, people, processes. You can view or delete anything it learns.</p>
               </div>
               <div className="grid gap-2">
                 {["#general, #finance, #support (last 90 days)", "Google Drive › Policies & SOPs", "HubSpot pipeline stages and owners"].map((s) => (

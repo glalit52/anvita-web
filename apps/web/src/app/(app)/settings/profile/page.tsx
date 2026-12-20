@@ -14,6 +14,8 @@ import { NotifyChannels } from "@/components/settings/notify-channels";
 import { isLive } from "@/lib/api";
 import { Suspense } from "react";
 import { Field } from "@/components/settings/field";
+import { useJobs } from "@/lib/jobs";
+import { useCompliance } from "@/lib/compliance";
 import { useApp } from "@/lib/store";
 import type { Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -38,7 +40,7 @@ export default function ProfilePage() {
 
   return (
     <>
-      <SectionHeader title="Profile" description="How you appear to teammates and how Anvita reaches you." />
+      <SectionHeader title="Profile" description="How you appear to teammates and how Medha reaches you." />
       <Card className="p-5">
         <div className="flex items-center gap-4">
           <Avatar name={name || profile.name} size={56} />
@@ -80,7 +82,7 @@ export default function ProfilePage() {
 
       <h3 className="mb-3 mt-8 text-[15px] font-semibold">Preferences</h3>
       <Card>
-        <SettingRow title="Language" description="Interface language. Anvita always replies in the language you write in.">
+        <SettingRow title="Language" description="Interface language. Medha always replies in the language you write in.">
           <div className="inline-flex rounded-lg bg-muted p-0.5 text-[13px]">
             {([
               ["en", "English"],
@@ -101,14 +103,14 @@ export default function ProfilePage() {
             <option value="Asia/Singapore">Singapore (SGT)</option>
           </Select>
         </SettingRow>
-        <SettingRow title="Approval requests" description="Where Anvita sends approve / edit / reject cards first">
+        <SettingRow title="Approval requests" description="Where Medha sends approve / edit / reject cards first">
           <Select value={profile.approvalChannel} onChange={(e) => pref("approvalChannel", e.target.value as Profile["approvalChannel"])} className="w-40" aria-label="Approval channel">
             <option value="slack">Slack DM</option>
             <option value="whatsapp">WhatsApp</option>
             <option value="email">Email</option>
           </Select>
         </SettingRow>
-        <SettingRow title="Activity digest" description="A summary of what Anvita and your Workers did">
+        <SettingRow title="Activity digest" description="A summary of what Medha and your Workers did">
           <Select value={profile.digest} onChange={(e) => pref("digest", e.target.value as Profile["digest"])} className="w-40" aria-label="Digest">
             <option value="daily">Daily at 8 am</option>
             <option value="weekly">Monday mornings</option>
@@ -138,6 +140,8 @@ export default function ProfilePage() {
             onClick={async () => {
               if (await confirm({ title: "Reset all demo data?", description: "This removes everything you created or changed in this browser.", confirmLabel: "Reset", danger: true })) {
                 resetDemo();
+                useJobs.getState().reset();
+                useCompliance.getState().reset();
                 toast.success("Demo data restored");
               }
             }}

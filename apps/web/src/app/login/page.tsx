@@ -274,7 +274,7 @@ function LoginInner() {
         <div className="absolute -left-20 top-20 size-96 rounded-full bg-primary/40 blur-3xl" />
         <div className="absolute bottom-0 right-0 size-80 rounded-full bg-saffron/30 blur-3xl" />
         <div className="relative flex h-full flex-col justify-end p-14 text-white">
-          <p className="text-[28px] font-semibold leading-snug tracking-tight">“Anvita closes our GST reconciliation in 20 minutes instead of two days — and it asks before it touches Tally.”</p>
+          <p className="text-[28px] font-semibold leading-snug tracking-tight">“Medha closes our GST reconciliation in 20 minutes instead of two days — and it asks before it touches Tally.”</p>
           <p className="mt-4 text-white/60">Kabir Mehta · Finance Lead, Kesar Foods</p>
         </div>
       </div>

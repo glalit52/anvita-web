@@ -24,15 +24,15 @@ const sessions = [
 const docs: Record<string, { file: string; body: string }> = {
   "SOC 2 Type II": {
     file: "Anvita-SOC2-Type-II-summary.md",
-    body: "# Anvita AI — SOC 2 Type II (summary)\n\nPeriod: 1 Apr 2026 – 30 Sep 2026\nAuditor: Independent CPA firm\nOpinion: Unqualified\n\nTrust services criteria: Security, Availability, Confidentiality.\n\nThe full report is available under NDA from security@anvita.ai.\n",
+    body: "# Anvita — SOC 2 Type II (summary)\n\nPeriod: 1 Apr 2026 – 30 Sep 2026\nAuditor: Independent CPA firm\nOpinion: Unqualified\n\nTrust services criteria: Security, Availability, Confidentiality.\n\nThe full report is available under NDA from security@anvita.ai.\n",
   },
   "ISO 27001": {
     file: "Anvita-ISO-27001-certificate.md",
-    body: "# Anvita AI — ISO/IEC 27001:2022\n\nScope: Design, development and operation of the Anvita AI platform.\nCertificate valid until: 2029-06-30.\n",
+    body: "# Anvita — ISO/IEC 27001:2022\n\nScope: Design, development and operation of the Anvita platform.\nCertificate valid until: 2029-06-30.\n",
   },
   "DPDP Act 2023": {
     file: "Anvita-Data-Processing-Agreement-IN.md",
-    body: "# Data Processing Agreement — India (DPDP Act 2023)\n\nData fiduciary: Kesar Foods Pvt Ltd\nData processor: Anvita AI\n\n1. Processing only on documented instructions.\n2. Data stored and processed in India (Mumbai).\n3. Consent records retained for audit.\n4. Breach notification within 72 hours.\n5. Deletion on request within 30 days.\n",
+    body: "# Data Processing Agreement — India (DPDP Act 2023)\n\nData fiduciary: Kesar Foods Pvt Ltd\nData processor: Anvita\n\n1. Processing only on documented instructions.\n2. Data stored and processed in India (Mumbai).\n3. Consent records retained for audit.\n4. Breach notification within 72 hours.\n5. Deletion on request within 30 days.\n",
   },
   GDPR: {
     file: "Anvita-GDPR-DPA.md",

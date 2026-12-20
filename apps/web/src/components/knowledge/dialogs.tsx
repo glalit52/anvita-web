@@ -161,7 +161,7 @@ export function AddSourceDialog({ kb, open, onOpenChange }: { kb: KnowledgeBase;
     >
       <DialogContent className="max-w-xl">
         <DialogTitle>Add a source to {kb.name}</DialogTitle>
-        <DialogDescription className="mt-1">Anvita keeps sources in sync and respects the original sharing permissions.</DialogDescription>
+        <DialogDescription className="mt-1">Medha keeps sources in sync and respects the original sharing permissions.</DialogDescription>
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
           {kinds.map((k) => (
             <button

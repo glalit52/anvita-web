@@ -15,6 +15,7 @@ import { isLive } from "@/lib/api";
 import { Suspense } from "react";
 import { Field } from "@/components/settings/field";
 import { useJobs } from "@/lib/jobs";
+import { useSchedules } from "@/lib/schedules";
 import { useCompliance } from "@/lib/compliance";
 import { useApp } from "@/lib/store";
 import type { Profile } from "@/lib/types";
@@ -142,6 +143,7 @@ export default function ProfilePage() {
                 resetDemo();
                 useJobs.getState().reset();
                 useCompliance.getState().reset();
+                useSchedules.getState().reset();
                 toast.success("Demo data restored");
               }
             }}

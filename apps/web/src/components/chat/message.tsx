@@ -50,8 +50,8 @@ export const useChatUI = create<{ artifact: Artifact | null; open: (a: Artifact 
   open: (a) => set({ artifact: a }),
 }));
 
-const artifactIcon = { pdf: FileText, sheet: FileSpreadsheet, chart: BarChart3, dashboard: LayoutDashboard, doc: FileText, app: AppWindow };
-const artifactTone = {
+export const artifactIcon = { pdf: FileText, sheet: FileSpreadsheet, chart: BarChart3, dashboard: LayoutDashboard, doc: FileText, app: AppWindow };
+export const artifactTone = {
   pdf: "bg-danger-soft text-danger",
   sheet: "bg-success-soft text-success",
   chart: "bg-info-soft text-info",

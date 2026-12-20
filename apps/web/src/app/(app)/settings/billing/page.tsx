@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { SectionHeader, SettingRow } from "@/components/settings-section";
+import { MemberLimitsCard } from "@/components/settings/member-limits";
 import { Field } from "@/components/settings/field";
 import { useApp, useSetting } from "@/lib/store";
 import { downloadFile } from "@/lib/download";
@@ -320,6 +321,9 @@ export default function BillingPage() {
           </Button>
         </div>
       </Card>
+
+      <h3 className="mb-3 mt-8 text-[15px] font-semibold">Limits per person</h3>
+      <MemberLimitsCard />
 
       {isLive() && (
         <>

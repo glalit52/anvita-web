@@ -45,6 +45,16 @@ export interface Connection {
   mode?: "live" | "demo";
   account?: string | null;
   statusDetail?: string | null;
+  /** Extra accounts of the same app (demo; live needs the backend). The primary account is the connection itself. */
+  accounts?: ConnectedAccount[];
+}
+
+export interface ConnectedAccount {
+  id: string;
+  account: string;
+  connectedBy: string;
+  connectedAt: string;
+  isDefault?: boolean;
 }
 
 /** How an app can be connected (from the API's /apps). */

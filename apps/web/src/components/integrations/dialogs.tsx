@@ -12,6 +12,7 @@ import { AppLogo } from "@/components/brand/app-logo";
 import { useApp } from "@/lib/store";
 import { appById } from "@/lib/mock/apps";
 import type { AppDef, Connection, McpServer } from "@/lib/types";
+import { AccountsSection } from "./accounts";
 import { cn, sleep } from "@/lib/utils";
 import { API_URL, del, isLive, post } from "@/lib/api";
 import { load } from "@/lib/backend";
@@ -321,6 +322,7 @@ export function ManageConnectionDrawer({ appId, onClose }: { appId: string | nul
                   {conn.appId === "whatsapp" && <p className="mt-1 text-muted-foreground">Messages are answered by your live Worker whose channels include WhatsApp; handoffs land in the Inbox.</p>}
                 </div>
               )}
+              {!live && <AccountsSection conn={conn} />}
               <div className="mt-6 grid gap-2">
                 <Label>Who can use this connection</Label>
                 <ScopePicker

@@ -112,3 +112,28 @@ The UI calculates value from the Worker stats it already has: `hoursSaved30d × 
 - `PATCH /workers/{id}` accepts `roi: { hourlyCost: number, valuePerOutcome: number }` (INR).
 - Return `roi` on `GET /workers/{id}`.
 - Optional: `/analytics` totals value created per Worker, using the same formula.
+
+## 11. Credit limits per person
+
+- Workspace setting `memberLimits: { defaultLimit: number, overrides: { [userId]: number }, action: "ask" | "stop" }`. `0` means no limit. Owner/admin only: `GET` / `PATCH /billing/member-limits`.
+- `GET /billing/usage/members?month=YYYY-MM` returns `[{ userId, name, role, used }]`.
+- Enforcement, which the server must do: when a person's usage this month reaches their limit, refuse new tasks they start with `{ code: "member_limit_reached", used, limit, action }`. Scheduled Workers are not affected.
+  - With `action: "ask"`, create an approval or notification for owners and admins ("raise limit for X"), and write `billing.limit_raise_requested` to the audit log.
+
+## 12. Scheduled tasks
+
+A prompt Medha runs on a schedule, separate from Workers.
+
+- `GET` / `POST /schedules`, and `PATCH` / `DELETE /schedules/{id}`.
+  - Body: `{ prompt, repeat: "daily" | "weekdays" | "weekly" | "monthly", weekday (0–6), monthday (1–28), time: "HH:MM" (workspace time zone), deliver: "web" | "slack" | "whatsapp" | "email", enabled }`.
+  - The response adds `id, createdBy, runs, lastRun, lastThreadId, nextRun`.
+- `POST /schedules/{id}/run` returns `{ threadId }` and runs the task now.
+- Each run creates a thread (for `web`) or posts the result to the chosen channel. Runs follow the same policies, approvals and limits as chat.
+- Audit events: `schedule.created`, `.paused`, `.resumed`, `.deleted`, `.run_now`.
+
+## 13. More than one account per app
+
+- `POST /connections/{appId}/accounts` starts OAuth for an extra account and returns `{ authUrl }`. The callback adds `{ id, account, connectedBy, connectedAt }`.
+- `GET /connections` adds `accounts: [...]` and `defaultAccountId` to each connection.
+- `PATCH /connections/{appId}` with `{ defaultAccountId }`, and `DELETE /connections/{appId}/accounts/{id}`.
+- The agent uses the default account unless the user names another one (for example "from accounts@"). App tool steps record which account they used.

@@ -79,3 +79,11 @@ test("Medha's email address can be tested from Settings", async (t) => {
   await page.waitForURL(/\/chat\/t-/, { timeout: 10000 });
   assert.deepEqual(errors, []);
 });
+
+test("a support link from the staff console starts a read-only session and hides the token", async (t) => {
+  const { page, go } = await open(t);
+  const expires = new Date(Date.now() + 3_600_000).toISOString();
+  await go(`/home#support_token=tok_test&workspace=ws_test&name=Nilgiri%20Pharma&expires=${encodeURIComponent(expires)}`);
+  await page.getByTestId("support-banner").getByText(/viewing Nilgiri Pharma read-only/).waitFor();
+  assert.ok(!page.url().includes("support_token"));
+});

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Eye, Info, OctagonX, TriangleAlert, X } from "lucide-react";
 import { useKillSwitch } from "@/lib/killswitch";
-import { endSupportSession, get, isLive, supportSession, type SupportSessionInfo } from "@/lib/api";
+import { CONSOLE_URL, endSupportSession, get, isLive, supportSession, type SupportSessionInfo } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 interface Announcement { id: string; title: string; body: string; level: "info" | "warning" | "critical" }
@@ -17,6 +17,8 @@ export function Banners() {
   const ks = useKillSwitch();
   useEffect(() => {
     setSupport(supportSession());
+    // The router can restore the console's link after the first clean-up; drop the token again once mounted.
+    if (window.location.hash.includes("support_token")) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     try {
       setDismissed(JSON.parse(localStorage.getItem(DISMISSED) ?? "[]") as string[]);
     } catch {
@@ -46,7 +48,9 @@ export function Banners() {
             className="cursor-pointer rounded bg-white/20 px-2 py-0.5 hover:bg-white/30"
             onClick={() => {
               endSupportSession();
-              window.location.href = "/admin";
+              // Opened from the staff console in its own tab: close it, or go back to the console.
+              window.close();
+              window.location.href = CONSOLE_URL ? `${CONSOLE_URL}/support` : "/login";
             }}
           >
             End support session

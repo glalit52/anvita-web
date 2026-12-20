@@ -394,7 +394,7 @@ OpenTelemetry traces across gateway → workflow → activities → LLM and tool
 ## 12. Repository structure (monorepo)
 
 ```
-anvita-ai-workers/
+anvita-web/
 ├── apps/
 │   ├── web/                 # Next.js: chat, studio, queue, admin
 │   ├── widget/              # embeddable chat widget

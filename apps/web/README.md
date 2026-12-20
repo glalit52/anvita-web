@@ -7,7 +7,7 @@ survives a reload. Data starts from a realistic demo workspace and AI runs are s
 so it works end to end without a server. Settings → Profile → "Reset demo data"
 restores the seed.
 
-Point it at the [Anvita backend](https://github.com/glalit52/anvita-ai-worker-backend) and the same
+Point it at the [Anvita backend](https://github.com/glalit52/anvita-api) and the same
 screens run on real data instead (see **Live mode** below).
 
 ## Run
@@ -36,7 +36,7 @@ BASE_URL=http://localhost:3100 npm run test:e2e
 Set `NEXT_PUBLIC_API_URL` and the app talks to the API instead of the local demo store:
 
 ```bash
-# in anvita-ai-worker-backend
+# in anvita-api
 docker compose up -d postgres && npm ci && npm run db:seed
 CORS_ORIGINS=http://localhost:3000 WEB_URL=http://localhost:3000 npm run dev   # :4000
 

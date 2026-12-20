@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { open } from "./helpers.mjs";
 
-const pages = ["/", "/login", "/onboarding", "/home", "/chat", "/chat/t-growth", "/workers", "/workers/new", "/workers/support", "/workers/invoices/queue", "/approvals", "/inbox", "/integrations", "/knowledge", "/memory", "/analytics", "/notifications", "/help", "/settings/profile", "/settings/members", "/settings/security", "/settings/policies", "/settings/models", "/settings/audit", "/settings/billing", "/settings/developers"];
+const pages = ["/", "/login", "/onboarding", "/home", "/chat", "/chat/t-growth", "/workers", "/workers/new", "/workers/support", "/workers/invoices/queue", "/approvals", "/inbox", "/integrations", "/knowledge", "/memory", "/analytics", "/notifications", "/help", "/settings/profile", "/settings/members", "/settings/security", "/settings/policies", "/settings/models", "/settings/audit", "/settings/billing", "/settings/developers", "/settings/channels", "/settings/compliance", "/jobs", "/jobs/job-diwali-leads", "/marketplace", "/whats-new", "/files", "/schedules"];
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
   test(`every page renders without errors or overflow at ${viewport.width}px`, async (t) => {

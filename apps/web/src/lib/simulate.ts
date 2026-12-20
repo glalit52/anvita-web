@@ -1,6 +1,8 @@
 "use client";
 import { modelTier, type ModelTier } from "@/lib/models";
 import { killSwitchEngaged } from "./killswitch";
+import { formatCredits } from "./utils";
+import { myLimitStatus } from "./limits";
 import { appById } from "./mock/apps";
 import { patchBlock, patchStep, useApp, waitFor } from "./store";
 import type { Artifact, ChatBlock, RunStep } from "./types";
@@ -49,6 +51,21 @@ export async function runAgent(threadId: string, text: string, extras?: { attach
   const append = (b: ChatBlock) => update((m) => ({ ...m, blocks: [...m.blocks, b] }));
 
   await sleep(700);
+
+  const lim = myLimitStatus();
+  if (lim.over) {
+    append({
+      type: "text",
+      text:
+        lim.action === "ask"
+          ? `You've used ${formatCredits(lim.used)} of your ${formatCredits(lim.limit)}-credit monthly limit, so I haven't started this. I've asked your workspace admins to raise it — I'll pick this up as soon as they do. (Settings → Billing → Limits per person)`
+          : `You've used ${formatCredits(lim.used)} of your ${formatCredits(lim.limit)}-credit monthly limit, so I can't start new tasks for you until next month. An admin can change it in Settings → Billing → Limits per person.`,
+    });
+    if (lim.action === "ask") useApp.getState().log("billing.limit_raise_requested", `${s.profile.name} · ${formatCredits(lim.used)} / ${formatCredits(lim.limit)}`);
+    update((m) => ({ ...m, streaming: false }));
+    useApp.getState().updateThread(threadId, { status: "done" });
+    return;
+  }
 
   const matched = keywordApps.filter(([re]) => re.test(text));
   let apps = (matched.length ? matched : attachments.length ? [] : [keywordApps[7]]).slice(0, 3);
@@ -134,7 +151,10 @@ export async function runAgent(threadId: string, text: string, extras?: { attach
     append({ type: "text", text: decided?.status === "approved" ? "✅ Sent. I've logged it in the audit trail." : "Okay — I won't send it. The draft is saved if you change your mind." });
   }
 
-  update((m) => patchBlock(m, "plan", (b) => ({ ...b, actual: Math.round(estimate * (0.8 + Math.random() * 0.3)) })));
+  const actual = Math.round(estimate * (0.8 + Math.random() * 0.3));
+  update((m) => patchBlock(m, "plan", (b) => ({ ...b, actual })));
+  const st = useApp.getState();
+  st.setSetting("billing.mySpent", Number(st.settings["billing.mySpent"] ?? 0) + actual);
   if (/weekly|every|daily|monthly|each (week|month|day)|recurring/i.test(text) || art) {
     append({ type: "harden", workerName: text.length > 42 ? text.slice(0, 40).trim() + "…" : text, status: "offered" });
   }

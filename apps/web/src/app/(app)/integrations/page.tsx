@@ -81,6 +81,7 @@ export default function IntegrationsPage() {
                   key={c.appId}
                   role="button"
                   tabIndex={0}
+                  aria-label={`Manage ${app?.name ?? c.appId}`}
                   onClick={() => setManaging(c.appId)}
                   onKeyDown={(e) => e.key === "Enter" && setManaging(c.appId)}
                   className={cn("flex cursor-pointer items-center gap-3 border-b border-border px-4 py-3 transition-colors hover:bg-subtle", i % 2 === 0 && "md:border-r")}

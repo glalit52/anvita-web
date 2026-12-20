@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AtSign, Copy, Forward, Mail, Plus, Send, ShieldCheck, Trash2 } from "lucide-react";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { isLive, post } from "@/lib/api";
+import { get, isLive, post } from "@/lib/api";
 import { useApp, useSetting } from "@/lib/store";
 import { runAgent } from "@/lib/simulate";
 
@@ -23,7 +23,15 @@ export function MedhaEmailCard() {
   const wsName = useApp((s) => s.workspaceInfo.name) || "Kesar Foods";
   const email = useApp((s) => s.profile.email);
   const domain = email.includes("@") ? email.split("@")[1] : "yourcompany.in";
-  const address = medhaAddress(wsName);
+  // Live mode: the server owns the address (workspace slugs carry a unique suffix).
+  const [serverAddress, setServerAddress] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isLive()) return;
+    get<{ address: string }>("/medha-email")
+      .then((r) => setServerAddress(r.address))
+      .catch(() => setServerAddress(null));
+  }, []);
+  const address = serverAddress ?? medhaAddress(wsName);
   const [enabled, setEnabled] = useSetting("medhaEmail.enabled", true);
   const [companyOnly, setCompanyOnly] = useSetting("medhaEmail.companyOnly", true);
   const [replyExternal, setReplyExternal] = useSetting("medhaEmail.replyExternalNeedsApproval", true);

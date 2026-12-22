@@ -54,7 +54,7 @@ export default function IntegrationsPage() {
     <PageContainer>
       <PageHeader
         title="Integrations"
-        description="Connect your business apps and manage access for Sakha workers. Extend the directory with MCP servers and OpenAPI services."
+        description="Connect your business apps and manage access for Medha workers. Extend the directory with MCP servers and OpenAPI services."
         actions={
           <>
             <Button variant="outline" onClick={() => setMcpOpen(true)}>
@@ -77,7 +77,7 @@ export default function IntegrationsPage() {
       </div>
       {connections.length === 0 ? (
         <div className="mt-3">
-          <EmptyState icon={<Plug />} title="No apps connected" description="Connect the tools your team uses so Sakha can read data and take action." />
+          <EmptyState icon={<Plug />} title="No apps connected" description="Connect the tools your team uses so Medha can read data and take action." />
         </div>
       ) : (
         <Card className="mt-3 overflow-hidden">
@@ -168,7 +168,7 @@ export default function IntegrationsPage() {
               aria-label={`Remove ${api.name}`}
               className="hover:text-danger"
               onClick={async () => {
-                if (await confirm({ title: `Remove ${api.name}?`, description: `Its ${api.operations.length} actions will no longer be available to Sakha or Workers.`, confirmLabel: "Remove", danger: true })) {
+                if (await confirm({ title: `Remove ${api.name}?`, description: `Its ${api.operations.length} actions will no longer be available to Medha or Workers.`, confirmLabel: "Remove", danger: true })) {
                   try {
                     await removeCustomApi(api.id);
                     toast(`${api.name} removed`);
@@ -224,7 +224,7 @@ export default function IntegrationsPage() {
                 aria-label={`Remove ${m.name}`}
                 className="hover:text-danger"
                 onClick={async () => {
-                  if (await confirm({ title: `Remove ${m.name}?`, description: `Its ${m.tools} tools will no longer be available to Sakha or Workers.`, confirmLabel: "Remove", danger: true })) {
+                  if (await confirm({ title: `Remove ${m.name}?`, description: `Its ${m.tools} tools will no longer be available to Medha or Workers.`, confirmLabel: "Remove", danger: true })) {
                     removeMcp(m.id);
                     toast(`${m.name} removed`);
                   }

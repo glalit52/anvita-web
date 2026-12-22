@@ -18,10 +18,10 @@ import { useApp, useSetting } from "@/lib/store";
 const roles = ["Founder / CEO", "Operations", "Finance & accounts", "Sales", "Marketing", "Customer support", "HR", "IT"];
 const goals = ["Weekly business reports", "Customer support on WhatsApp", "GST & accounting work", "Sales follow-ups", "Marketing analytics", "Hiring & onboarding", "IT helpdesk", "Research"];
 const homeChannels = [
-  { id: "slack", label: "Slack", desc: "Add Sakha to your Slack workspace" },
-  { id: "whatsapp", label: "WhatsApp", desc: "Message Sakha like a teammate" },
+  { id: "slack", label: "Slack", desc: "Add Medha to your Slack workspace" },
+  { id: "whatsapp", label: "WhatsApp", desc: "Message Medha like a teammate" },
   { id: "teams", label: "Microsoft Teams", desc: "Chat and channels in Teams" },
-  { id: "web", label: "Web only", desc: "Use the Sakha app for now" },
+  { id: "web", label: "Web only", desc: "Use the Medha app for now" },
 ];
 const suggestedApps = ["gmail", "gdrive", "hubspot", "shopify", "tally", "metaads", "zendesk", "razorpay"];
 
@@ -65,7 +65,7 @@ export default function OnboardingPage() {
             <div className="grid gap-5">
               <div>
                 <h1 className="text-[24px] font-semibold tracking-tight">Workspace preferences</h1>
-                <p className="mt-1 text-muted-foreground">Everyone in your company shares one Sakha — one memory, one set of Workers.</p>
+                <p className="mt-1 text-muted-foreground">Everyone in your company shares one Medha — one memory, one set of Workers.</p>
               </div>
               <div className="grid gap-1.5">
                 <Label>Company name</Label>
@@ -89,7 +89,7 @@ export default function OnboardingPage() {
             <div className="grid gap-6">
               <div>
                 <h1 className="text-[24px] font-semibold tracking-tight">What do you do?</h1>
-                <p className="mt-1 text-muted-foreground">So Sakha can suggest the right first tasks.</p>
+                <p className="mt-1 text-muted-foreground">So Medha can suggest the right first tasks.</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {roles.map((r) => (
@@ -118,7 +118,7 @@ export default function OnboardingPage() {
           {step === 2 && (
             <div className="grid gap-5">
               <div>
-                <h1 className="text-[24px] font-semibold tracking-tight">Where should Sakha live?</h1>
+                <h1 className="text-[24px] font-semibold tracking-tight">Where should Medha live?</h1>
                 <p className="mt-1 text-muted-foreground">You can add more channels any time. The web app always works.</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -148,7 +148,7 @@ export default function OnboardingPage() {
             <div className="grid gap-5">
               <div>
                 <h1 className="text-[24px] font-semibold tracking-tight">Connect your apps</h1>
-                <p className="mt-1 text-muted-foreground">Recommended for your goals. Sakha starts with read-only access and asks before any write.</p>
+                <p className="mt-1 text-muted-foreground">Recommended for your goals. Medha starts with read-only access and asks before any write.</p>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 {suggestedApps.map((a) => {
@@ -199,7 +199,7 @@ export default function OnboardingPage() {
               </div>
             ) : (
               <Button onClick={() => router.push(workspaceReturnPath(new URLSearchParams(window.location.search).get("next")) ?? (tourDone() ? "/home" : "/home?tour=1"))}>
-                Go to Sakha <ArrowRight />
+                Go to Medha <ArrowRight />
               </Button>
             )}
           </div>

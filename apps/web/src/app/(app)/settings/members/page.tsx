@@ -21,7 +21,7 @@ const roles: { r: Role; label: string; d: string }[] = [
   { r: "owner", label: "Owner", d: "Billing, security, everything" },
   { r: "admin", label: "Admin", d: "Members, policies, connections" },
   { r: "builder", label: "Builder", d: "Create & publish Workers" },
-  { r: "member", label: "Member", d: "Use Sakha and shared Workers" },
+  { r: "member", label: "Member", d: "Use Medha and shared Workers" },
   { r: "viewer", label: "Viewer", d: "Read-only dashboards & runs" },
 ];
 
@@ -53,7 +53,7 @@ function InviteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogTitle>Invite a teammate</DialogTitle>
-        <DialogDescription className="mt-1">They’ll get an email to join this workspace on Sakha. Seats are free — you pay per workspace.</DialogDescription>
+        <DialogDescription className="mt-1">They’ll get an email to join this workspace on Medha. Seats are free — you pay per workspace.</DialogDescription>
         <form onSubmit={submit} className="mt-5 grid gap-4" noValidate>
           <Field label="Full name" error={nameError}>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Riya Kapoor" autoFocus />

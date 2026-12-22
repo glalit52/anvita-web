@@ -29,7 +29,7 @@ export function Autopilot({ worker, graph, onAddNode }: { worker: Worker; graph:
     } finally { setBusy(false); }
   }
   return <div className="grid gap-3 p-4">
-    <h3 className="font-medium">Review this workflow with Sakha</h3>
+    <h3 className="font-medium">Review this workflow with Medha</h3>
     <Textarea rows={4} value={question} maxLength={2000} onChange={(e) => setQuestion(e.target.value)} placeholder="What would you like to understand or change?" />
     <Button disabled={busy || !question.trim()} onClick={ask}>{busy ? "Opening chat…" : "Ask in chat"}</Button>
     <Button variant="outline" onClick={() => onAddNode("approval", "Review action", "Configure the approver in step settings")}>Add approval step</Button>

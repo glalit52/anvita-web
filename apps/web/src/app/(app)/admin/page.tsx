@@ -65,13 +65,13 @@ export default function AdminPage() {
   if (me === "denied")
     return (
       <PageContainer>
-        <EmptyState icon={<ShieldCheck />} title="Platform console" description={("This area is for Sakha platform staff signed in with 2-step verification.")} />
+        <EmptyState icon={<ShieldCheck />} title="Platform console" description={("This area is for Medha platform staff signed in with 2-step verification.")} />
       </PageContainer>
     );
 
   return (
     <PageContainer>
-      <PageHeader eyebrow={<Badge variant="saffron">Sakha staff · {me.role}</Badge>} title="Platform console" description="Clients, plans, usage and support across every workspace. Everything you do here is audited." />
+      <PageHeader eyebrow={<Badge variant="saffron">Medha staff · {me.role}</Badge>} title="Platform console" description="Clients, plans, usage and support across every workspace. Everything you do here is audited." />
       {tenant ? (
         <TenantView id={tenant} me={me} onBack={() => setTenant(null)} />
       ) : (
@@ -374,7 +374,7 @@ function TenantView({ id, me, onBack }: { id: string; me: Me; onBack: () => void
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-4">
           <p className="text-[13px] font-semibold">Internal notes</p>
-          <Textarea className="mt-2" rows={4} aria-label="Internal notes" value={notes ?? t.notes} onChange={(e) => setNotes(e.target.value)} placeholder="Only Sakha staff see this" />
+          <Textarea className="mt-2" rows={4} aria-label="Internal notes" value={notes ?? t.notes} onChange={(e) => setNotes(e.target.value)} placeholder="Only Medha staff see this" />
           <Button size="sm" className="mt-2" disabled={notes === null || notes === t.notes} onClick={() => void run(() => patch(`/admin/tenants/${t.id}`, { notes: notes ?? "" }), "Notes saved").then(() => setNotes(null))}>Save notes</Button>
         </Card>
         <Card className="p-4">
@@ -548,7 +548,7 @@ function StaffTab({ me }: { me: Me }) {
   return (
     <div className="mt-4 grid gap-4">
       <Card className="flex flex-wrap items-end gap-3 p-4">
-        <Field label="Email of an existing Sakha account"><Input value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Staff email" /></Field>
+        <Field label="Email of an existing Medha account"><Input value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Staff email" /></Field>
         <Field label="Role"><Select value={role} onChange={(e) => setRole(e.target.value)} aria-label="Staff role"><option value="support">Support — read, support sessions, sign-outs</option><option value="billing">Billing — plans, credits, trials</option><option value="superadmin">Super admin — everything</option></Select></Field>
         <Button disabled={!/^\S+@\S+\.\S+$/.test(email)} onClick={() => void add()}><Plus /> Add staff</Button>
       </Card>

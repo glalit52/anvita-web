@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
  */
 
 const STEPS: { target: string; title: string; body: string }[] = [
-  { target: "/chat", title: "Ask Sakha", body: "Ask questions across your connected apps, get reports and files, and take actions — anything that changes data waits for approval." },
+  { target: "/chat", title: "Ask Medha", body: "Ask questions across your connected apps, get reports and files, and take actions — anything that changes data waits for approval." },
   { target: "/workers", title: "AI Workers", body: "Turn a repeated task into a Worker: start from a template, describe it in plain language, or build the workflow step by step in the Studio." },
   { target: "/approvals", title: "Approvals", body: "Actions your policies flag land here (and in Slack, WhatsApp or email). Approve, edit or reject — Workers continue from where they paused." },
   { target: "/integrations", title: "Integrations", body: "Connect Gmail, Shopify, HubSpot, Tally and more. Open an app to see its credential fields and available sign-in methods." },
@@ -128,7 +128,7 @@ export function ProductTour() {
                 if (pathname !== "/chat") router.push("/chat");
               }}
             >
-              {last ? "Start with Ask Sakha" : "Next"}
+              {last ? "Start with Ask Medha" : "Next"}
             </Button>
           </div>
         </div>

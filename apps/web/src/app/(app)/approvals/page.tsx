@@ -89,7 +89,7 @@ function ApprovalQueue() {
     <PageContainer className="max-w-4xl">
       <PageHeader
         title="Approvals"
-        description="Sakha and your Workers pause here before sending, paying or changing records."
+        description="Medha and your Workers pause here before sending, paying or changing records."
         actions={
           <Badge variant="outline" className="px-2 py-1 text-[12px]">
             <Smartphone /> Also in Slack, WhatsApp & email

@@ -86,7 +86,7 @@ export default function KnowledgePage() {
     <PageContainer>
       <PageHeader
         title="Knowledge"
-        description="Sources Sakha and your Workers search to answer with citations. "
+        description="Sources Medha and your Workers search to answer with citations. "
         actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus /> New knowledge base

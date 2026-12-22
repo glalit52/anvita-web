@@ -308,7 +308,7 @@ export function RunsTab({ worker }: { worker: Worker }) {
               {open && detail && detail.id === open.id && <Button size="sm" variant="outline" onClick={() => {
                 const summary = { runId: open.id, workerId: worker.id, workerVersion: open.workerVersion, trigger: open.trigger,
                   status: detail.status, steps: detail.trace?.nodes.map(n => ({ title: n.title, status: n.status })) ?? detail.stepLog.map(s => ({ title: s.label, status: s.status })) };
-                downloadFile(`sakha-run-${open.id}.json`, JSON.stringify(summary, null, 2), "application/json");
+                downloadFile(`medha-run-${open.id}.json`, JSON.stringify(summary, null, 2), "application/json");
               }}>Download run summary</Button>}
               <Button
                 size="sm"

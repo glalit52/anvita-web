@@ -7,21 +7,31 @@ import { WorkloadPlanner } from "./workload-planner";
 import type { Metadata } from "next";
 import { appById } from "@/lib/apps";
 import { AppLogo } from "@/components/brand/app-logo";
-import { siteOrigin } from "@/lib/site";
+import { brand, siteOrigin } from "@/lib/site";
 
-const title = "Sakha by Anvita | AI workers for enterprise workflows";
-const description = "Build AI workers for employee and customer operations. Connect business apps, review sensitive actions and trace workflow runs in Sakha by Anvita.";
-const shareImage = siteOrigin ? siteOrigin + "/sakha-social.png" : undefined;
+const title = `${brand.fullName} | ${brand.tagline[0].toUpperCase()}${brand.tagline.slice(1)}`;
+const description = brand.description;
+const shareImage = siteOrigin ? siteOrigin + brand.socialImage : undefined;
 export const metadata: Metadata = {
-  title: { absolute: title }, description, robots: { index: true, follow: true },
+  title: { absolute: title }, description, robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
   alternates: siteOrigin ? { canonical: siteOrigin } : undefined,
-  openGraph: { title, description, type: "website", siteName: "Sakha by Anvita", url: siteOrigin, images: shareImage ? [{ url: shareImage, width: 1200, height: 630, alt: title }] : undefined },
+  openGraph: { title, description, type: "website", siteName: brand.fullName, locale: "en_IN", url: siteOrigin, images: shareImage ? [{ url: shareImage, width: 1200, height: 630, alt: `${brand.name} — ${brand.tagline}` }] : undefined },
   twitter: { card: shareImage ? "summary_large_image" : "summary", title, description, images: shareImage ? [shareImage] : undefined },
 };
-const product = {
-  "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Sakha",
-  applicationCategory: "BusinessApplication", operatingSystem: "Web", description, url: siteOrigin,
-  publisher: { "@type": "Organization", name: "Anvita AI", url: "https://anvita.ai/" },
+const publisher = { "@type": "Organization", "@id": brand.publisherUrl + "#organization", name: brand.publisher, url: brand.publisherUrl };
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    publisher,
+    {
+      "@type": "SoftwareApplication", name: brand.name, alternateName: brand.fullName,
+      applicationCategory: "BusinessApplication", operatingSystem: "Web", description, url: siteOrigin,
+      image: shareImage, logo: siteOrigin && siteOrigin + "/icon-512.png",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "INR", description: "Starter plan with trial credits" },
+      publisher: { "@id": publisher["@id"] },
+    },
+    ...(siteOrigin ? [{ "@type": "WebSite", name: brand.fullName, url: siteOrigin, publisher: { "@id": publisher["@id"] } }] : []),
+  ],
 };
 const connectors = ["slack", "notion", "github", "hubspot", "zendesk", "shopify"];
 
@@ -34,7 +44,7 @@ const controls = [
 const questions = [
   ["How do I start with an existing process?", "Choose a template, connect the accounts it requires, and run a test from your workspace. Review the steps before enabling a trigger."],
   ["What does the workload planner measure?", "It multiplies monthly task volume by the eligible share and minutes saved per eligible task, then converts the result to hours. Include review time when estimating minutes saved."],
-  ["Where can I learn about the wider Anvita platform?", "Visit Anvita’s company site for Medha, Kriti and the enterprise control plane."],
+  ["Where can I learn about the wider Anvita platform?", "Visit Anvita’s company site for Kriti and the enterprise control plane."],
 ];
 const section = "mx-auto w-full max-w-6xl px-5 sm:px-8";
 const cta = "inline-flex items-center justify-center gap-2 rounded-lg bg-[#5343b9] px-5 py-3 font-medium text-white hover:bg-[#413393]";
@@ -42,16 +52,16 @@ const cta = "inline-flex items-center justify-center gap-2 rounded-lg bg-[#5343b
 export default function Landing() {
   return (
     <div className="bg-[#fafaf7] text-[#171937]">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(product).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
       <header className={section + " flex min-h-16 items-center gap-6 py-3"}>
-        <Link href="/" aria-label="Sakha home"><Logo /></Link>
+        <Link href="/" aria-label="Medha home"><Logo /></Link>
         <nav aria-label="Product navigation" className="hidden gap-6 text-sm md:flex"><a href="#workflows">Workflows</a><a href="#connectors">Connectors</a><a href="#controls">Controls</a><a href="#faq">FAQ</a></nav>
         <div className="ml-auto flex items-center gap-3 text-sm"><Link href="/login">Sign in</Link><Link href={signup} className={cta}>Get started</Link></div>
       </header>
       <main>
         <div className="bg-[#202341] text-white">
           <div className={section + " grid items-center gap-10 py-14 lg:grid-cols-[1.18fr_1fr] lg:gap-16 lg:py-20"}>
-            <div><p className="mb-6 text-sm font-medium tracking-wide text-[#c5bdfa]">Sakha by Anvita</p>
+            <div><p className="mb-6 text-sm font-medium tracking-wide text-[#c5bdfa]">Medha by Anvita</p>
               <h1 className="max-w-2xl text-5xl font-semibold leading-[1.03] tracking-[-0.055em] sm:text-6xl lg:text-7xl">AI workers for the work between your apps.</h1>
               <p className="mt-6 max-w-lg text-lg leading-relaxed text-[#dedfed]">Build a worker for the tasks your team handles every week. Connect its apps, decide where people approve actions, and follow each run from request to result.</p>
               <div className="mt-8 flex flex-wrap items-center gap-5"><Link href={signup} className="inline-flex items-center gap-2 rounded-lg bg-[#d6cffc] px-5 py-3 font-semibold text-[#252044] hover:bg-white">Create a workspace <ArrowRight size={17} /></Link><a href="#workflows" className="underline underline-offset-4">Explore workflows</a></div>
@@ -62,8 +72,8 @@ export default function Landing() {
         <section id="workflows" className={section + " py-16"}>
           <h2 className="text-4xl font-semibold tracking-tight">Where workers fit</h2>
           <div className="mt-7 grid gap-5 md:grid-cols-2">
-            <article className="rounded-2xl bg-[#ece9f8] p-7"><p className="text-sm font-semibold text-[#5c48a7]">Medha · Employee operations</p><h3 className="mt-5 text-2xl font-semibold">Handle internal requests</h3><p className="mt-3 leading-relaxed">For an access request, a worker can collect the details, route them to a reviewer and record the decision. Start with a single IT or HR queue.</p></article>
-            <article className="rounded-2xl bg-[#f2ebdf] p-7"><p className="text-sm font-semibold text-[#775429]">Kriti · Customer operations</p><h3 className="mt-5 text-2xl font-semibold">Coordinate customer follow-up</h3><p className="mt-3 leading-relaxed">Design a workflow that gathers account context, drafts a response and asks the account owner to review it before sending.</p></article>
+            <article className="rounded-2xl bg-[#ece9f8] p-7"><p className="text-sm font-semibold text-[#5c48a7]">Employee operations</p><h3 className="mt-5 text-2xl font-semibold">Handle internal requests</h3><p className="mt-3 leading-relaxed">For an access request, a worker can collect the details, route them to a reviewer and record the decision. Start with a single IT or HR queue.</p></article>
+            <article className="rounded-2xl bg-[#f2ebdf] p-7"><p className="text-sm font-semibold text-[#775429]">Customer operations</p><h3 className="mt-5 text-2xl font-semibold">Coordinate customer follow-up</h3><p className="mt-3 leading-relaxed">Design a workflow that gathers account context, drafts a response and asks the account owner to review it before sending.</p></article>
           </div>
         </section>
         <section id="connectors" className="mb-16 border-y border-[#dcd9e6] bg-[#f1eff7]">
@@ -92,7 +102,7 @@ export default function Landing() {
           <div>{questions.map(([q,a]) => <details key={q} className="border-b border-[#d7d6de] py-4 first:pt-0"><summary className="cursor-pointer font-semibold">{q}</summary><p className="mt-3 leading-relaxed text-[#535569]">{a}</p></details>)}</div>
         </section>
       </main>
-      <footer className="bg-[#202341] text-white"><div className={section + " flex flex-wrap items-center justify-between gap-4 py-7"}><span className="font-semibold">Sakha by Anvita</span><a href="https://anvita.ai/" className="inline-flex items-center gap-1">Visit Anvita <ArrowUpRight size={16} /></a></div></footer>
+      <footer className="bg-[#202341] text-white"><div className={section + " flex flex-wrap items-center justify-between gap-4 py-7"}><span className="font-semibold">Medha by Anvita</span><a href="https://anvita.ai/" className="inline-flex items-center gap-1">Visit Anvita <ArrowUpRight size={16} /></a></div></footer>
     </div>
   );
 }

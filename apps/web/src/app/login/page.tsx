@@ -139,7 +139,7 @@ function LoginInner() {
         </Link>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
           <h1 className="text-[26px] font-semibold tracking-tight">{mode === "signup" ? "Hire your AI coworker" : "Welcome back"}</h1>
-          <p className="mt-1.5 text-[14px] text-muted-foreground">{mode === "signup" ? "Create a Sakha workspace for your team" : "Sign in to your Sakha workspace"}</p>
+          <p className="mt-1.5 text-[14px] text-muted-foreground">{mode === "signup" ? "Create a Medha workspace for your team" : "Sign in to your Medha workspace"}</p>
 
           <div className="mt-8 grid gap-2.5">
             <Button variant="outline" size="lg" onClick={() => go("google")} disabled={!!loading}>
@@ -221,7 +221,7 @@ function LoginInner() {
           )}
 
           <p className="mt-6 text-center text-[13px] text-muted-foreground">
-            {mode === "signup" ? "Already have an account? " : "New to Sakha? "}
+            {mode === "signup" ? "Already have an account? " : "New to Medha? "}
             <button onClick={() => setMode(mode === "signup" ? "signin" : "signup")} className="font-medium text-primary hover:underline cursor-pointer">
               {mode === "signup" ? "Sign in" : "Create a workspace"}
             </button>

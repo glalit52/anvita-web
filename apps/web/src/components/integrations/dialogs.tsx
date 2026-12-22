@@ -24,7 +24,7 @@ export const GROUPS = ["Marketing", "Finance", "Support", "Sales", "Operations",
 
 const scopeOptions: { v: Scope; icon: typeof Users; t: string; d: string }[] = [
   { v: "workspace", icon: Users, t: "Whole workspace", d: "Shared service account — best for Workers" },
-  { v: "user", icon: User, t: "Just me", d: "Sakha acts as you, with your permissions" },
+  { v: "user", icon: User, t: "Just me", d: "Medha acts as you, with your permissions" },
   { v: "shared", icon: Share2, t: "Me + selected people", d: "Share your account with a team or group" },
 ];
 
@@ -64,7 +64,7 @@ function GroupPicker({ value, onChange }: { value: string[]; onChange: (v: strin
 function Permissions() {
   return (
     <div className="rounded-xl bg-subtle p-3 text-[12.5px]">
-      <p className="font-medium">Sakha will be able to</p>
+      <p className="font-medium">Medha will be able to</p>
       <ul className="mt-1.5 grid gap-1 text-muted-foreground">
         <li>• Read records and reports</li>
         <li>
@@ -298,7 +298,7 @@ export function ManageConnectionDrawer({ appId, onClose }: { appId: string | nul
               ))}
               {((conn.appId === "slack" || conn.appId === "whatsapp")) && conn.mode === "live" && (
                 <div className="mt-4 rounded-xl bg-subtle p-3 text-[12.5px]">
-                  <p className="font-medium">{conn.appId === "slack" ? "Let people @mention Sakha in Slack" : "Answer customers on WhatsApp"}</p>
+                  <p className="font-medium">{conn.appId === "slack" ? "Let people @mention Medha in Slack" : "Answer customers on WhatsApp"}</p>
                   <p className="mt-0.5 text-muted-foreground">{conn.appId === "slack" ? "In your Slack app → Event Subscriptions, set the request URL to:" : "In Meta for Developers → WhatsApp → Configuration, set the callback URL to (use your verify token):"}</p>
                   <code className="mt-1.5 block break-all rounded-lg bg-card px-2 py-1.5 font-mono text-[11.5px]">{`${API_URL}/v1/hooks/${conn.appId === "slack" ? "slack/events" : "whatsapp"}`}</code>
                   {conn.appId === "slack" && <p className="mt-1 text-muted-foreground">Subscribe to app_mention and message.im.</p>}
@@ -327,7 +327,7 @@ export function ManageConnectionDrawer({ appId, onClose }: { appId: string | nul
               <div className="mt-6">
                 <Label>Used by Workers</Label>
                 <div className="mt-2 flex flex-col gap-1.5">
-                  {usedBy.length === 0 && <p className="text-[12.5px] text-muted-foreground">Only used by Ask Sakha chats.</p>}
+                  {usedBy.length === 0 && <p className="text-[12.5px] text-muted-foreground">Only used by Ask Medha chats.</p>}
                   {usedBy.map((w) => (
                     <div key={w.id} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-[13px]">
                       <span>{w.emoji}</span>
@@ -347,7 +347,7 @@ export function ManageConnectionDrawer({ appId, onClose }: { appId: string | nul
                 onClick={async () => {
                   const ok = await confirm({
                     title: `Disconnect ${app.name}?`,
-                    description: usedBy.length ? `${usedBy.length} Worker(s) use this app and will pause until it is reconnected.` : "Sakha will no longer be able to read or act in this app.",
+                    description: usedBy.length ? `${usedBy.length} Worker(s) use this app and will pause until it is reconnected.` : "Medha will no longer be able to read or act in this app.",
                     confirmLabel: "Disconnect",
                     danger: true,
                   });
@@ -431,7 +431,7 @@ export function AddMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         return;
       }
       await load.mcp();
-      toast.success(`${r.name} added — ${r.tools} tools available to Sakha`);
+      toast.success(`${r.name} added — ${r.tools} tools available to Medha`);
       reset();
       onOpenChange(false);
     } catch (e) {
@@ -452,7 +452,7 @@ export function AddMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         <DialogTitle className="flex items-center gap-2">
           <Server className="size-5 text-primary" /> Add MCP server
         </DialogTitle>
-        <DialogDescription className="mt-1">Give Sakha and your Workers the tools exposed by any remote MCP server.</DialogDescription>
+        <DialogDescription className="mt-1">Give Medha and your Workers the tools exposed by any remote MCP server.</DialogDescription>
         <div className="mt-5 grid gap-4">
           <div className="grid gap-1.5">
             <Label htmlFor="mcp-name">Name</Label>
@@ -588,7 +588,7 @@ export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onO
           <FileUp className="size-5 text-primary" /> Import an OpenAPI spec
         </DialogTitle>
         <DialogDescription className="mt-1">
-          Turn any internal REST API into tools Sakha can call. Each operation becomes one action you can use in chat and in Workflow steps.
+          Turn any internal REST API into tools Medha can call. Each operation becomes one action you can use in chat and in Workflow steps.
         </DialogDescription>
         <fieldset disabled={importing} className="mt-5">
           <Segmented

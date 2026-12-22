@@ -1,14 +1,34 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { Providers } from "@/components/providers";
+import { brand, siteOrigin } from "@/lib/site";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  applicationName: "Sakha",
-  title: { default: "Sakha by Anvita", template: "%s · Sakha" },
-  icons: { icon: "/sakha.svg" },
+  metadataBase: siteOrigin ? new URL(siteOrigin) : undefined,
+  applicationName: brand.name,
+  title: { default: brand.fullName, template: `%s · ${brand.name}` },
+  description: brand.description,
+  keywords: ["Medha", "Anvita", "AI workers", "AI agents", "enterprise workflow automation", "employee operations", "customer operations", "approvals", "AI coworker"],
+  authors: [{ name: brand.publisher, url: brand.publisherUrl }],
+  creator: brand.publisher,
+  publisher: brand.publisher,
+  category: "business",
+  icons: {
+    icon: [{ url: "/medha.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  appleWebApp: { title: brand.name, statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false, email: false, address: false },
   robots: { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fafaf7" },
+    { media: "(prefers-color-scheme: dark)", color: brand.backgroundColor },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

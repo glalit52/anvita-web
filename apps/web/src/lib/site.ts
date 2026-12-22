@@ -1,2 +1,17 @@
 // Configure the actual public frontend origin before building a production release.
-export const siteOrigin = process.env.SAKHA_SITE_URL ? new URL(process.env.SAKHA_SITE_URL).origin : undefined;
+// MEDHA_SITE_URL is the variable's name from before the Medha rename.
+const configured = process.env.MEDHA_SITE_URL || process.env.MEDHA_SITE_URL;
+export const siteOrigin = configured ? new URL(configured).origin : undefined;
+
+export const brand = {
+  name: "Medha",
+  fullName: "Medha by Anvita",
+  tagline: "AI workers for enterprise workflows",
+  description:
+    "Build AI workers for employee and customer operations. Connect business apps, review sensitive actions and trace workflow runs in Medha by Anvita.",
+  publisher: "Anvita AI",
+  publisherUrl: "https://anvita.ai/",
+  themeColor: "#352965",
+  backgroundColor: "#202341",
+  socialImage: "/medha-social.png",
+};

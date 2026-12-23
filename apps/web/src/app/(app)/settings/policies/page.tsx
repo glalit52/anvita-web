@@ -96,7 +96,7 @@ function RuleDialog({ open, onOpenChange, initial, onSave }: { open: boolean; on
               </Select>
             </Field>
           )}
-          <div className="rounded-xl bg-[#0f1020] p-3 font-mono text-[11.5px] leading-relaxed text-[#d6d7f5]">
+          <div className="rounded-xl bg-[#0a0d14] p-3 font-mono text-[11.5px] leading-relaxed text-slate-200">
             <pre className="whitespace-pre-wrap">{toCedar({ ...d, name: d.name || "Untitled rule", appliesTo: d.appliesTo || "*", id: "preview", hits30d: 0 })}</pre>
           </div>
           <div className="flex justify-end gap-2">
@@ -215,7 +215,7 @@ export default function PoliciesPage() {
         </Card>
       ) : (
         <div className="relative">
-          <pre className="overflow-x-auto rounded-xl border border-border bg-[#0f1020] p-5 font-mono text-[12.5px] leading-relaxed text-[#d6d7f5]">{code || "// no rules"}</pre>
+          <pre className="overflow-x-auto rounded-xl border border-border bg-[#0a0d14] p-5 font-mono text-[12.5px] leading-relaxed text-slate-200">{code || "// no rules"}</pre>
           <button
             onClick={() => {
               navigator.clipboard?.writeText(code);

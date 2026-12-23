@@ -47,62 +47,86 @@ const questions = [
   ["Where can I learn about the wider Anvita platform?", "Visit Anvita’s company site for Kriti and the enterprise control plane."],
 ];
 const section = "mx-auto w-full max-w-6xl px-5 sm:px-8";
-const cta = "inline-flex items-center justify-center gap-2 rounded-lg bg-[#5343b9] px-5 py-3 font-medium text-white hover:bg-[#413393]";
+const cta = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#0066ff] px-5 py-3 font-medium text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-[#0052cc]";
+const marquee = ["gmail", "slack", "gdrive", "hubspot", "zendesk", "shopify", "notion", "jira", "github", "razorpay", "stripe", "salesforce", "teams", "whatsapp", "gcal", "okta"];
 
 export default function Landing() {
   return (
-    <div className="bg-[#fafaf7] text-[#171937]">
+    <div className="min-h-dvh bg-[#fafafc] text-slate-900">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
-      <header className={section + " flex min-h-16 items-center gap-6 py-3"}>
-        <Link href="/" aria-label="Medha home"><Logo /></Link>
-        <nav aria-label="Product navigation" className="hidden gap-6 text-sm md:flex"><a href="#workflows">Workflows</a><a href="#connectors">Connectors</a><a href="#controls">Controls</a><a href="#faq">FAQ</a></nav>
-        <div className="ml-auto flex items-center gap-3 text-sm"><Link href="/login">Sign in</Link><Link href={signup} className={cta}>Get started</Link></div>
+      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-[#fafafc]/80 backdrop-blur-md">
+        <div className={section + " flex h-16 items-center gap-8"}>
+          <Link href="/" aria-label="Medha home"><Logo /></Link>
+          <nav aria-label="Product navigation" className="hidden gap-7 text-sm font-medium text-slate-600 md:flex">
+            <a className="hover:text-slate-900" href="#workflows">Workflows</a><a className="hover:text-slate-900" href="#connectors">Connectors</a><a className="hover:text-slate-900" href="#controls">Controls</a><a className="hover:text-slate-900" href="#faq">FAQ</a>
+          </nav>
+          <div className="ml-auto flex items-center gap-2 text-sm"><Link href="/login" className="rounded-lg px-3 py-2 font-medium text-slate-700 hover:bg-slate-100">Sign in</Link><Link href={signup} className={cta + " px-4 py-2"}>Get started</Link></div>
+        </div>
       </header>
       <main>
-        <div className="bg-[#202341] text-white">
-          <div className={section + " grid items-center gap-10 py-14 lg:grid-cols-[1.18fr_1fr] lg:gap-16 lg:py-20"}>
-            <div><p className="mb-6 text-sm font-medium tracking-wide text-[#c5bdfa]">Medha by Anvita</p>
-              <h1 className="max-w-2xl text-5xl font-semibold leading-[1.03] tracking-[-0.055em] sm:text-6xl lg:text-7xl">AI workers for the work between your apps.</h1>
-              <p className="mt-6 max-w-lg text-lg leading-relaxed text-[#dedfed]">Build a worker for the tasks your team handles every week. Connect its apps, decide where people approve actions, and follow each run from request to result.</p>
-              <div className="mt-8 flex flex-wrap items-center gap-5"><Link href={signup} className="inline-flex items-center gap-2 rounded-lg bg-[#d6cffc] px-5 py-3 font-semibold text-[#252044] hover:bg-white">Create a workspace <ArrowRight size={17} /></Link><a href="#workflows" className="underline underline-offset-4">Explore workflows</a></div>
+        <div className="relative overflow-hidden">
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_70%_0%,rgba(0,102,255,0.14),transparent_70%),radial-gradient(40%_40%_at_0%_30%,rgba(91,192,248,0.12),transparent_70%)]" />
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(15,23,42,0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,23,42,0.04)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)]" />
+          <div className={section + " relative grid items-center gap-12 py-14 lg:grid-cols-[1.12fr_1fr] lg:gap-14 lg:py-24"}>
+            <div>
+              <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold tracking-wide text-[#064899]"><span className="size-1.5 rounded-full bg-[#0066ff]" />Agent Medha · by Anvita AI</p>
+              <h1 className="max-w-2xl text-[2.75rem] font-semibold leading-[1.05] tracking-[-0.04em] text-[#0b0f19] sm:text-6xl lg:text-[4.25rem]">AI workers for the work <span className="bg-gradient-to-r from-[#0066ff] to-[#1e40af] bg-clip-text text-transparent">between your apps.</span></h1>
+              <p className="mt-6 max-w-lg text-lg leading-relaxed text-slate-600">Build a worker for the tasks your team handles every week. Connect its apps, decide where people approve actions, and follow each run from request to result.</p>
+              <div className="mt-8 flex flex-wrap items-center gap-3"><Link href={signup} className={cta}>Create a workspace <ArrowRight size={17} /></Link><a href="#workflows" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 font-medium text-slate-800 shadow-sm hover:border-slate-300">Explore workflows</a></div>
+              <div className="mt-10 flex items-center gap-3 text-sm text-slate-500"><span className="flex -space-x-1.5">{marquee.slice(0, 6).map((id) => <AppLogo key={id} appId={id} size={28} className="shadow-sm ring-2 ring-[#fafafc]" />)}</span>Works with the tools your team already uses</div>
             </div>
             <WorkflowStarter />
           </div>
         </div>
-        <section id="workflows" className={section + " py-16"}>
-          <h2 className="text-4xl font-semibold tracking-tight">Where workers fit</h2>
-          <div className="mt-7 grid gap-5 md:grid-cols-2">
-            <article className="rounded-2xl bg-[#ece9f8] p-7"><p className="text-sm font-semibold text-[#5c48a7]">Employee operations</p><h3 className="mt-5 text-2xl font-semibold">Handle internal requests</h3><p className="mt-3 leading-relaxed">For an access request, a worker can collect the details, route them to a reviewer and record the decision. Start with a single IT or HR queue.</p></article>
-            <article className="rounded-2xl bg-[#f2ebdf] p-7"><p className="text-sm font-semibold text-[#775429]">Customer operations</p><h3 className="mt-5 text-2xl font-semibold">Coordinate customer follow-up</h3><p className="mt-3 leading-relaxed">Design a workflow that gathers account context, drafts a response and asks the account owner to review it before sending.</p></article>
+        <section id="workflows" className={section + " scroll-mt-20 py-16 lg:py-20"}>
+          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[#0066ff]">Use cases</p>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Where workers fit</h2>
+          <div className="mt-8 grid gap-5 md:grid-cols-2">
+            <article className="rounded-[22px] border border-slate-200/80 bg-white p-7 shadow-sm"><p className="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#064899]">Employee operations</p><h3 className="mt-5 text-2xl font-semibold tracking-tight">Handle internal requests</h3><p className="mt-3 leading-relaxed text-slate-600">For an access request, a worker can collect the details, route them to a reviewer and record the decision. Start with a single IT or HR queue.</p></article>
+            <article className="rounded-[22px] border border-slate-200/80 bg-white p-7 shadow-sm"><p className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">Customer operations</p><h3 className="mt-5 text-2xl font-semibold tracking-tight">Coordinate customer follow-up</h3><p className="mt-3 leading-relaxed text-slate-600">Design a workflow that gathers account context, drafts a response and asks the account owner to review it before sending.</p></article>
           </div>
         </section>
-        <section id="connectors" className="mb-16 border-y border-[#dcd9e6] bg-[#f1eff7]">
-          <div className={section + " py-14"}>
-            <h2 className="text-3xl font-semibold tracking-tight">Connect the apps behind each workflow</h2>
-            <p className="mt-3 max-w-2xl text-[#535569]">Choose an app to see its workspace setup options. For internal services, import an OpenAPI specification or register an MCP server in Integrations.</p>
-            <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <section id="connectors" className="scroll-mt-20 border-y border-slate-200/80 bg-white">
+          <div className={section + " py-16"}>
+            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[#0066ff]">Connectors</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight">Connect the apps behind each workflow</h2>
+            <p className="mt-3 max-w-2xl text-slate-600">Choose an app to see its workspace setup options. For internal services, import an OpenAPI specification or register an MCP server in Integrations.</p>
+            <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {connectors.map(id => {
                 const app = appById[id];
-                return <Link key={id} href={"/integrations?connector=" + id} className="flex items-center gap-4 rounded-xl border border-[#dcd9e6] bg-white p-4 hover:border-[#6553a9]">
-                  <AppLogo appId={id} size={38} /><span className="min-w-0 flex-1"><strong className="block">{app.name}</strong><span className="text-sm text-[#535569]">{app.description}</span></span><ArrowRight size={16} aria-hidden />
+                return <Link key={id} href={"/integrations?connector=" + id} className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-[#fafafc] p-4 transition hover:-translate-y-0.5 hover:border-blue-300 hover:bg-white hover:shadow-md">
+                  <AppLogo appId={id} size={40} /><span className="min-w-0 flex-1"><strong className="block font-semibold">{app.name}</strong><span className="text-sm text-slate-500">{app.description}</span></span><ArrowRight size={16} aria-hidden className="text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-[#0066ff]" />
                 </Link>;
               })}
             </div>
+            <div className="mt-8 flex flex-wrap gap-2.5" aria-label="More connectors">{marquee.map((id) => <span key={id} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-3 text-xs font-medium text-slate-600"><AppLogo appId={id} size={20} />{appById[id]?.name}</span>)}</div>
           </div>
         </section>
-        <section id="controls" className={section + " pb-16"}><h2 className="text-3xl font-semibold tracking-tight">From setup to oversight</h2>
-          <div className="mt-8 grid gap-7 md:grid-cols-3">{controls.map(({icon: Icon, title, text}) => <article key={title} className="border-t border-[#c8c7d2] pt-5"><Icon aria-hidden size={24} className="text-[#5846ac]" /><h3 className="mt-4 text-xl font-semibold">{title}</h3><p className="mt-2 leading-relaxed text-[#535569]">{text}</p></article>)}</div>
+        <section id="controls" className={section + " scroll-mt-20 py-16 lg:py-20"}>
+          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[#0066ff]">Governance</p>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight">From setup to oversight</h2>
+          <div className="mt-8 grid gap-5 md:grid-cols-3">{controls.map(({icon: Icon, title, text}) => <article key={title} className="rounded-[22px] border border-slate-200/80 bg-white p-6 shadow-sm"><span className="flex size-10 items-center justify-center rounded-xl bg-blue-50 text-[#0066ff]"><Icon aria-hidden size={20} /></span><h3 className="mt-5 text-lg font-semibold">{title}</h3><p className="mt-2 leading-relaxed text-slate-600">{text}</p></article>)}</div>
         </section>
-        <div className={section + " mb-16 grid items-center gap-8 rounded-3xl bg-[#e9e5f3] py-10 lg:grid-cols-2"}>
-          <div className="max-w-lg sm:px-4"><h2 className="text-4xl font-semibold tracking-tight">Which workflow is worth automating first?</h2>
-          <p className="mt-4 leading-relaxed text-[#535569]">Use your team’s monthly volume and handling time to estimate the opportunity. Try a second process and compare the hours before you build.</p></div>
-          <WorkloadPlanner />
+        <div className={section + " mb-16"}>
+          <div className="grid items-center gap-8 rounded-[28px] bg-[#0a0d14] p-6 text-white sm:p-10 lg:grid-cols-2">
+            <div className="max-w-lg"><p className="text-sm font-semibold uppercase tracking-[0.14em] text-[#5bc0f8]">Workload planner</p><h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Which workflow is worth automating first?</h2>
+            <p className="mt-4 leading-relaxed text-slate-400">Use your team’s monthly volume and handling time to estimate the opportunity. Try a second process and compare the hours before you build.</p></div>
+            <WorkloadPlanner />
+          </div>
         </div>
-        <section id="faq" className={section + " grid gap-6 border-t border-[#d7d6de] py-14 md:grid-cols-[1fr_2fr]"}><h2 className="text-3xl font-semibold tracking-tight">Getting started</h2>
-          <div>{questions.map(([q,a]) => <details key={q} className="border-b border-[#d7d6de] py-4 first:pt-0"><summary className="cursor-pointer font-semibold">{q}</summary><p className="mt-3 leading-relaxed text-[#535569]">{a}</p></details>)}</div>
+        <section id="faq" className={section + " grid scroll-mt-20 gap-6 border-t border-slate-200 py-16 md:grid-cols-[1fr_2fr]"}><h2 className="text-3xl font-semibold tracking-tight">Getting started</h2>
+          <div>{questions.map(([q,a]) => <details key={q} className="group border-b border-slate-200 py-4 first:pt-0"><summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">{q}<span aria-hidden className="text-xl leading-none text-slate-400 transition group-open:rotate-45">+</span></summary><p className="mt-3 leading-relaxed text-slate-600">{a}</p></details>)}</div>
+        </section>
+        <section className={section + " pb-20"}>
+          <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#0066ff] to-[#1e40af] px-6 py-12 text-center text-white sm:px-12">
+            <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-white/10 blur-2xl" />
+            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Put your first worker to work this week</h2>
+            <p className="mx-auto mt-3 max-w-xl text-blue-100">Start on the free plan with trial credits. Connect one app, pick a template and run it with an approval step.</p>
+            <div className="mt-7 flex flex-wrap justify-center gap-3"><Link href={signup} className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-[#0b1f4b] hover:bg-blue-50">Create a workspace <ArrowRight size={17} /></Link><Link href="/login" className="inline-flex items-center rounded-xl border border-white/30 px-5 py-3 font-medium hover:bg-white/10">Sign in</Link></div>
+          </div>
         </section>
       </main>
-      <footer className="bg-[#202341] text-white"><div className={section + " flex flex-wrap items-center justify-between gap-4 py-7"}><span className="font-semibold">Medha by Anvita</span><a href="https://anvita.ai/" className="inline-flex items-center gap-1">Visit Anvita <ArrowUpRight size={16} /></a></div></footer>
+      <footer className="border-t border-slate-200 bg-white"><div className={section + " flex flex-wrap items-center justify-between gap-4 py-8 text-sm text-slate-600"}><span className="flex items-center gap-3"><Logo /><span className="text-slate-400">·</span>by Anvita AI</span><a href="https://anvita.ai/" className="inline-flex items-center gap-1 font-medium hover:text-[#0066ff]">Visit Anvita <ArrowUpRight size={16} /></a></div></footer>
     </div>
   );
 }

@@ -83,11 +83,21 @@ export function LiveSync() {
     const q = new URLSearchParams(window.location.search);
     const connected = q.get("connected");
     const error = q.get("connect_error");
+    const help = q.get("connect_help");
     if (!connected && !error) return;
+    const name = appById[q.get("app") ?? ""]?.name ?? "the app";
     if (connected) toast.success(`${appById[connected]?.name ?? connected} connected — using your live account`);
-    if (error) toast.error(`Couldn't connect ${appById[q.get("app") ?? ""]?.name ?? "the app"}: ${error}`);
+    if (error && help) {
+      // Signed in, but the provider needs a one-time setup step (e.g. enabling a Google API).
+      toast.warning(`${name} is signed in, but needs one setup step`, {
+        description: error.replace(/\s*https:\/\/\S+/g, " (link below)"),
+        duration: 30_000,
+        action: { label: "Enable API", onClick: () => window.open(help, "_blank", "noopener") },
+      });
+    } else if (error) toast.error(`Couldn't connect ${name}: ${error}`);
     q.delete("connected");
     q.delete("connect_error");
+    q.delete("connect_help");
     q.delete("app");
     window.history.replaceState(null, "", `${window.location.pathname}${q.size ? `?${q}` : ""}`);
   }, [pathname]);

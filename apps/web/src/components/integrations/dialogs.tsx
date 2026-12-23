@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Check, ExternalLink, FileUp, KeyRound, Link2, Loader2, RefreshCw, Server, Share2, ShieldCheck, Unplug, User, Users, X } from "lucide-react";
+import { ArrowLeftRight, Check, ExternalLink, FileUp, KeyRound, Link2, Loader2, RefreshCw, Server, Share2, ShieldCheck, Unplug, User, Users, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -180,12 +180,28 @@ export function ConnectDialog({ app, onClose, returnTo }: { app: AppDef | null; 
   return (
     <Dialog open={!!app} onOpenChange={(o) => !o && close()}>
       <DialogContent>
-        <div className="flex items-center gap-3">
-          <AppLogo appId={app.id} size={44} />
-          <div>
-            <DialogTitle>Connect {app.name}</DialogTitle>
-            <DialogDescription>{app.description}</DialogDescription>
+        <div className="-mx-6 -mt-6 rounded-t-2xl border-b border-border bg-gradient-to-b from-primary-soft/80 to-card px-6 pb-5 pt-7">
+          <div className="flex items-center justify-center gap-3" aria-hidden>
+            <AppLogo appId="medha" size={46} className="shadow-sm" />
+            <span className="relative flex w-16 items-center">
+              <span className="h-px w-full border-t-2 border-dashed border-primary/35" />
+              <span className="absolute left-1/2 flex size-6 -translate-x-1/2 items-center justify-center rounded-full bg-card text-primary shadow-sm ring-1 ring-border">
+                {loading ? <Loader2 className="size-3.5 animate-spin" /> : <ArrowLeftRight className="size-3.5" />}
+              </span>
+            </span>
+            <AppLogo appId={app.id} size={46} className="shadow-sm" />
           </div>
+          <DialogTitle className="mt-4 text-center">Connect {app.name}</DialogTitle>
+          <DialogDescription className="mx-auto mt-1 max-w-sm text-center">{app.description}</DialogDescription>
+          <ol className="mt-4 flex items-center justify-center gap-2 text-[11.5px] font-medium text-muted-foreground">
+            {[m === "oauth" ? `Sign in to ${app.name}` : "Add credentials", "Medha verifies access", "Ready for workers"].map((label, i) => (
+              <li key={label} className="flex items-center gap-2">
+                {i > 0 && <span className="h-px w-4 bg-border" />}
+                <span className={cn("flex size-4 items-center justify-center rounded-full text-[10px] font-semibold", i === 0 ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>{i + 1}</span>
+                <span className={i === 0 ? "text-foreground" : ""}>{label}</span>
+              </li>
+            ))}
+          </ol>
         </div>
         {(methods.length > 1) && (
           <div className="mt-5">
@@ -272,12 +288,22 @@ export function ManageConnectionDrawer({ appId, onClose }: { appId: string | nul
               </Badge>
             </div>
             <div className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
-              {conn.status !== "healthy" && (
-                <div className="mb-5 rounded-xl border border-danger/30 bg-danger-soft/60 p-3 text-[13px]">
-                  <p className="font-medium">{conn.status === "expired" ? "The login has expired" : "Calls to this app are failing"}</p>
-                  <p className="mt-0.5 text-muted-foreground">{(conn.statusDetail) ? conn.statusDetail : conn.status === "expired" ? "Reconnect to refresh the token. Runs that need it are paused." : "The provider returned errors for the last 12 calls. Reconnecting usually fixes revoked permissions."}</p>
-                </div>
-              )}
+              {conn.status !== "healthy" && (() => {
+                const fix = setupLink(conn.statusDetail);
+                return (
+                  <div className={cn("mb-5 rounded-xl border p-3 text-[13px]", fix ? "border-warning/30 bg-warning-soft/60" : "border-danger/30 bg-danger-soft/60")}>
+                    <p className="font-medium">{fix ? "Signed in — one setup step left" : conn.status === "expired" ? "The login has expired" : "Calls to this app are failing"}</p>
+                    <p className="mt-0.5 break-words text-muted-foreground">
+                      <LinkedText text={conn.statusDetail ?? (conn.status === "expired" ? "Reconnect to refresh the token. Runs that need it are paused." : "The provider returned errors for the last 12 calls. Reconnecting usually fixes revoked permissions.")} />
+                    </p>
+                    {fix && (
+                      <a href={fix} target="_blank" rel="noreferrer" className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3 py-1.5 text-[12.5px] font-medium text-background hover:opacity-90">
+                        Enable the API in Google Cloud <ExternalLink className="size-3.5" />
+                      </a>
+                    )}
+                  </div>
+                );
+              })()}
               <div className="grid grid-cols-3 gap-2 text-center">
                 {[
                   ["Actions · 30d", conn.actionsUsed30d.toLocaleString("en-IN")],
@@ -293,7 +319,7 @@ export function ManageConnectionDrawer({ appId, onClose }: { appId: string | nul
               {((
                 <div className="mt-4 rounded-xl border border-border p-3 text-[12.5px]">
                   <p className="font-medium">{conn.mode === "live" ? `Connected account${conn.account ? ` · ${conn.account}` : ""}` : "Provider credentials required"}</p>
-                  <p className="mt-0.5 text-muted-foreground">{conn.mode === "live" ? (conn.statusDetail ?? "Credentials stored encrypted") : "Reconnect with your account to use real data."}</p>
+                  <p className="mt-0.5 break-words text-muted-foreground">{conn.mode === "live" ? (conn.status === "healthy" ? (conn.statusDetail ?? "Credentials stored encrypted") : "Credentials stored encrypted") : "Reconnect with your account to use real data."}</p>
                 </div>
               ))}
               {((conn.appId === "slack" || conn.appId === "whatsapp")) && conn.mode === "live" && (
@@ -714,5 +740,28 @@ export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onO
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const URL_RE = /(https:\/\/[^\s]+[^\s.,)])/g;
+
+/** A provider's setup link in a connection's status, e.g. Google's "enable this API" page. */
+export function setupLink(detail: string | null | undefined) {
+  return /https:\/\/console\.(?:developers|cloud)\.google\.com\/[^\s]+[^\s.,)]/.exec(detail ?? "")?.[0] ?? null;
+}
+
+function LinkedText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(URL_RE).map((part, i) =>
+        i % 2 ? (
+          <a key={i} href={part} target="_blank" rel="noreferrer" className="break-all text-primary underline underline-offset-2">
+            {part.replace(/^https:\/\//, "").slice(0, 48)}…
+          </a>
+        ) : (
+          part
+        ),
+      )}
+    </>
   );
 }

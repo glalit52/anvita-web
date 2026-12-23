@@ -11,23 +11,23 @@ import { Banners } from "./banners";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   return (
-    <div className="flex h-dvh overflow-hidden">
-      <div className="hidden w-64 shrink-0 border-r border-border lg:block">
+    <div className="flex h-dvh overflow-hidden bg-background">
+      <div className="hidden h-dvh w-[260px] shrink-0 border-r border-border lg:block">
         <Sidebar />
       </div>
       <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 lg:hidden" />
-          <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-72 border-r border-border shadow-pop animate-fade-in lg:hidden">
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-[2px] lg:hidden" />
+          <Dialog.Content className="fixed inset-y-0 left-0 z-50 h-dvh w-[288px] max-w-[86vw] border-r border-border shadow-pop animate-fade-in lg:hidden">
             <Dialog.Title className="sr-only">Navigation</Dialog.Title>
             <Sidebar onNavigate={() => setMobileOpen(false)} />
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex h-dvh min-w-0 flex-1 flex-col">
         <Banners />
         <Topbar onMenu={() => setMobileOpen(true)} />
-        <main className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">{children}</main>
+        <main id="main" className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</main>
       </div>
       <CommandPalette />
       <ProductTour />

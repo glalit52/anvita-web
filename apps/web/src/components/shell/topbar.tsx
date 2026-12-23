@@ -28,7 +28,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
   const pct = (creditsUsed / creditsTotal) * 100;
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background/85 px-3 backdrop-blur md:px-5">
+    <header className="z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/80 px-3 backdrop-blur-md md:px-5">
       <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={onMenu} aria-label="Open menu">
         <Menu />
       </Button>

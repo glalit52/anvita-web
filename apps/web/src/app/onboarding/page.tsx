@@ -8,7 +8,6 @@ import { Logo } from "@/components/brand/logo";
 import { AppLogo } from "@/components/brand/app-logo";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
 import { isLive } from "@/lib/api";
 import { ConnectDialog } from "@/components/integrations/dialogs";
 import { appById } from "@/lib/apps";
@@ -51,16 +50,24 @@ export default function OnboardingPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-subtle">
-      <header className="flex items-center justify-between px-6 py-5">
+    <div className="relative min-h-dvh bg-background">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(55%_100%_at_50%_0%,rgba(0,102,255,0.10),transparent)]" />
+      <header className="relative flex items-center justify-between px-5 py-5 sm:px-8">
         <Logo />
-        <span className="text-[12.5px] text-muted-foreground">
+        <span className="rounded-full border border-border bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground shadow-sm">
           Step {step + 1} of {steps.length}
         </span>
       </header>
-      <div className="mx-auto max-w-2xl px-4 pb-16">
-        <Progress value={((step + 1) / steps.length) * 100} className="mb-8" />
-        <div className="rounded-3xl border border-border bg-card p-6 shadow-soft md:p-10">
+      <div className="relative mx-auto max-w-2xl px-4 pb-16">
+        <ol className="mb-6 grid grid-cols-4 gap-2" aria-label="Setup progress">
+          {steps.map((label, i) => (
+            <li key={label} className="grid gap-2">
+              <span className={`h-1.5 rounded-full transition-colors ${i <= step ? "bg-primary" : "bg-border"}`} />
+              <span className={`hidden text-[12px] font-medium sm:block ${i === step ? "text-foreground" : "text-muted-foreground"}`}>{label}</span>
+            </li>
+          ))}
+        </ol>
+        <div className="rounded-[22px] border border-border bg-card p-6 shadow-soft md:p-10">
           {step === 0 && (
             <div className="grid gap-5">
               <div>

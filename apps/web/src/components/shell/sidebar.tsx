@@ -33,12 +33,12 @@ function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void 
       onClick={onNavigate}
       data-tour={item.href}
       className={cn(
-        "group flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground",
-        active && "bg-card text-foreground shadow-sm ring-1 ring-border",
+        "group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.045] hover:text-foreground",
+        active && "bg-primary-soft text-primary-soft-foreground hover:bg-primary-soft hover:text-primary-soft-foreground",
       )}
     >
-      <Icon className={cn("size-[17px]", active ? "text-primary" : "text-muted-foreground group-hover:text-foreground")} />
-      <span className="flex-1">{t(item.tkey)}</span>
+      <Icon className={cn("size-[17px] shrink-0", active ? "text-primary" : "text-muted-foreground group-hover:text-foreground")} />
+      <span className="flex-1 truncate">{t(item.tkey)}</span>
       {badge > 0 && (
         <span className={cn("rounded-full px-1.5 text-[11px] font-semibold tabular-nums", item.badge === "approvals" ? "bg-saffron text-white" : "bg-primary text-primary-foreground")}>
           {badge}
@@ -56,8 +56,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const t = useT();
   const pinned = workers.filter((w) => w.pinned);
   return (
-    <aside className="flex h-full w-full flex-col gap-4 bg-sidebar px-3 py-3">
-      <div className="flex items-center justify-between px-1">
+    <aside className="flex h-full w-full flex-col bg-sidebar">
+      <div className="shrink-0 space-y-3 px-3 pb-2 pt-3">
+      <div className="flex h-8 items-center justify-between px-1">
         <Link href="/home" onClick={onNavigate}>
           <Logo />
         </Link>
@@ -65,8 +66,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-card px-2.5 py-2 text-left shadow-sm transition-colors hover:bg-subtle cursor-pointer">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-amber-400 to-orange-600 text-sm font-bold text-white">{(wsName || "W").slice(0, 1).toUpperCase()}</span>
+          <button className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-card px-2.5 py-2 text-left shadow-sm transition-colors hover:border-primary/30 hover:bg-subtle cursor-pointer">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#3d9bff] to-[#0b3fb8] text-sm font-bold text-white">{(wsName || "W").slice(0, 1).toUpperCase()}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-semibold">{wsName}</span>
               <span className="block truncate text-[11.5px] text-muted-foreground">{workspace.plan} · {wsRegion}</span>
@@ -77,7 +78,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <DropdownMenuContent align="start" className="w-64">
           <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
           <DropdownMenuItem>
-            <span className="flex size-5 items-center justify-center rounded bg-gradient-to-br from-amber-400 to-orange-600 text-[10px] font-bold text-white">K</span>
+            <span className="flex size-5 items-center justify-center rounded bg-gradient-to-br from-[#3d9bff] to-[#0b3fb8] text-[10px] font-bold text-white">K</span>
             {wsName} <span className="ml-auto text-[11px] text-muted-foreground">current</span>
           </DropdownMenuItem>
           <DropdownMenuItem>
@@ -90,7 +91,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      </div>
 
+      <div className="scrollbar-thin min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-2">
       <nav className="flex flex-col gap-0.5">
         {mainNav.map((i) => (
           <NavLink key={i.href} item={i} onNavigate={onNavigate} />
@@ -98,7 +101,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </nav>
 
       <div>
-        <p className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">{t("nav.build")}</p>
+        <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">{t("nav.build")}</p>
         <nav className="flex flex-col gap-0.5">
           {buildNav.map((i) => (
             <NavLink key={i.href} item={i} onNavigate={onNavigate} />
@@ -108,14 +111,14 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       <div>
         <div className="flex items-center justify-between px-2.5 pb-1">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">{t("nav.pinned")}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">{t("nav.pinned")}</p>
           <Link href="/workers/new" onClick={onNavigate} className="rounded p-0.5 text-muted-foreground hover:bg-card hover:text-foreground" aria-label="New worker">
             <Plus className="size-3.5" />
           </Link>
         </div>
         <div className="flex flex-col gap-0.5">
           {pinned.map((w) => (
-            <Link key={w.id} href={`/workers/${w.id}`} onClick={onNavigate} className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] text-muted-foreground hover:bg-card hover:text-foreground">
+            <Link key={w.id} href={`/workers/${w.id}`} onClick={onNavigate} className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] text-muted-foreground hover:bg-foreground/[0.045] hover:text-foreground">
               <span className="text-[15px] leading-none">{w.emoji}</span>
               <span className="flex-1 truncate">{w.name}</span>
               <StatusDot tone={w.status === "live" ? "success" : w.status === "canary" ? "warning" : "muted"} />
@@ -124,12 +127,14 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </div>
 
-      <div className="mt-auto flex flex-col gap-2">
-        <SuggestionsCard onNavigate={onNavigate} />
+      <SuggestionsCard onNavigate={onNavigate} />
+      </div>
+
+      <div className="shrink-0 border-t border-border px-3 py-2.5">
         <nav className="flex flex-col gap-0.5">
           <NavLink item={settingsNav} onNavigate={onNavigate} />
           <StaffLink onNavigate={onNavigate} />
-          <Link href="/help" onClick={onNavigate} className="flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px] font-medium text-muted-foreground hover:bg-card hover:text-foreground">
+          <Link href="/help" onClick={onNavigate} className="flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px] font-medium text-muted-foreground hover:bg-foreground/[0.045] hover:text-foreground">
             <CircleHelp className="size-[17px]" /> {t("nav.help")}
           </Link>
         </nav>
@@ -158,9 +163,9 @@ function SuggestionsCard({ onNavigate }: { onNavigate?: () => void }) {
   }, [load]);
   if ((!items?.length)) return null;
   return (
-    <div className="rounded-xl border border-border bg-card p-3 shadow-sm" data-testid="suggestions-card">
+    <div className="rounded-xl border border-primary/15 bg-gradient-to-br from-primary-soft to-card p-3" data-testid="suggestions-card">
       <div className="flex items-center gap-2 text-[13px] font-medium">
-        <Sparkles className="size-4 text-saffron" /> {(`${items!.length} automation${items!.length === 1 ? "" : "s"} suggested`)}
+        <Sparkles className="size-4 text-primary" /> {(`${items!.length} automation${items!.length === 1 ? "" : "s"} suggested`)}
       </div>
       <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{("Medha noticed requests your team keeps repeating.")}</p>
       <Link href="/home#suggestions" onClick={onNavigate} className="mt-2 inline-block text-[12px] font-medium text-primary hover:underline">

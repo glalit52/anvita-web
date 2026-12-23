@@ -4,7 +4,7 @@ import { isLive, post } from "@/lib/api";
 import { load } from "@/lib/backend";
 import { removeCustomApi, useCustomApis } from "@/lib/custom-apis";
 import { toast } from "sonner";
-import { Check, ChevronRight, Code2, Plug, Plus, RefreshCw, Search, Server, Trash2, TriangleAlert } from "lucide-react";
+import { Check, ChevronRight, CircleCheck, Code2, Plug, Plus, RefreshCw, Search, Server, Settings2, Trash2, TriangleAlert } from "lucide-react";
 import { PageContainer } from "@/components/shell/app-shell";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { confirm } from "@/components/ui/confirm";
 import { AppLogo } from "@/components/brand/app-logo";
-import { AddMcpDialog, ConnectDialog, ImportOpenApiDialog, ManageConnectionDrawer } from "@/components/integrations/dialogs";
+import { AddMcpDialog, ConnectDialog, ImportOpenApiDialog, ManageConnectionDrawer, setupLink } from "@/components/integrations/dialogs";
 import { apps, appById } from "@/lib/apps";
 import { useApp } from "@/lib/store";
 import type { AppDef } from "@/lib/types";
@@ -49,6 +49,8 @@ export default function IntegrationsPage() {
   const connectedIds = new Set(connections.map((c) => c.appId));
   const catalog = apps.filter((a) => (method === "all" || (method === "oauth" ? auth[a.id]?.oauthConfigured : !!auth[a.id]?.apiKey)) && (cat === "All" || a.category === cat) && (a.name.toLowerCase().includes(q.toLowerCase()) || a.description.toLowerCase().includes(q.toLowerCase())));
   const issues = connections.filter((c) => c.status !== "healthy").length;
+  const healthy = connections.length - issues;
+  const live = isLive();
 
   return (
     <PageContainer>
@@ -67,12 +69,29 @@ export default function IntegrationsPage() {
         }
       />
 
+      <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
+        {[
+          { label: "Connected apps", value: connections.length, icon: Plug, tone: "text-primary bg-primary-soft" },
+          { label: "Healthy", value: healthy, icon: CircleCheck, tone: "text-success bg-success-soft" },
+          { label: "Need attention", value: issues, icon: TriangleAlert, tone: issues ? "text-danger bg-danger-soft" : "text-muted-foreground bg-muted" },
+        ].map(({ label, value, icon: Icon, tone }) => (
+          <div key={label} className="flex flex-col items-start gap-2 rounded-xl border border-border bg-card px-3 py-3 shadow-sm sm:flex-row sm:items-center sm:gap-3 sm:px-4">
+            <span className={cn("flex size-9 items-center justify-center rounded-lg", tone)}><Icon className="size-[18px]" /></span>
+            <div>
+              <p className="text-[22px] font-semibold leading-none tabular-nums">{value}</p>
+              <p className="mt-1 text-[11.5px] leading-tight text-muted-foreground sm:text-[12px]">{label}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
       <div className="mt-8 flex items-center gap-2">
-        <h2 className="text-[15px] font-semibold">Connected ({connections.length})</h2>
-        {issues > 0 && (
-          <Badge variant="danger">
-            <TriangleAlert /> {issues} need attention
-          </Badge>
+        <h2 className="text-[15px] font-semibold">Connected</h2>
+        {live && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-medium text-success" title="Status updates arrive in real time">
+            <span className="relative flex size-1.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" /><span className="relative inline-flex size-1.5 rounded-full bg-success" /></span>
+            Live
+          </span>
         )}
       </div>
       {connections.length === 0 ? (
@@ -91,9 +110,9 @@ export default function IntegrationsPage() {
                   tabIndex={0}
                   onClick={() => setManaging(c.appId)}
                   onKeyDown={(e) => e.key === "Enter" && setManaging(c.appId)}
-                  className={cn("flex cursor-pointer items-center gap-3 border-b border-border px-4 py-3 transition-colors hover:bg-subtle", i % 2 === 0 && "md:border-r")}
+                  className={cn("flex cursor-pointer items-center gap-3 border-b border-border px-4 py-3.5 transition-colors hover:bg-subtle", i % 2 === 0 && "md:border-r")}
                 >
-                  <AppLogo appId={c.appId} size={32} />
+                  <AppLogo appId={c.appId} size={36} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <p className="truncate text-[13.5px] font-medium">{app?.name ?? c.appId}</p>
@@ -108,7 +127,11 @@ export default function IntegrationsPage() {
                       {c.sharedWith?.length ? ` · shared with ${c.sharedWith.join(", ")}` : ""}
                     </p>
                   </div>
-                  {c.status === "healthy" ? (
+                  {c.status !== "healthy" && setupLink(c.statusDetail) ? (
+                    <Badge variant="warning">
+                      <Settings2 /> Setup needed
+                    </Badge>
+                  ) : c.status === "healthy" ? (
                     <Badge variant="success">
                       <Check /> Healthy
                     </Badge>
@@ -240,7 +263,7 @@ export default function IntegrationsPage() {
       <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold">App directory</h2>
         <label className="ml-auto flex items-center gap-2 text-sm">Setup method
-          <select className="rounded-md border border-input bg-card p-2" value={method} onChange={e => setMethod(e.target.value)}>
+          <select className="h-9 rounded-lg border border-input bg-card px-2.5 text-[13px]" value={method} onChange={e => setMethod(e.target.value)}>
             <option value="all">All methods</option><option value="oauth">Configured OAuth</option><option value="key">Credentials</option>
           </select>
         </label>
@@ -265,19 +288,22 @@ export default function IntegrationsPage() {
         {catalog.map((a) => {
           const connected = connectedIds.has(a.id);
           return (
-            <div key={a.id} className="flex flex-col rounded-xl border border-border bg-card p-4 transition-shadow hover:shadow-soft">
+            <div key={a.id} className={cn("group flex flex-col rounded-2xl border bg-card p-4 transition-all hover:-translate-y-0.5 hover:shadow-soft", connected ? "border-success/30" : "border-border hover:border-primary/30")}>
               <div className="flex items-start justify-between">
-                <AppLogo appId={a.id} size={36} />
+                <span className="relative">
+                  <AppLogo appId={a.id} size={42} />
+                  {connected && <span className="absolute -bottom-1 -right-1 flex size-4 items-center justify-center rounded-full bg-success text-white ring-2 ring-card"><Check className="size-2.5" strokeWidth={3} /></span>}
+                </span>
                 <Badge variant={a.provider === "native" ? "primary" : a.provider === "mcp" ? "info" : "default"}>{a.provider === "native" ? "Native" : a.provider === "mcp" ? "MCP" : "Via Composio"}</Badge>
               </div>
-              <p className="mt-3 text-[14px] font-medium">{a.name}</p>
+              <p className="mt-3 text-[14px] font-semibold">{a.name}</p>
               <p className="mt-0.5 flex-1 text-[12.5px] text-muted-foreground">{a.description}</p>
               {connected ? (
                 <Button size="sm" variant="secondary" className="mt-3" onClick={() => setManaging(a.id)}>
                   <Check /> Connected · Manage
                 </Button>
               ) : (
-                <Button size="sm" variant="outline" className="mt-3" onClick={() => setConnecting(a)}>
+                <Button size="sm" variant="outline" className="mt-3 group-hover:border-primary/40 group-hover:text-primary" onClick={() => setConnecting(a)}>
                   <Plus /> Connect
                 </Button>
               )}

@@ -11,7 +11,7 @@ export const brand = {
     "Build AI workers for employee and customer operations. Connect business apps, review sensitive actions and trace workflow runs in Medha by Anvita.",
   publisher: "Anvita AI",
   publisherUrl: "https://anvita.ai/",
-  themeColor: "#352965",
-  backgroundColor: "#202341",
+  themeColor: "#0066FF",
+  backgroundColor: "#0A0D14",
   socialImage: "/medha-social.png",
 };

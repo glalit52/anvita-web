@@ -413,7 +413,7 @@ export function Inspector({ node, onChange, onDelete, issues = [], catalog = nul
               </Select>
             </Field>
             <Field label={str("file", str("language", "python") === "javascript" ? "step.js" : "step.py")} hint={(<>{CODE_HINT} Leave empty and AI writes the code at run time.</>)}>
-              <Textarea rows={14} spellCheck={false} className="bg-[#0f1020] font-mono text-[11.5px] leading-relaxed text-[#d6d7f5]" value={str("code", (""))} onChange={(e) => set("code", e.target.value)} aria-label="Code" />
+              <Textarea rows={14} spellCheck={false} className="bg-[#0a0d14] font-mono text-[11.5px] leading-relaxed text-slate-200" value={str("code", (""))} onChange={(e) => set("code", e.target.value)} aria-label="Code" />
             </Field>
           </>
         )}

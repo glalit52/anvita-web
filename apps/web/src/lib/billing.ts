@@ -82,7 +82,7 @@ export async function checkout(credits: number, prefill: { name?: string; email?
       name: "Medha",
       description: `${credits.toLocaleString("en-IN")} credits`,
       prefill,
-      theme: { color: "#5B4CF0" },
+      theme: { color: "#0066FF" },
       handler: async (resp: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
         try {
           resolve(await settled(await post<VerifyResult>("/billing/razorpay/verify", { orderId: resp.razorpay_order_id, paymentId: resp.razorpay_payment_id, signature: resp.razorpay_signature })));
@@ -117,7 +117,7 @@ export async function subscribeCheckout(plan: string, interval: "month" | "year"
       name: "Medha",
       description: `${plan[0].toUpperCase()}${plan.slice(1)} plan (${interval}ly)`,
       prefill,
-      theme: { color: "#5B4CF0" },
+      theme: { color: "#0066FF" },
       handler: async (resp: { razorpay_subscription_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
         try {
           resolve(await settled(await post<VerifyResult>("/billing/razorpay/subscription/verify", { subscriptionId: resp.razorpay_subscription_id ?? r.subscriptionId, paymentId: resp.razorpay_payment_id, signature: resp.razorpay_signature })));

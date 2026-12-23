@@ -56,7 +56,7 @@ function copy(text: string, what = "Copied") {
 function CodeBlock({ code }: { code: string }) {
   return (
     <div className="relative">
-      <pre className="overflow-x-auto rounded-xl bg-[#0f1020] p-4 font-mono text-[12px] leading-relaxed text-[#d6d7f5]">{code}</pre>
+      <pre className="overflow-x-auto rounded-xl bg-[#0a0d14] p-4 font-mono text-[12px] leading-relaxed text-slate-200">{code}</pre>
       <button onClick={() => copy(code)} className="absolute right-2 top-2 rounded-md p-1.5 text-[#9a9bd0] hover:bg-white/10 cursor-pointer" aria-label="Copy code">
         <Copy className="size-3.5" />
       </button>

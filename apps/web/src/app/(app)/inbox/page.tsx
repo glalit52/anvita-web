@@ -129,7 +129,15 @@ export default function InboxPage() {
 
       {!c ? (
         <div className="flex flex-1 items-center justify-center p-8">
-          <EmptyState icon={<Headset />} title="Nothing selected" description="Pick a conversation on the left." />
+          {open.length || resolved.length ? (
+            <EmptyState icon={<Headset />} title="Pick a conversation" description="Choose a handoff on the left to read the transcript, reply to the customer and resolve it." />
+          ) : (
+            <EmptyState
+              icon={<Headset />}
+              title="No handoffs yet"
+              description="When a customer-facing Worker can't finish a conversation — a refund above its limit, an angry customer, a question it can't answer — it hands the chat to a person here, with the full transcript."
+            />
+          )}
         </div>
       ) : (
         <div className="flex min-w-0 flex-1 flex-col">

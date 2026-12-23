@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ChartColumn, Download } from "lucide-react";
+import Link from "next/link";
+import { ChartColumn, Download, MessageSquare, Sparkles } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PageContainer } from "@/components/shell/app-shell";
 import { EmptyState, PageHeader, Stat } from "@/components/ui/misc";
@@ -185,12 +186,36 @@ export default function AnalyticsPage() {
             {liveUsage.period.succeeded} succeeded · {liveUsage.period.failed} failed · {liveUsage.period.reviewed} required review · Estimated savings use 12 minutes per successful Worker run.
           </p>}
           <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="Estimated hours saved" value={`${hoursSaved.toLocaleString("en-IN")} h`} hint={`valued at ₹${((hoursSaved * 500) / 100000).toFixed(2)}L (₹500/h)`} />
-            <Stat label="Cost per task" value={`₹${costPerTask.toFixed(2)}`} delta={pctDelta(costPerTask, prevCost, true)} hint="vs ₹38 human baseline" />
-            <Stat label="Automation rate" value={`${avgAuto(data).toFixed(0)}%`} delta={prev ? { value: `${avgAuto(data) - avgAuto(prev) >= 0 ? "+" : "−"}${Math.abs(avgAuto(data) - avgAuto(prev)).toFixed(1)} pts`, positive: avgAuto(data) >= avgAuto(prev) } : undefined} hint="Successful Worker runs without approval, as a share of all runs" />
-            <Stat label="Credits used" value={formatCredits(totalCredits)} delta={pctDelta(totalCredits, prev ? credits(prev) : null, true)} hint={`${totalRuns.toLocaleString("en-IN")} runs in ${days} days`} />
+            <Stat label="Estimated hours saved" value={`${hoursSaved.toLocaleString("en-IN")} h`} hint={hoursSaved ? `≈ ₹${Math.round(hoursSaved * 500).toLocaleString("en-IN")} of team time at ₹500/h` : "Counted for each successful Worker run"} />
+            <Stat label="Cost per task" value={totalRuns ? `₹${costPerTask.toFixed(2)}` : "—"} delta={totalRuns ? pctDelta(costPerTask, prevCost, true) : undefined} hint="vs ₹38 human baseline" />
+            <Stat label="Automation rate" value={totalRuns ? `${avgAuto(data).toFixed(0)}%` : "—"} delta={prev && totalRuns ? { value: `${avgAuto(data) - avgAuto(prev) >= 0 ? "+" : "−"}${Math.abs(avgAuto(data) - avgAuto(prev)).toFixed(1)} pts`, positive: avgAuto(data) >= avgAuto(prev) } : undefined} hint="Successful Worker runs without approval, as a share of all runs" />
+            <Stat label="Credits used" value={formatCredits(totalCredits)} delta={pctDelta(totalCredits, prev ? credits(prev) : null, true)} hint={`${totalRuns.toLocaleString("en-IN")} ${totalRuns === 1 ? "run" : "runs"} in ${days} days`} />
           </div>
 
+          {liveUsage.period && !totalRuns && !totalCredits && !worker ? (
+            <div className="mt-6">
+              <EmptyState
+                icon={<ChartColumn />}
+                title={`No activity in the last ${days} days`}
+                description="Charts for credits, automation rate, hours saved and cost per outcome fill in as people use Ask Medha and your Workers run."
+                action={
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button asChild size="sm">
+                      <Link href="/chat">
+                        <MessageSquare /> Ask Medha
+                      </Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href="/workers/new">
+                        <Sparkles /> Create a Worker
+                      </Link>
+                    </Button>
+                  </div>
+                }
+              />
+            </div>
+          ) : (
+          <>
           <div className="mt-6 grid gap-6 xl:grid-cols-3">
             <Card className="xl:col-span-2">
               <CardHeader className="flex-row items-center justify-between">
@@ -266,7 +291,7 @@ export default function AnalyticsPage() {
                   <LineChart data={data} margin={{ left: 0, right: 8, top: 4 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                     <XAxis dataKey="day" tick={axisTick} axisLine={false} tickLine={false} interval={days === 7 ? 1 : days === 30 ? 6 : 20} />
-                    <YAxis tick={axisTick} axisLine={false} tickLine={false} width={36} domain={["dataMin - 3", "dataMax + 3"]} unit="%" allowDecimals={false} />
+                    <YAxis tick={axisTick} axisLine={false} tickLine={false} width={36} domain={[0, 100]} unit="%" allowDecimals={false} />
                     <Tooltip contentStyle={tooltipStyle} formatter={(v) => [`${v}%`, "Automation"]} />
                     <Line type="monotone" dataKey="automated" stroke="var(--series-1)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
                   </LineChart>
@@ -310,6 +335,13 @@ export default function AnalyticsPage() {
                   </tr>
                 </THead>
                 <tbody>
+                  {!liveUsage.period?.byWorker.length && (
+                    <TR>
+                      <TD colSpan={5} className="py-8 text-center text-muted-foreground">
+                        No Worker runs in this period.
+                      </TD>
+                    </TR>
+                  )}
                   {liveUsage.period?.byWorker.map((w) => (
                     <TR key={w.workerId}>
                       <TD className="font-medium">
@@ -345,6 +377,13 @@ export default function AnalyticsPage() {
                 </tr>
               </THead>
               <tbody>
+                {!teams.length && (
+                  <TR>
+                    <TD colSpan={7} className="py-8 text-center text-muted-foreground">
+                      No usage in this period.
+                    </TD>
+                  </TR>
+                )}
                 {teams.map((t) => (
                   <TR key={t.team}>
                     <TD className="font-medium">{t.team}</TD>
@@ -359,6 +398,8 @@ export default function AnalyticsPage() {
               </tbody>
             </Table>
           </Card>
+          </>
+          )}
         </>
       )}
     </PageContainer>

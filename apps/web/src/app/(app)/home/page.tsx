@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Clock, Headset, Lightbulb, Sparkles, TriangleAlert, Workflow, Zap } from "lucide-react";
+import { Activity, ArrowRight, CheckCheck, Headset, Lightbulb, Plug, Sparkles, Store, Target, TriangleAlert, Workflow } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip as RTooltip, XAxis } from "recharts";
 import { PageContainer } from "@/components/shell/app-shell";
 import { Composer } from "@/components/chat/composer";
@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Stat, StatusDot } from "@/components/ui/misc";
+import { BUILT_IN_APPS, GetStarted } from "@/components/home/get-started";
 import { AppLogo, AppStack } from "@/components/brand/app-logo";
 import { useApp } from "@/lib/store";
 import { runAgent } from "@/lib/simulate";
@@ -54,6 +55,11 @@ export default function HomePage() {
   const visibleSuggestions = (liveSuggestions ?? []).map((s) => ({ id: s.id, title: s.title, evidence: s.evidence, apps: s.apps, saving: `${s.occurrences}× asked`, prompt: s.prompt }));
   const connections = useApp((s) => s.connections);
   const credits = useApp((s) => s.creditsUsed);
+  const creditsTotal = useApp((s) => s.creditsTotal);
+  const unhealthy = connections.filter((c) => c.status !== "healthy" && !BUILT_IN_APPS.includes(c.appId));
+  const totalRuns = usage.reduce((n, d) => n + d.runs, 0);
+  const finished = runs.filter((r) => r.status === "succeeded" || r.status === "failed");
+  const successRate = finished.length ? Math.round((finished.filter((r) => r.status === "succeeded").length / finished.length) * 100) : null;
   const ready = useApp((s) => s.liveReady);
   const openHandoffs = inbox.filter((c) => !inboxState[c.id]?.resolved);
 
@@ -84,11 +90,13 @@ export default function HomePage() {
         </div>
       </section>
 
+      {ready && <GetStarted />}
+
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Runs · 30 days" value={usage.length ? usage.reduce((n, d) => n + d.runs, 0) : "—"} />
-        <Stat label="Pending approvals" value={ready ? approvals.length : "—"} />
-        <Stat label="Open handoffs" value={ready ? openHandoffs.length : "—"} />
-        <Stat label="Credits used" value={ready ? formatCredits(credits) : "—"} />
+        <Stat label="Runs · 30 days" value={usage.length ? totalRuns : "—"} hint={usage.length ? (!totalRuns ? "No runs yet" : successRate === null ? "Ask Medha and Worker runs" : `${successRate}% of Worker runs succeeded`) : undefined} />
+        <Stat label="Pending approvals" value={ready ? approvals.length : "—"} hint={ready ? (approvals.length ? "Waiting on your team" : "Nothing waiting") : undefined} />
+        <Stat label="Open handoffs" value={ready ? openHandoffs.length : "—"} hint={ready ? (openHandoffs.length ? "Customers waiting for a person" : "No one waiting") : undefined} />
+        <Stat label="Credits used" value={ready ? formatCredits(credits) : "—"} hint={ready && creditsTotal ? `of ${formatCredits(creditsTotal)} this cycle` : undefined} />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
@@ -105,6 +113,15 @@ export default function HomePage() {
             </Button>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
+            {ready && !approvals.length && !openHandoffs.length && !unhealthy.length && (
+              <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-6 py-10 text-center">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-success-soft text-success">
+                  <CheckCheck className="size-5" />
+                </span>
+                <p className="text-[14px] font-medium">Nothing needs you right now</p>
+                <p className="max-w-sm text-[12.5px] text-muted-foreground">Approvals before Medha sends, pays or changes records, customer handoffs and app problems show up here.</p>
+              </div>
+            )}
             {approvals.slice(0, 3).map((a) => (
               <Link key={a.id} href="/approvals" className="flex items-center gap-3 rounded-xl border border-border p-3 transition-colors hover:bg-subtle">
                 <AppLogo appId={a.appId} size={32} />
@@ -134,10 +151,15 @@ export default function HomePage() {
                 <Badge variant="info">Take over</Badge>
               </Link>
             ))}
-            {connections.filter((c) => c.status !== "healthy").map((c) => (
-              <Link key={c.appId} href="/integrations" className="flex items-center gap-3 rounded-xl border p-3">
-                <TriangleAlert className="size-4 text-danger" />
-                <span>{appById[c.appId]?.name ?? c.appId} requires attention</span>
+            {unhealthy.map((c) => (
+              <Link key={c.appId} href="/integrations" className="flex items-center gap-3 rounded-xl border border-border p-3 transition-colors hover:bg-subtle">
+                <span className="flex size-8 items-center justify-center rounded-lg bg-danger-soft text-danger">
+                  <TriangleAlert className="size-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13.5px] font-medium">{appById[c.appId]?.name ?? c.appId} needs to be reconnected</p>
+                  <p className="truncate text-[12px] text-muted-foreground">{c.statusDetail || "Workers that use it will pause until it's fixed"}</p>
+                </div>
                 <Badge variant="danger">{c.status}</Badge>
               </Link>
             ))}
@@ -150,7 +172,14 @@ export default function HomePage() {
             <p className="text-[12.5px] text-muted-foreground">Runs per day, last 30 days</p>
           </CardHeader>
           <CardContent>
-            <div className="h-40">
+            <div className="relative h-40">
+              {usage.length > 0 && !totalRuns && (
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 text-center">
+                  <Activity className="size-5 text-muted-foreground" />
+                  <p className="text-[13px] font-medium">No runs yet</p>
+                  <p className="max-w-[16rem] text-[12px] text-muted-foreground">Daily Worker runs appear here once your first Worker goes live.</p>
+                </div>
+              )}
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={usage} margin={{ left: 0, right: 0, top: 4, bottom: 0 }}>
                   <defs>
@@ -168,6 +197,8 @@ export default function HomePage() {
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
               {[
                 { icon: Workflow, label: "Live Workers", value: String(workers.filter((w) => w.status === "live" || w.status === "canary").length) },
+                { icon: Plug, label: "Connected apps", value: String(connections.filter((c) => !BUILT_IN_APPS.includes(c.appId)).length) },
+                { icon: Target, label: "Success rate", value: successRate === null ? "—" : `${successRate}%` },
               ].map(({ icon: Icon, label, value }) => (
                 <div key={label} className="rounded-xl bg-muted/60 py-2">
                   <Icon className="mx-auto size-4 text-muted-foreground" />
@@ -197,7 +228,7 @@ export default function HomePage() {
               <p className="mt-3 text-[14px] font-medium leading-snug">{s.title}</p>
               <p className="mt-1 flex-1 text-[12.5px] text-muted-foreground">{s.evidence}</p>
               <div className="mt-4 flex gap-2">
-                {((
+                {(
                   <Button
                     size="sm"
                     className="flex-1"
@@ -208,7 +239,7 @@ export default function HomePage() {
                   >
                     <Sparkles /> {t("home.automate")}
                   </Button>
-                ))}
+                )}
                 <Button
                   size="sm"
                   variant="ghost"
@@ -236,6 +267,27 @@ export default function HomePage() {
             </Button>
           </CardHeader>
           <CardContent className="flex flex-col divide-y divide-border">
+            {ready && !workers.length && (
+              <div className="flex flex-col items-center gap-2 py-6 text-center">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                  <Workflow className="size-5" />
+                </span>
+                <p className="text-[14px] font-medium">No AI Workers yet</p>
+                <p className="max-w-sm text-[12.5px] text-muted-foreground">Workers run a job on their own — on a schedule, a trigger or a channel — and ask before anything risky.</p>
+                <div className="mt-1 flex flex-wrap justify-center gap-2">
+                  <Button asChild size="sm">
+                    <Link href="/workers/new">
+                      <Sparkles /> Create a Worker
+                    </Link>
+                  </Button>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href="/marketplace">
+                      <Store /> Browse Marketplace
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            )}
             {workers.slice(0, 5).map((w) => (
               <Link key={w.id} href={`/workers/${w.id}`} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                 <span className="flex size-9 items-center justify-center rounded-xl text-lg" style={{ background: w.color + "1f" }}>
@@ -264,6 +316,15 @@ export default function HomePage() {
             </Badge>
           </CardHeader>
           <CardContent className="flex flex-col gap-1">
+            {ready && !runs.length && (
+              <div className="flex flex-col items-center gap-2 py-6 text-center">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                  <Activity className="size-5" />
+                </span>
+                <p className="text-[14px] font-medium">No Worker runs yet</p>
+                <p className="max-w-sm text-[12.5px] text-muted-foreground">Every run shows up here the moment it starts, with its status as it changes.</p>
+              </div>
+            )}
             {runs.slice(0, 6).map((r) => (
               <div key={r.id} className="flex items-center gap-3 rounded-lg px-1 py-1.5 text-[13px]">
                 <span className="w-16 shrink-0 font-mono text-[11.5px] text-muted-foreground">{r.startedAt}</span>

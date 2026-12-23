@@ -76,7 +76,11 @@ const mapWorker = (w: S): Worker => ({ ...(w as Worker), lastRun: rel(w.lastRun)
 const mapMember = (m: S): Member => ({ id: m.id, name: m.name, email: m.email, role: m.role, status: m.status, lastActive: rel(m.lastActive), sso: m.sso });
 const mapKb = (k: S): KnowledgeBase => ({ ...(k as KnowledgeBase), updatedAt: rel(k.updatedAt), sources: (k.sources ?? []).map((s: S) => ({ ...s, stale: s.status === "synced" && Date.parse(s.lastSync) < Date.now() - 30 * 86400_000, lastSync: s.status === "syncing" ? "syncing…" : rel(s.lastSync) })) });
 const mapMemory = (m: S): MemoryItem => ({ ...(m as MemoryItem), learnedAt: rel(m.learnedAt) });
-const mapAudit = (a: S): AuditEvent => ({ id: a.id, time: hhmmss(a.time), actor: a.actor, actorType: a.actorType, action: a.action, target: a.target, channel: a.channel, ip: a.ip });
+const auditTime = (t: string) => {
+  const d = new Date(t);
+  return Number.isNaN(d.getTime()) ? hhmmss(t) : d.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+};
+const mapAudit = (a: S): AuditEvent => ({ id: a.id, time: auditTime(a.time), actor: a.actor, actorType: a.actorType, action: a.action, target: a.target, channel: a.channel, ip: a.ip });
 const mapKey = (k: S): ApiKey => ({ ...(k as ApiKey), createdAt: shortDate(k.createdAt), lastUsed: rel(k.lastUsed) });
 const mapNotification = (n: S): AppNotification => ({ id: n.id, appId: n.appId, title: n.title, meta: n.meta, href: n.href, read: n.read });
 const mapQueue = (q: S): QueueItem => ({ ...(q as QueueItem), updatedAt: rel(q.updatedAt) });

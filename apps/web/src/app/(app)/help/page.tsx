@@ -11,6 +11,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Field } from "@/components/settings/field";
 import { useApp } from "@/lib/store";
 import { cn, sleep } from "@/lib/utils";
+import { brand } from "@/lib/site";
 
 const articles = [
   { cat: "Getting started", q: "What can I ask Medha to do?", a: "Anything that uses your connected apps, the web or code: reports and PDFs, spreadsheets and reconciliations, dashboards, research, drafting emails and messages, updating records. Medha shows a plan and a credit estimate before it starts and asks before it sends, pays or changes anything." },
@@ -118,7 +119,9 @@ export default function HelpPage() {
               <CardTitle className="flex items-center gap-2">
                 <LifeBuoy className="size-4" /> Contact support
               </CardTitle>
-              <p className="text-[12.5px] text-muted-foreground">Contact the support address configured for this workspace.</p>
+              <p className="text-[12.5px] text-muted-foreground">
+                Opens an email to <span className="font-medium text-foreground">{brand.supportEmail}</span> with your workspace details filled in. We reply within one business day.
+              </p>
             </CardHeader>
             <CardContent>
               <form
@@ -127,9 +130,9 @@ export default function HelpPage() {
                   e.preventDefault();
                   setTouched(true);
                   if (message.trim().length < 10) return;
-                  const recipient = process.env.NEXT_PUBLIC_SUPPORT_EMAIL;
-                  if (!recipient) return;
-                  window.location.href = `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(topic)}&body=${encodeURIComponent(message)}`;
+                  const { workspaceInfo, profile } = useApp.getState();
+                  const body = `${message.trim()}\n\n—\nWorkspace: ${workspaceInfo.name} (${workspaceInfo.plan})\nFrom: ${profile.name} <${profile.email}>\nPage: ${window.location.origin}/help`;
+                  window.location.href = `mailto:${brand.supportEmail}?subject=${encodeURIComponent(`[Medha · ${topic}] ${workspaceInfo.name}`)}&body=${encodeURIComponent(body)}`;
                 }}
               >
                 <Field label="Topic">
@@ -144,8 +147,8 @@ export default function HelpPage() {
                 <Field label="Message" error={touched && message.trim().length < 10 ? "Tell us a bit more (at least 10 characters)" : undefined}>
                   <Textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="What's going on?" />
                 </Field>
-                <Button type="submit" disabled={!process.env.NEXT_PUBLIC_SUPPORT_EMAIL}>
-                  {sending && <Loader2 className="animate-spin" />} {process.env.NEXT_PUBLIC_SUPPORT_EMAIL ? "Open email draft" : "Support email unavailable"}
+                <Button type="submit">
+                  {sending && <Loader2 className="animate-spin" />} Open email draft
                 </Button>
               </form>
             </CardContent>

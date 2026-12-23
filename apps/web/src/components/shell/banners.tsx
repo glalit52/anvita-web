@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Eye, Info, TriangleAlert, X } from "lucide-react";
+import Link from "next/link";
+import { Eye, Info, KeyRound, TriangleAlert, X } from "lucide-react";
+import { useApp } from "@/lib/store";
 import { endSupportSession, get, isLive, supportSession, type SupportSessionInfo } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +14,13 @@ export function Banners() {
   const [items, setItems] = useState<Announcement[]>([]);
   const [support, setSupport] = useState<SupportSessionInfo | null>(null);
   const [dismissed, setDismissed] = useState<string[]>([]);
+  const [modelReady, setModelReady] = useState(true);
+  const role = useApp((s) => s.workspaceInfo.role);
+  const ready = useApp((s) => s.liveReady);
+  useEffect(() => {
+    if (!ready || supportSession()) return;
+    get<{ ready?: boolean }>("/models").then((m) => setModelReady(m.ready !== false), () => {});
+  }, [ready]);
   useEffect(() => {
     setSupport(supportSession());
     try {
@@ -31,7 +40,8 @@ export function Banners() {
     }
   };
   const shown = items.filter((a) => a.level === "critical" || !dismissed.includes(a.id));
-  if (!support && shown.length === 0) return null;
+  const canFix = role === "owner" || role === "admin";
+  if (!support && shown.length === 0 && modelReady) return null;
   return (
     <div className="shrink-0">
       {support && (
@@ -48,6 +58,20 @@ export function Banners() {
           >
             End support session
           </button>
+        </div>
+      )}
+      {!modelReady && (
+        <div role="status" className="flex flex-wrap items-center gap-2 bg-warning-soft px-4 py-1.5 text-[12.5px] text-warning" data-testid="model-banner">
+          <KeyRound className="size-4 shrink-0" />
+          <span className="flex-1">
+            <span className="font-medium">Medha&apos;s AI model isn&apos;t connected yet</span> — chats and Workers can&apos;t run until it is.
+            {canFix ? " Add your Anthropic API key to start." : " Ask a workspace owner or admin to connect it."}
+          </span>
+          {canFix && (
+            <Link href="/settings/models" className="rounded border border-current px-2 py-0.5 font-medium hover:bg-black/5">
+              Connect model
+            </Link>
+          )}
         </div>
       )}
       {shown.map((a) => (

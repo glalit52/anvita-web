@@ -123,6 +123,7 @@ function TierCard({ t, live }: { t: (typeof tiers)[number]; live?: { model: stri
 
 interface LiveModels {
   provider: "anthropic" | "scripted" | "byo";
+  ready?: boolean;
   tiers: { id: "fast" | "balanced" | "precise"; model: string; enabled: boolean; calls: number; share: number }[];
   apiKey: { last4: string; addedAt: string | null } | null;
   totalCalls30d: number;
@@ -228,7 +229,13 @@ export default function ModelsPage() {
                 </button>
               </div>
             ) : (
-              <p className="mt-3 text-[12.5px] text-muted-foreground">{info?.provider === "scripted" ? "This server runs the offline demo model — add a key to use Claude." : "Using Medha-managed Claude models."} Other providers (Bedrock, Vertex) can be added by your developers in the model router.</p>
+              info?.ready === false ? (
+                <p className="mt-3 rounded-lg bg-warning-soft px-3 py-2 text-[12.5px] text-warning">
+                  <span className="font-medium">No model is connected yet.</span> Add an Anthropic API key (from console.anthropic.com → API keys) to turn on Ask Medha and your Workers. Usage is billed to your Anthropic account.
+                </p>
+              ) : (
+                <p className="mt-3 text-[12.5px] text-muted-foreground">{info?.provider === "scripted" ? "This server runs the offline demo model — add a key to use Claude." : "Using Medha-managed Claude models."} Other providers (Bedrock, Vertex) can be added by your developers in the model router.</p>
+              )
             )}
           </Card>
         ))}

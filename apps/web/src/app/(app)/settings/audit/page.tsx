@@ -58,7 +58,7 @@ export default function AuditPage() {
             { value: "system", label: "System" },
           ]}
         />
-        <span className="ml-auto text-[12px] text-muted-foreground">{filtered.length} events</span>
+        <span className="ml-auto text-[12px] text-muted-foreground">{filtered.length} {filtered.length === 1 ? "event" : "events"}</span>
       </div>
       <Card>
         <Table>

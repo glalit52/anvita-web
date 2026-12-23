@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Check, ChevronRight, CircleCheck, Code2, Plug, Plus, RefreshCw, Search, Server, Settings2, Trash2, TriangleAlert } from "lucide-react";
 import { PageContainer } from "@/components/shell/app-shell";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
+import { BUILT_IN_APPS } from "@/components/home/get-started";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -50,6 +51,7 @@ export default function IntegrationsPage() {
   const catalog = apps.filter((a) => (method === "all" || (method === "oauth" ? auth[a.id]?.oauthConfigured : !!auth[a.id]?.apiKey)) && (cat === "All" || a.category === cat) && (a.name.toLowerCase().includes(q.toLowerCase()) || a.description.toLowerCase().includes(q.toLowerCase())));
   const issues = connections.filter((c) => c.status !== "healthy").length;
   const healthy = connections.length - issues;
+  const businessApps = connections.filter((c) => !BUILT_IN_APPS.includes(c.appId)).length;
   const live = isLive();
 
   return (
@@ -71,7 +73,7 @@ export default function IntegrationsPage() {
 
       <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
         {[
-          { label: "Connected apps", value: connections.length, icon: Plug, tone: "text-primary bg-primary-soft" },
+          { label: businessApps === 1 ? "Business app connected" : "Business apps connected", value: businessApps, icon: Plug, tone: "text-primary bg-primary-soft" },
           { label: "Healthy", value: healthy, icon: CircleCheck, tone: "text-success bg-success-soft" },
           { label: "Need attention", value: issues, icon: TriangleAlert, tone: issues ? "text-danger bg-danger-soft" : "text-muted-foreground bg-muted" },
         ].map(({ label, value, icon: Icon, tone }) => (

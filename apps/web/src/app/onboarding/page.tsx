@@ -32,8 +32,11 @@ export default function OnboardingPage() {
   const [role, setRole] = useState(roles[0]);
   const [picked, setPicked] = useState<string[]>([]);
   const [channel, setChannel] = useState("slack");
-  const [company, setCompany] = useSetting("workspace.name", useApp.getState().workspaceInfo.name || "");
-  const [region, setRegion] = useSetting("workspace.region", "India (Mumbai)");
+  // Fall back to the live workspace (named at sign-up) once it has loaded.
+  const workspaceName = useApp((s) => s.workspaceInfo.name);
+  const workspaceRegion = useApp((s) => s.workspaceInfo.region);
+  const [company, setCompany] = useSetting("workspace.name", workspaceName || "");
+  const [region, setRegion] = useSetting("workspace.region", workspaceRegion || "India (Mumbai)");
   const [, setHomeChannel] = useSetting("workspace.homeChannel", "slack");
   const [, setGoals] = useSetting("onboarding.goals", "");
   const [dialogApp, setDialogApp] = useState<string | null>(null);
@@ -200,7 +203,7 @@ export default function OnboardingPage() {
                     Skip
                   </Button>
                 )}
-                <Button onClick={next}>
+                <Button onClick={next} disabled={step === 0 && !String(company).trim()}>
                   Continue <ArrowRight />
                 </Button>
               </div>

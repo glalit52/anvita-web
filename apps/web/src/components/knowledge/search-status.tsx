@@ -34,7 +34,7 @@ export function SearchStatus() {
         </span>
       ) : (
         <span>
-          <span className="font-medium">Keyword search.</span> Semantic search turns on when the server has pgvector and an embeddings key.
+          <span className="font-medium">Keyword search is on.</span> Answers match the exact words in your documents. Search by meaning can be turned on for your workspace — contact support to enable it.
         </span>
       )}
       {s.mode === "hybrid" && (

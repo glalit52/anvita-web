@@ -70,7 +70,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#3d9bff] to-[#0b3fb8] text-sm font-bold text-white">{(wsName || "W").slice(0, 1).toUpperCase()}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-semibold">{wsName}</span>
-              <span className="block truncate text-[11.5px] text-muted-foreground">{workspace.plan} · {wsRegion}</span>
+              <span className="block truncate text-[11.5px] text-muted-foreground"><span className="capitalize">{workspace.plan}</span> · {wsRegion}</span>
             </span>
             <ChevronsUpDown className="size-4 text-muted-foreground" />
           </button>
@@ -147,7 +147,14 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 function StaffLink({ onNavigate }: { onNavigate?: () => void }) {
   const [staff, setStaff] = useState(false);
   useEffect(() => {
-    if ((!supportSession())) get("/admin/me").then(() => setStaff(true), () => {});
+    if (supportSession()) return;
+    // Ask once per browser session: everyone except platform staff gets a 404 here.
+    const cached = sessionStorage.getItem("medha-staff");
+    if (cached) return setStaff(cached === "1");
+    get("/admin/me").then(
+      () => (sessionStorage.setItem("medha-staff", "1"), setStaff(true)),
+      () => sessionStorage.setItem("medha-staff", "0"),
+    );
   }, []);
   if (!staff) return null;
   return <NavLink item={{ href: "/admin", tkey: "nav.admin", label: "Platform console", icon: ShieldCheck }} onNavigate={onNavigate} />;

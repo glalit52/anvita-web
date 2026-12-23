@@ -1,6 +1,5 @@
 // Configure the actual public frontend origin before building a production release.
-// MEDHA_SITE_URL is the variable's name from before the Medha rename.
-const configured = process.env.MEDHA_SITE_URL || process.env.MEDHA_SITE_URL;
+const configured = process.env.MEDHA_SITE_URL;
 export const siteOrigin = configured ? new URL(configured).origin : undefined;
 
 export const brand = {
@@ -14,4 +13,6 @@ export const brand = {
   themeColor: "#0066FF",
   backgroundColor: "#0A0D14",
   socialImage: "/medha-social.png",
+  /** Where the in-app "Contact support" form sends people; override with NEXT_PUBLIC_SUPPORT_EMAIL. */
+  supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@anvita.ai",
 };

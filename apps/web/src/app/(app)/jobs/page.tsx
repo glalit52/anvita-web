@@ -93,6 +93,7 @@ export default function JobsPage() {
           {editing ? <option value={editing.id}>{editing.title}</option> : <option value="">Choose a recent conversation</option>}
           {!editing && available.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
         </Select>
+        {!editing && !loading && !available.length && <span className="text-[12px] text-muted-foreground">No conversations to track yet. Start a chat with Medha, then come back to assign it to a teammate with a due date.</span>}
       </label>
       <label className="grid gap-2 text-sm">Owner
         <Select required name="owner" defaultValue={editing?.memberId ?? eligible.find(m => m.email === email)?.id}>

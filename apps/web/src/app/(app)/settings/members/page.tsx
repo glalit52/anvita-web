@@ -93,12 +93,13 @@ export default function MembersPage() {
   const list = members.filter((m) => (m.name + m.email + m.role).toLowerCase().includes(q.toLowerCase()));
   const active = members.filter((m) => m.status === "active").length;
   const invited = members.length - active;
+  const ssoCount = members.filter((m) => m.sso).length;
 
   return (
     <>
       <SectionHeader
         title="Members & roles"
-        description={`${members.length} seats · ${active} active${invited ? ` · ${invited} invited` : ""} · provisioned via Google Workspace SSO + SCIM`}
+        description={`${members.length} ${members.length === 1 ? "member" : "members"} · ${active} active${invited ? ` · ${invited} invited` : ""}${ssoCount ? ` · ${ssoCount} via single sign-on` : ""} · credits are shared, not per seat`}
         actions={
           <Button onClick={() => setInviteOpen(true)}>
             <UserPlus /> Invite

@@ -14,7 +14,7 @@ import { Field } from "@/components/settings/field";
 import { useApp, useSetting } from "@/lib/store";
 import { downloadFile } from "@/lib/download";
 import { get, isLive, patch } from "@/lib/api";
-import { checkout, useBillingInfo, type BillingInfo } from "@/lib/billing";
+import { checkout, reconcileBilling, useBillingInfo, verifyStripeReturn, type BillingInfo, type PayProvider } from "@/lib/billing";
 import { BillingProfileCard, LiveInvoices, LivePlans } from "@/components/settings/live-billing";
 import { cn, formatCredits, sleep } from "@/lib/utils";
 
@@ -48,7 +48,10 @@ function TopUpDialog({ open, onOpenChange, payment, info }: { open: boolean; onO
   const livePacks = (info?.packs.length) ? info.packs.map((p) => ({ credits: p.credits, price: p.price, tag: p.discount ? `Save ${Math.round(p.discount * 100)}%` : undefined, total: p.total })) : null;
   const list: { credits: number; price: number; tag?: string; total?: number }[] = livePacks ?? packs;
   const pack = list[Math.min(pick, list.length - 1)];
-  const provider = info?.razorpay ? "Razorpay (UPI, cards, netbanking)" : info?.stripe ? "Stripe Checkout" : null;
+  const both = !!(info?.razorpay && info?.stripe);
+  const [via, setVia] = useState<PayProvider>("razorpay");
+  const chosen: PayProvider | null = both ? via : info?.razorpay ? "razorpay" : info?.stripe ? "stripe" : null;
+  const provider = chosen === "razorpay" ? "Razorpay (UPI, cards, netbanking, wallets)" : chosen === "stripe" ? "Stripe Checkout (cards and local methods)" : null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -68,6 +71,7 @@ function TopUpDialog({ open, onOpenChange, payment, info }: { open: boolean; onO
             </button>
           ))}
         </div>
+        {both && <ProviderPicker value={via} onChange={setVia} />}
         <p className="mt-3 text-[12px] text-muted-foreground">
           + {Math.round((info?.taxRate ?? 0.18) * 100)}% GST ({inr(Math.round(pack.price * (info?.taxRate ?? 0.18)))}) · {((provider ? `pay with ${provider}` : "checkout unavailable until a payment provider is configured"))}
         </p>
@@ -81,9 +85,13 @@ function TopUpDialog({ open, onOpenChange, payment, info }: { open: boolean; onO
               setPaying(true);
               if ((provider)) {
                 try {
-                  const result = await checkout(pack.credits, { name: profile.name, email: profile.email });
+                  const result = await checkout(pack.credits, { name: profile.name, email: profile.email }, chosen ?? undefined);
                   if (result === "paid") {
                     toast.success(`${formatCredits(pack.credits)} credits added`);
+                    onOpenChange(false);
+                  }
+                  if (result === "pending") {
+                    toast("Payment received — it's still processing at the provider. Credits are added automatically once it clears.");
                     onOpenChange(false);
                   }
                   if (result === "redirected") return;
@@ -165,10 +173,23 @@ export default function BillingPage() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const c = q.get("checkout");
-    if (!c) return;
-    if (c === "success") toast.success("Payment received — credits appear as soon as the provider confirms it");
-    else toast("Checkout cancelled");
-    window.history.replaceState(null, "", window.location.pathname);
+    const sessionId = q.get("session_id");
+    if (c) window.history.replaceState(null, "", window.location.pathname);
+    if (c === "cancelled") toast("Checkout cancelled");
+    void (async () => {
+      if (c === "success" && sessionId) {
+        try {
+          const r = await verifyStripeReturn(sessionId);
+          if (r.status === "paid") toast.success(r.kind === "credits" ? `${formatCredits(r.credits ?? 0)} credits added` : `Payment confirmed — you're on the ${r.plan ? r.plan[0].toUpperCase() + r.plan.slice(1) : "new"} plan`);
+          else if (r.status === "pending") toast("Payment received — it's still processing at Stripe. We'll apply it automatically once it clears.");
+          else toast.error("The payment didn't go through. No charge was applied.");
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : "Couldn't confirm the payment yet — we'll keep checking");
+        }
+      } else if (c === "success") toast.success("Payment received — confirming with the provider");
+      // Pick up anything unfinished: a tab closed mid-payment, or a payment that cleared later.
+      await reconcileBilling().then((n) => n > 0 && toast.success("A pending payment was confirmed"), () => {});
+    })();
   }, []);
   const used = useApp((s) => s.creditsUsed);
   const total = useApp((s) => s.creditsTotal);
@@ -295,5 +316,17 @@ export default function BillingPage() {
         }}
       />
     </>
+  );
+}
+
+function ProviderPicker({ value, onChange }: { value: PayProvider; onChange: (v: PayProvider) => void }) {
+  return (
+    <div className="mt-4 inline-flex rounded-lg bg-muted p-0.5 text-[12.5px]" role="group" aria-label="Pay with">
+      {(["razorpay", "stripe"] as const).map((v) => (
+        <button key={v} type="button" onClick={() => onChange(v)} aria-pressed={value === v} className={cn("rounded-md px-3 py-1.5 cursor-pointer", value === v ? "bg-card font-medium shadow-sm" : "text-muted-foreground")}>
+          {v === "razorpay" ? "Razorpay · UPI, cards, netbanking" : "Stripe · cards"}
+        </button>
+      ))}
+    </div>
   );
 }

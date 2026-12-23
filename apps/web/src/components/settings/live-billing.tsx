@@ -13,7 +13,7 @@ import { apiBlob, get, post, put } from "@/lib/api";
 import { load } from "@/lib/backend";
 import { downloadFile } from "@/lib/download";
 import { useApp } from "@/lib/store";
-import { subscribeCheckout } from "@/lib/billing";
+import { BILLING_CHANGED, subscribeCheckout, type PayProvider } from "@/lib/billing";
 import { cn, formatCredits } from "@/lib/utils";
 
 type PlanId = "starter" | "growth" | "business" | "enterprise";
@@ -75,13 +75,19 @@ export function LivePlans() {
   const [yearly, setYearly] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const profile = useApp((s) => s.profile);
+  const [via, setVia] = useState<PayProvider>("razorpay");
   const reload = () => get<PlansResponse>("/billing/plans").then(setData, (e) => toast.error((e as Error).message));
   useEffect(() => {
     void reload();
+    const onChange = () => void reload();
+    window.addEventListener(BILLING_CHANGED, onChange);
+    return () => window.removeEventListener(BILLING_CHANGED, onChange);
   }, []);
   if (!data) return <Card className="mt-6 p-5 text-[13px] text-muted-foreground">Loading plans…</Card>;
   const { subscription: sub, usage } = data;
   const current = data.plans.find((p) => p.id === sub.plan) ?? data.plans[0];
+  const both = data.providers.razorpay && data.providers.stripe;
+  const chosen: PayProvider | undefined = both ? via : undefined;
 
   const choose = async (p: Plan) => {
     if (p.id === "enterprise") {
@@ -92,11 +98,12 @@ export function LivePlans() {
     if (downgrade && !(await confirm({ title: `Move to ${p.name}?`, description: p.id === "starter" ? "Paid features stop at the end of the current period. Limits above Starter (members, Workers, connections) stop new additions." : "The new plan starts with your next billing period.", confirmLabel: `Switch to ${p.name}` }))) return;
     setBusy(p.id);
     try {
-      const r = await subscribeCheckout(p.id, yearly ? "year" : "month", { name: profile.name, email: profile.email });
+      const r = await subscribeCheckout(p.id, yearly ? "year" : "month", { name: profile.name, email: profile.email }, chosen);
       if (r === "redirected") return;
       if (r === "activated") toast.success(`You're on ${p.name}`);
       if (r === "scheduled") toast.success(`${p.name} starts when the current period ends`);
-      if (r === "paid") toast.success(`Payment received — ${p.name} activates as soon as the provider confirms it`);
+      if (r === "paid") toast.success(`Payment confirmed — you're on ${p.name}`);
+      if (r === "pending") toast(`Payment received — ${p.name} activates automatically once the provider clears it`);
       await Promise.all([reload(), load.workspace()]);
     } catch (e) {
       toast.error((e as Error).message);
@@ -176,6 +183,17 @@ export function LivePlans() {
 
       <div className="mb-3 mt-8 flex items-center justify-between">
         <h3 className="text-[15px] font-semibold">Plans</h3>
+        <div className="ml-auto mr-2 flex items-center gap-2">
+          {both && (
+            <div className="inline-flex rounded-lg bg-muted p-0.5 text-[12.5px]" role="group" aria-label="Pay with">
+              {(["razorpay", "stripe"] as const).map((v) => (
+                <button key={v} type="button" onClick={() => setVia(v)} aria-pressed={via === v} className={cn("rounded-md px-3 py-1.5 cursor-pointer", via === v ? "bg-card font-medium shadow-sm" : "text-muted-foreground")}>
+                  {v === "razorpay" ? "Razorpay" : "Stripe"}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="inline-flex rounded-lg bg-muted p-0.5 text-[12.5px]" role="group" aria-label="Billing period">
           {[false, true].map((y) => (
             <button key={String(y)} onClick={() => setYearly(y)} className={cn("rounded-md px-3 py-1.5 cursor-pointer", yearly === y ? "bg-card font-medium shadow-sm" : "text-muted-foreground")}>
@@ -269,7 +287,10 @@ export function BillingProfileCard() {
 export function LiveInvoices() {
   const [rows, setRows] = useState<Invoice[] | null>(null);
   useEffect(() => {
-    get<{ data: Invoice[] }>("/billing/invoices").then((r) => setRows(r.data), () => setRows([]));
+    const load = () => get<{ data: Invoice[] }>("/billing/invoices").then((r) => setRows(r.data), () => setRows([]));
+    void load();
+    window.addEventListener(BILLING_CHANGED, load);
+    return () => window.removeEventListener(BILLING_CHANGED, load);
   }, []);
   return (
     <Card className="divide-y divide-border" data-testid="invoices">

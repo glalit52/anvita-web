@@ -188,6 +188,16 @@ export async function resetPassword(token: string, password: string) {
   setSession(null);
 }
 
+/**
+ * Change the password while signed in. The API signs out every other device and returns fresh
+ * tokens for this one; resolves to how many other sessions were signed out.
+ */
+export async function changePassword(currentPassword: string, newPassword: string) {
+  const r = await api<{ accessToken: string; refreshToken: string; signedOutSessions: number }>("POST", "/me/password", { currentPassword, newPassword });
+  replaceTokens(r.accessToken, r.refreshToken);
+  return r.signedOutSessions;
+}
+
 export async function logout() {
   const s = session;
   setSession(null);

@@ -168,6 +168,26 @@ export async function acceptInvite(token: string, password: string, name?: strin
   return r;
 }
 
+// ─── Forgot / reset password ───
+
+export interface ForgotPasswordResult { ok: true; delivery: "email" | "unavailable"; expiresInMinutes: number }
+
+/** Ask for a reset email. Answers the same whether or not the account exists. */
+export function requestPasswordReset(email: string) {
+  return api<ForgotPasswordResult>("POST", "/auth/password/forgot", { email });
+}
+
+/** Validate a reset link before showing the form; resolves to the (masked) account email. */
+export function checkResetToken(token: string) {
+  return api<{ email: string; mfaEnabled: boolean }>("POST", "/auth/password/reset/check", { token });
+}
+
+/** Set the new password. The API signs the account out everywhere, so drop this browser's session too. */
+export async function resetPassword(token: string, password: string) {
+  await api<void>("POST", "/auth/password/reset", { token, password });
+  setSession(null);
+}
+
 export async function logout() {
   const s = session;
   setSession(null);

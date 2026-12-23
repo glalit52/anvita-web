@@ -7,7 +7,7 @@ import { connectEvents, disconnectEvents, flushBufferedEvents, hydrate, installL
 import { useApp } from "@/lib/store";
 import { appById } from "@/lib/apps";
 
-const PUBLIC = [/^\/$/, /^\/login/, /^\/invite\//, /^\/auth\//];
+const PUBLIC = [/^\/$/, /^\/login/, /^\/forgot-password/, /^\/reset-password/, /^\/invite\//, /^\/auth\//];
 let installed = false;
 
 function userOf(jwt: string) {

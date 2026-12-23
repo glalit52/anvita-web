@@ -1,4 +1,5 @@
 "use client";
+import { hasSessionHint, writeSessionHint } from "./session-hint";
 
 // An empty production origin supports a same-origin /v1 reverse proxy.
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "")).replace(/\/$/, "");
@@ -38,6 +39,9 @@ function read(): Session | null {
 }
 
 let session: Session | null = read();
+// Keep the proxy's sign-in marker in step with what this browser actually holds
+// (also covers sessions created before the marker existed).
+if (typeof window !== "undefined" && hasSessionHint() !== !!session) writeSessionHint(!!session);
 
 export function getSession() {
   return session;
@@ -45,6 +49,7 @@ export function getSession() {
 
 export function setSession(s: Session | null) {
   session = s;
+  writeSessionHint(!!s);
   try {
     if (s) localStorage.setItem(KEY, JSON.stringify(s));
     else localStorage.removeItem(KEY);

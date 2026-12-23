@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ApiError, getSession, isLive } from "@/lib/api";
+import { ApiError, getSession, isLive, setSession } from "@/lib/api";
 import { connectEvents, disconnectEvents, flushBufferedEvents, hydrate, installLiveActions, load } from "@/lib/backend";
 import { useApp } from "@/lib/store";
 import { appById } from "@/lib/apps";
@@ -55,6 +55,7 @@ export function LiveSync() {
     if ((PUBLIC.some((re) => re.test(pathname)))) return;
     const s = getSession();
     if (!s) {
+      setSession(null); // drops a stale sign-in marker so the proxy doesn't bounce back here
       router.replace(`/login?next=${encodeURIComponent(pathname + location.search)}`);
       return;
     }

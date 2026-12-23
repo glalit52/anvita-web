@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Cable, GitPullRequest, ListChecks } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Cable, GitPullRequest, LayoutDashboard, ListChecks } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { WorkflowStarter } from "./workflow-starter";
 import { WorkloadPlanner } from "./workload-planner";
 
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { SESSION_HINT_COOKIE } from "@/lib/session-hint";
 import { appById } from "@/lib/apps";
 import { AppLogo } from "@/components/brand/app-logo";
 import { brand, siteOrigin } from "@/lib/site";
@@ -50,7 +52,9 @@ const section = "mx-auto w-full max-w-6xl px-5 sm:px-8";
 const cta = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#0066ff] px-5 py-3 font-medium text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-[#0052cc]";
 const marquee = ["gmail", "slack", "gdrive", "hubspot", "zendesk", "shopify", "notion", "jira", "github", "razorpay", "stripe", "salesforce", "teams", "whatsapp", "gcal", "okta"];
 
-export default function Landing() {
+export default async function Landing() {
+  // Read on the server so signed-in visitors get the right buttons on first paint (no flash).
+  const signedIn = (await cookies()).get(SESSION_HINT_COOKIE)?.value === "1";
   return (
     <div className="min-h-dvh bg-[#fafafc] text-slate-900">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
@@ -60,7 +64,13 @@ export default function Landing() {
           <nav aria-label="Product navigation" className="hidden gap-7 text-sm font-medium text-slate-600 md:flex">
             <a className="hover:text-slate-900" href="#workflows">Workflows</a><a className="hover:text-slate-900" href="#connectors">Connectors</a><a className="hover:text-slate-900" href="#controls">Controls</a><a className="hover:text-slate-900" href="#faq">FAQ</a>
           </nav>
-          <div className="ml-auto flex items-center gap-2 text-sm"><Link href="/login" className="rounded-lg px-3 py-2 font-medium text-slate-700 hover:bg-slate-100">Sign in</Link><Link href={signup} className={cta + " px-4 py-2"}>Get started</Link></div>
+          <div className="ml-auto flex items-center gap-2 text-sm">
+            {signedIn ? (
+              <Link href="/home" className={cta + " px-4 py-2"}><LayoutDashboard size={16} aria-hidden /> Open dashboard</Link>
+            ) : (
+              <><Link href="/login" className="rounded-lg px-3 py-2 font-medium text-slate-700 hover:bg-slate-100">Sign in</Link><Link href={signup} className={cta + " px-4 py-2"}>Get started</Link></>
+            )}
+          </div>
         </div>
       </header>
       <main>
@@ -72,7 +82,7 @@ export default function Landing() {
               <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold tracking-wide text-[#064899]"><span className="size-1.5 rounded-full bg-[#0066ff]" />Agent Medha · by Anvita AI</p>
               <h1 className="max-w-2xl text-[2.75rem] font-semibold leading-[1.05] tracking-[-0.04em] text-[#0b0f19] sm:text-6xl lg:text-[4.25rem]">AI workers for the work <span className="bg-gradient-to-r from-[#0066ff] to-[#1e40af] bg-clip-text text-transparent">between your apps.</span></h1>
               <p className="mt-6 max-w-lg text-lg leading-relaxed text-slate-600">Build a worker for the tasks your team handles every week. Connect its apps, decide where people approve actions, and follow each run from request to result.</p>
-              <div className="mt-8 flex flex-wrap items-center gap-3"><Link href={signup} className={cta}>Create a workspace <ArrowRight size={17} /></Link><a href="#workflows" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 font-medium text-slate-800 shadow-sm hover:border-slate-300">Explore workflows</a></div>
+              <div className="mt-8 flex flex-wrap items-center gap-3"><Link href={signedIn ? "/home" : signup} className={cta}>{signedIn ? "Go to your workspace" : "Create a workspace"} <ArrowRight size={17} /></Link><a href="#workflows" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 font-medium text-slate-800 shadow-sm hover:border-slate-300">Explore workflows</a></div>
               <div className="mt-10 flex items-center gap-3 text-sm text-slate-500"><span className="flex -space-x-1.5">{marquee.slice(0, 6).map((id) => <AppLogo key={id} appId={id} size={28} className="shadow-sm ring-2 ring-[#fafafc]" />)}</span>Works with the tools your team already uses</div>
             </div>
             <WorkflowStarter />
@@ -120,9 +130,15 @@ export default function Landing() {
         <section className={section + " pb-20"}>
           <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#0066ff] to-[#1e40af] px-6 py-12 text-center text-white sm:px-12">
             <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-white/10 blur-2xl" />
-            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Put your first worker to work this week</h2>
-            <p className="mx-auto mt-3 max-w-xl text-blue-100">Start on the free plan with trial credits. Connect one app, pick a template and run it with an approval step.</p>
-            <div className="mt-7 flex flex-wrap justify-center gap-3"><Link href={signup} className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-[#0b1f4b] hover:bg-blue-50">Create a workspace <ArrowRight size={17} /></Link><Link href="/login" className="inline-flex items-center rounded-xl border border-white/30 px-5 py-3 font-medium hover:bg-white/10">Sign in</Link></div>
+            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">{signedIn ? "Pick up where you left off" : "Put your first worker to work this week"}</h2>
+            <p className="mx-auto mt-3 max-w-xl text-blue-100">{signedIn ? "Your workers, approvals and connected apps are waiting in your workspace." : "Start on the free plan with trial credits. Connect one app, pick a template and run it with an approval step."}</p>
+            <div className="mt-7 flex flex-wrap justify-center gap-3">
+              {signedIn ? (
+                <><Link href="/home" className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-[#0b1f4b] hover:bg-blue-50">Open dashboard <ArrowRight size={17} /></Link><Link href="/workers/new" className="inline-flex items-center rounded-xl border border-white/30 px-5 py-3 font-medium hover:bg-white/10">Build a worker</Link></>
+              ) : (
+                <><Link href={signup} className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-[#0b1f4b] hover:bg-blue-50">Create a workspace <ArrowRight size={17} /></Link><Link href="/login" className="inline-flex items-center rounded-xl border border-white/30 px-5 py-3 font-medium hover:bg-white/10">Sign in</Link></>
+              )}
+            </div>
           </div>
         </section>
       </main>

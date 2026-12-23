@@ -9,7 +9,8 @@ import { AppLogo } from "@/components/brand/app-logo";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { API_URL, ApiError, get, isLive, login, loginMfa, logout, signup } from "@/lib/api";
+import { API_URL, ApiError, get, getSession, isLive, login, loginMfa, logout, signup } from "@/lib/api";
+import { signedInDestination } from "@/lib/session-hint";
 import { useApp } from "@/lib/store";
 
 function GoogleIcon() {
@@ -46,8 +47,11 @@ function LoginInner() {
     if ((params.get("signout"))) {
       void logout();
       useApp.setState({ liveReady: false });
+      return;
     }
-  }, [live, params]);
+    // Already signed in (the proxy normally catches this before the page loads).
+    if (getSession()) router.replace(signedInDestination(params.get("next")));
+  }, [live, params, router]);
 
   const [sso, setSso] = useState<{ google: boolean; microsoft: boolean } | null>(null);
   useEffect(() => {

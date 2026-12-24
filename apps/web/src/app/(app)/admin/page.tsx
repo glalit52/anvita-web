@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { ask, confirm } from "@/components/ui/confirm";
 import { Field } from "@/components/settings/field";
 import { ApiError, del, get, isLive, patch, post, startSupportSession } from "@/lib/api";
+import { ListSkeleton, LoadError, Loading, PanelSkeleton, Skeleton, SkeletonRows, StatTilesSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 
 // ─── Shapes returned by /v1/admin/* ───
 interface Me { userId: string; email: string; name: string; role: "superadmin" | "support" | "billing" }
@@ -61,7 +62,17 @@ export default function AdminPage() {
     });
   }, [live]);
 
-  if (me === null) return <PageContainer><p className="text-[13px] text-muted-foreground">Loading…</p></PageContainer>;
+  if (me === null)
+    return (
+      <PageContainer>
+        <Loading label="Loading platform console…">
+          <Skeleton className="h-5 w-32 rounded-full" />
+          <Skeleton className="mt-3 h-7 w-56" />
+          <Skeleton className="mt-2 h-4 w-96 max-w-full" />
+        </Loading>
+        <StatTilesSkeleton className="mt-8" />
+      </PageContainer>
+    );
   if (me === "denied")
     return (
       <PageContainer>
@@ -100,17 +111,33 @@ export default function AdminPage() {
 
 function useLoad<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const reload = useCallback(() => {
-    if (path) return get<T>(path).then(setData, fail);
+    if (path)
+      return get<T>(path).then(
+        (d) => (setData(d), setError(null)),
+        (e: Error) => (setError(e.message), fail(e)),
+      );
   }, [path]);
   useEffect(() => void reload(), [reload]);
-  return [data, reload] as const;
+  return [data, reload, error] as const;
+}
+
+/** First-load placeholder for a console tab: a skeleton, or the error with Retry. */
+function TabLoading({ error, onRetry, children }: { error: string | null; onRetry: () => void; children: React.ReactNode }) {
+  return error ? <LoadError className="mt-4" message={error} onRetry={onRetry} /> : <>{children}</>;
 }
 
 // ─── Overview ───
 function OverviewTab() {
-  const [o] = useLoad<Overview>("/admin/overview");
-  if (!o) return <p className="mt-4 text-[13px] text-muted-foreground">Loading…</p>;
+  const [o, reloadO, oError] = useLoad<Overview>("/admin/overview");
+  if (!o)
+    return (
+      <TabLoading error={oError} onRetry={() => void reloadO()}>
+        <StatTilesSkeleton className="mt-4" />
+        <PanelSkeleton className="mt-4 h-64" />
+      </TabLoading>
+    );
   return (
     <div className="mt-4 grid gap-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -138,7 +165,7 @@ function TenantsTab({ me, onOpen }: { me: Me; onOpen: (id: string) => void }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("/admin/tenants?limit=100");
-  const [list, reload] = useLoad<{ data: TenantRow[]; total: number }>(query);
+  const [list, reload, listError] = useLoad<{ data: TenantRow[]; total: number }>(query);
   const [creating, setCreating] = useState(false);
   const search = () => setQuery(`/admin/tenants?limit=100${q ? `&q=${encodeURIComponent(q)}` : ""}${status ? `&status=${status}` : ""}`);
   return (
@@ -161,6 +188,7 @@ function TenantsTab({ me, onOpen }: { me: Me; onOpen: (id: string) => void }) {
         <Table>
           <THead><TR><TH>Client</TH><TH>Plan</TH><TH>Status</TH><TH>Owner</TH><TH className="text-right">Members</TH><TH className="text-right">Workers</TH><TH className="text-right">Runs · 30d</TH><TH className="text-right">Credits left</TH><TH>Last activity</TH></TR></THead>
           <tbody>
+            {!list && <SkeletonRows cols={9} rows={6} error={listError} onRetry={() => void reload()} />}
             {list?.data.map((t) => (
               <TR key={t.id} className="cursor-pointer hover:bg-subtle" onClick={() => onOpen(t.id)} data-testid={`tenant-${t.id}`}>
                 <TD><p className="font-medium">{t.name}</p><p className="text-[11.5px] text-muted-foreground">{t.id}</p></TD>
@@ -247,10 +275,16 @@ function NewTenantDialog({ open, onClose, onCreated }: { open: boolean; onClose:
 }
 
 function TenantView({ id, me, onBack }: { id: string; me: Me; onBack: () => void }) {
-  const [t, reload] = useLoad<TenantDetail>(`/admin/tenants/${id}`);
+  const [t, reload, tError] = useLoad<TenantDetail>(`/admin/tenants/${id}`);
   const [notes, setNotes] = useState<string | null>(null);
   const [flag, setFlag] = useState("");
-  if (!t) return <p className="mt-6 text-[13px] text-muted-foreground">Loading…</p>;
+  if (!t)
+    return (
+      <TabLoading error={tError} onRetry={() => void reload()}>
+        <StatTilesSkeleton className="mt-6" />
+        <PanelSkeleton className="mt-4 h-72" />
+      </TabLoading>
+    );
   const isSuper = me.role === "superadmin";
   const canBill = me.role !== "support";
   const run = async (fn: () => Promise<unknown>, ok: string) => {
@@ -466,8 +500,13 @@ function UsersTab({ me }: { me: Me }) {
 
 // ─── Health ───
 function HealthTab() {
-  const [h, reload] = useLoad<{ jobs: { type: string; due: number; scheduled: number; running: number; failed_24h: number }[]; failedJobs: { id: string; type: string; error: string | null; at: string }[]; failedRunReasons: { error: string | null; n: number }[]; webhookDeliveries24h: Record<string, number>; connectorErrors: { appId: string; n: number }[] }>("/admin/health");
-  if (!h) return <p className="mt-4 text-[13px] text-muted-foreground">Loading…</p>;
+  const [h, reload, hError] = useLoad<{ jobs: { type: string; due: number; scheduled: number; running: number; failed_24h: number }[]; failedJobs: { id: string; type: string; error: string | null; at: string }[]; failedRunReasons: { error: string | null; n: number }[]; webhookDeliveries24h: Record<string, number>; connectorErrors: { appId: string; n: number }[] }>("/admin/health");
+  if (!h)
+    return (
+      <TabLoading error={hError} onRetry={() => void reload()}>
+        <TableSkeleton className="mt-4" rows={5} cols={5} />
+      </TabLoading>
+    );
   return (
     <div className="mt-4 grid gap-4">
       <div className="flex justify-end"><Button size="sm" variant="ghost" onClick={() => void reload()}><RefreshCw /> Refresh</Button></div>
@@ -491,7 +530,7 @@ function HealthTab() {
 
 // ─── Announcements ───
 function AnnouncementsTab({ me }: { me: Me }) {
-  const [list, reload] = useLoad<{ data: Announcement[] }>("/admin/announcements");
+  const [list, reload, listError] = useLoad<{ data: Announcement[] }>("/admin/announcements");
   const [title, setTitle] = useState("");
   const [level, setLevel] = useState<Announcement["level"]>("info");
   const [hours, setHours] = useState("24");
@@ -515,6 +554,7 @@ function AnnouncementsTab({ me }: { me: Me }) {
           <Button disabled={title.trim().length < 3} onClick={() => void create()}><Megaphone /> Publish</Button>
         </Card>
       )}
+      {!list && (listError ? <LoadError compact message={listError} onRetry={() => void reload()} /> : <ListSkeleton rows={3} avatar={false} label="Loading announcements…" />)}
       {list?.data.map((a) => {
         const liveNow = new Date(a.startsAt) <= new Date() && (!a.endsAt || new Date(a.endsAt) > new Date());
         return (
@@ -532,7 +572,7 @@ function AnnouncementsTab({ me }: { me: Me }) {
 
 // ─── Staff ───
 function StaffTab({ me }: { me: Me }) {
-  const [list, reload] = useLoad<{ data: StaffRow[] }>("/admin/staff");
+  const [list, reload, listError] = useLoad<{ data: StaffRow[] }>("/admin/staff");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("support");
   const add = async () => {
@@ -556,6 +596,7 @@ function StaffTab({ me }: { me: Me }) {
         <Table>
           <THead><TR><TH>Person</TH><TH>Role</TH><TH>2-step</TH><TH>Added</TH><TH /></TR></THead>
           <tbody>
+            {!list && <SkeletonRows cols={5} rows={3} error={listError} onRetry={() => void reload()} />}
             {list?.data.map((s) => (
               <TR key={s.userId}>
                 <TD><p className="font-medium">{s.name}</p><p className="text-[11.5px] text-muted-foreground">{s.email}</p></TD>
@@ -574,12 +615,13 @@ function StaffTab({ me }: { me: Me }) {
 
 // ─── Audit ───
 function AuditTab() {
-  const [list] = useLoad<{ data: AuditRow[] }>("/admin/audit?limit=200");
+  const [list, reload, listError] = useLoad<{ data: AuditRow[] }>("/admin/audit?limit=200");
   return (
     <Card className="mt-4 overflow-x-auto">
       <Table>
         <THead><TR><TH>When</TH><TH>Staff</TH><TH>Action</TH><TH>Client</TH><TH>Target</TH></TR></THead>
         <tbody>
+          {!list && <SkeletonRows cols={5} rows={8} error={listError} onRetry={() => void reload()} />}
           {list?.data.map((e) => (
             <TR key={e.id}><TD className="whitespace-nowrap text-[12.5px]">{when(e.createdAt)}</TD><TD className="text-[12.5px]">{e.actorEmail}</TD><TD><code className="text-[12px]">{e.action}</code></TD><TD className="text-[12px] text-muted-foreground">{e.targetWorkspaceId ?? "—"}</TD><TD className="max-w-80 truncate text-[12.5px]" title={e.target}>{e.target}</TD></TR>
           ))}

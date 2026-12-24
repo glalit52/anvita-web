@@ -171,13 +171,14 @@ export default function IntegrationsPage() {
       )}
 
       <div className="mt-10 flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-semibold">MCP servers & custom APIs ({mcpServers.length + customApis.length})</h2>
+        <h2 className="text-[15px] font-semibold">MCP servers & custom APIs{ready ? ` (${mcpServers.length + customApis.length})` : ""}</h2>
         <Button size="sm" variant="ghost" onClick={() => setMcpOpen(true)}>
           <Plus /> Add
         </Button>
       </div>
       <Card className="mt-3 divide-y divide-border">
-        {mcpServers.length === 0 && customApis.length === 0 && <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">No MCP servers or imported APIs yet.</p>}
+        {!ready && !loadError && <ListSkeleton rows={2} dense label="Loading MCP servers and custom APIs…" />}
+        {ready && mcpServers.length === 0 && customApis.length === 0 && <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">No MCP servers or imported APIs yet.</p>}
         {customApis.map((api) => (
           <div key={api.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
             <span className="flex size-8 items-center justify-center rounded-lg bg-info-soft text-info">

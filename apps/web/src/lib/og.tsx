@@ -16,11 +16,12 @@ export interface OgCard {
   points?: string[];
 }
 
-// Read once per build worker. Geist ships with the app (assets/og, SIL Open Font License).
+// Poppins, the brand's heading face, ships with the app (assets/og, SIL Open Font License).
+// Read once per build worker.
 const fonts = Promise.all(
   (["Medium", "SemiBold", "Bold"] as const).map(async (w, i) => ({
-    name: "Geist",
-    data: await readFile(join(process.cwd(), `assets/og/Geist-${w}.ttf`)),
+    name: "Poppins",
+    data: await readFile(join(process.cwd(), `assets/og/Poppins-${w}.ttf`)),
     weight: ([500, 600, 700] as const)[i],
     style: "normal" as const,
   })),
@@ -44,20 +45,6 @@ function Mark({ size }: { size: number }) {
   );
 }
 
-/**
- * Satori spaces some Geist word pairs unevenly ("workers  for"), so text is laid out word by word
- * with a fixed gap instead of relying on the space glyph.
- */
-function Words({ text, gap, style }: { text: string; gap: number; style: Record<string, string | number> }) {
-  return (
-    <div style={{ display: "flex", flexWrap: "wrap", columnGap: gap, ...style }}>
-      {text.split(/\s+/).map((w, i) => (
-        <span key={i}>{w}</span>
-      ))}
-    </div>
-  );
-}
-
 /** The branded 1200×630 card: dark Anvita navy, blue glow, logo, title, subtitle and key points. */
 export async function renderOgCard({ eyebrow, title, subtitle, points = [] }: OgCard) {
   const host = siteOrigin ? new URL(siteOrigin).host : "anvita.ai";
@@ -71,7 +58,7 @@ export async function renderOgCard({ eyebrow, title, subtitle, points = [] }: Og
           flexDirection: "column",
           justifyContent: "space-between",
           padding: "64px 72px",
-          fontFamily: "Geist",
+          fontFamily: "Poppins",
           color: "#ffffff",
           backgroundColor: "#0A0D14",
           backgroundImage:
@@ -82,7 +69,7 @@ export async function renderOgCard({ eyebrow, title, subtitle, points = [] }: Og
           <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
             <Mark size={64} />
             <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-              <span style={{ fontSize: 42, fontWeight: 700, letterSpacing: -1 }}>{brand.name}</span>
+              <span style={{ fontSize: 40, fontWeight: 700, letterSpacing: -0.5 }}>{brand.name}</span>
               <span style={{ fontSize: 24, fontWeight: 500, color: "#8B95A9" }}>by Anvita</span>
             </div>
           </div>
@@ -93,10 +80,10 @@ export async function renderOgCard({ eyebrow, title, subtitle, points = [] }: Og
           <div
             style={{ display: "flex", padding: "8px 18px", borderRadius: 999, border: "1px solid rgba(125,211,252,0.35)", backgroundColor: "rgba(0,102,255,0.16)", color: "#BFDBFE", fontSize: 21, fontWeight: 600 }}
           >
-            <Words text={eyebrow} gap={6} style={{}} />
+            {eyebrow}
           </div>
-          <Words text={title} gap={title.length > 48 ? 15 : 17} style={{ fontSize: title.length > 48 ? 60 : 68, fontWeight: 700, lineHeight: 1.08, letterSpacing: -2 }} />
-          <Words text={subtitle} gap={8} style={{ fontSize: 28, fontWeight: 500, lineHeight: 1.38, color: "#A7B0C2" }} />
+          <div style={{ display: "flex", fontSize: title.length > 48 ? 58 : 66, fontWeight: 700, lineHeight: 1.12, letterSpacing: -1.5 }}>{title}</div>
+          <div style={{ display: "flex", fontSize: 26, fontWeight: 500, lineHeight: 1.45, color: "#A7B0C2" }}>{subtitle}</div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center" }}>
@@ -107,7 +94,7 @@ export async function renderOgCard({ eyebrow, title, subtitle, points = [] }: Og
                 style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 18px", borderRadius: 14, backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.10)", fontSize: 21, fontWeight: 500, color: "#E2E8F0" }}
               >
                 <div style={{ display: "flex", width: 9, height: 9, borderRadius: 99, backgroundColor: "#38BDF8" }} />
-                <Words text={p} gap={6} style={{}} />
+                {p}
               </div>
             ))}
           </div>

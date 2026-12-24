@@ -67,6 +67,8 @@ interface Data {
   runs: RunRecord[];
   /** Live mode: true once the workspace has been loaded from the API. */
   liveReady: boolean;
+  /** Live mode: why the workspace couldn't be loaded (null while loading or once loaded). */
+  liveError: string | null;
   /** Live mode: how each app can be connected. */
   appAuth: Record<string, AppAuth>;
 }
@@ -179,6 +181,7 @@ const seed = (): Data => ({
   inbox: [],
   runs: [],
   liveReady: false,
+  liveError: null,
   appAuth: {},
 });
 

@@ -20,6 +20,7 @@ import { useEffect, useState } from "react";
 import { get, isLive } from "@/lib/api";
 import { formatCredits } from "@/lib/utils";
 import { useSuggestions } from "@/lib/suggestions";
+import { ListSkeleton, LoadError, Skeleton, StatTilesSkeleton, useLiveStatus } from "@/components/ui/skeleton";
 
 const quickPrompts = [
   "Compare last week's ad spend with HubSpot deals and make a PDF",
@@ -57,10 +58,10 @@ export default function HomePage() {
   const credits = useApp((s) => s.creditsUsed);
   const creditsTotal = useApp((s) => s.creditsTotal);
   const unhealthy = connections.filter((c) => c.status !== "healthy" && !BUILT_IN_APPS.includes(c.appId));
-  const totalRuns = usage.reduce((n, d) => n + d.runs, 0);
+  const totalRuns = (usage ?? []).reduce((n, d) => n + d.runs, 0);
   const finished = runs.filter((r) => r.status === "succeeded" || r.status === "failed");
   const successRate = finished.length ? Math.round((finished.filter((r) => r.status === "succeeded").length / finished.length) * 100) : null;
-  const ready = useApp((s) => s.liveReady);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const openHandoffs = inbox.filter((c) => !inboxState[c.id]?.resolved);
 
   const ask = (text: string) => {
@@ -92,12 +93,18 @@ export default function HomePage() {
 
       {ready && <GetStarted />}
 
+      {loadError && <LoadError className="mt-6" message={loadError} onRetry={retry} compact />}
+
+      {!ready ? (
+        <StatTilesSkeleton className="mt-6" />
+      ) : (
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Runs · 30 days" value={usage.length ? totalRuns : "—"} hint={usage.length ? (!totalRuns ? "No runs yet" : successRate === null ? "Ask Medha and Worker runs" : `${successRate}% of Worker runs succeeded`) : undefined} />
+        <Stat label="Runs · 30 days" value={usage?.length ? totalRuns : "—"} hint={usage?.length ? (!totalRuns ? "No runs yet" : successRate === null ? "Ask Medha and Worker runs" : `${successRate}% of Worker runs succeeded`) : undefined} />
         <Stat label="Pending approvals" value={ready ? approvals.length : "—"} hint={ready ? (approvals.length ? "Waiting on your team" : "Nothing waiting") : undefined} />
         <Stat label="Open handoffs" value={ready ? openHandoffs.length : "—"} hint={ready ? (openHandoffs.length ? "Customers waiting for a person" : "No one waiting") : undefined} />
         <Stat label="Credits used" value={ready ? formatCredits(credits) : "—"} hint={ready && creditsTotal ? `of ${formatCredits(creditsTotal)} this cycle` : undefined} />
       </div>
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -113,6 +120,7 @@ export default function HomePage() {
             </Button>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
+            {!ready && <ListSkeleton rows={3} />}
             {ready && !approvals.length && !openHandoffs.length && !unhealthy.length && (
               <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-6 py-10 text-center">
                 <span className="flex size-10 items-center justify-center rounded-xl bg-success-soft text-success">
@@ -173,7 +181,8 @@ export default function HomePage() {
           </CardHeader>
           <CardContent>
             <div className="relative h-40">
-              {usage.length > 0 && !totalRuns && (
+              {!usage && <Skeleton className="absolute inset-0 z-10 rounded-lg" />}
+              {usage && usage.length > 0 && !totalRuns && (
                 <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 text-center">
                   <Activity className="size-5 text-muted-foreground" />
                   <p className="text-[13px] font-medium">No runs yet</p>
@@ -181,7 +190,7 @@ export default function HomePage() {
                 </div>
               )}
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={usage} margin={{ left: 0, right: 0, top: 4, bottom: 0 }}>
+                <AreaChart data={usage ?? []} margin={{ left: 0, right: 0, top: 4, bottom: 0 }}>
                   <defs>
                     <linearGradient id="runsFill" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.35} />
@@ -202,7 +211,7 @@ export default function HomePage() {
               ].map(({ icon: Icon, label, value }) => (
                 <div key={label} className="rounded-xl bg-muted/60 py-2">
                   <Icon className="mx-auto size-4 text-muted-foreground" />
-                  <p className="mt-1 text-[14px] font-semibold">{value}</p>
+                  {ready ? <p className="mt-1 text-[14px] font-semibold">{value}</p> : <Skeleton className="mx-auto mt-1.5 h-4 w-8" />}
                   <p className="text-[11px] text-muted-foreground">{label}</p>
                 </div>
               ))}
@@ -218,7 +227,19 @@ export default function HomePage() {
           {visibleSuggestions.length > 0 && <Badge variant="saffron">{visibleSuggestions.length} new</Badge>}
         </div>
         <div className="grid gap-3 md:grid-cols-3">
-          {visibleSuggestions.length === 0 && <p className="text-[13px] text-muted-foreground md:col-span-3">You're all caught up — Medha will suggest more automations as it notices repeated work.</p>}
+          {liveSuggestions === null &&
+            [0, 1, 2].map((i) => (
+              <Card key={i} className="flex flex-col gap-3 p-4" aria-hidden>
+                <div className="flex justify-between">
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                  <Skeleton className="h-5 w-14 rounded-full" />
+                </div>
+                <Skeleton className="h-4 w-4/5" />
+                <Skeleton className="h-3 w-full" />
+                <Skeleton className="mt-2 h-8 w-full rounded-lg" />
+              </Card>
+            ))}
+          {liveSuggestions !== null && visibleSuggestions.length === 0 && <p className="text-[13px] text-muted-foreground md:col-span-3">You're all caught up — Medha will suggest more automations as it notices repeated work.</p>}
           {visibleSuggestions.map((s) => (
             <Card key={s.id} className="flex flex-col p-4">
               <div className="flex items-center justify-between">
@@ -267,6 +288,7 @@ export default function HomePage() {
             </Button>
           </CardHeader>
           <CardContent className="flex flex-col divide-y divide-border">
+            {!ready && <ListSkeleton rows={4} dense />}
             {ready && !workers.length && (
               <div className="flex flex-col items-center gap-2 py-6 text-center">
                 <span className="flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
@@ -316,6 +338,7 @@ export default function HomePage() {
             </Badge>
           </CardHeader>
           <CardContent className="flex flex-col gap-1">
+            {!ready && <ListSkeleton rows={5} dense avatar={false} />}
             {ready && !runs.length && (
               <div className="flex flex-col items-center gap-2 py-6 text-center">
                 <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
@@ -344,7 +367,8 @@ export default function HomePage() {
 }
 
 function useDailyRuns() {
-  const [data, setData] = useState<{ day: string; runs: number }[]>([]);
+  // null until loaded; [] when the request failed (the chart then shows its zero state).
+  const [data, setData] = useState<{ day: string; runs: number }[] | null>(null);
   useEffect(() => {
 
     get<{ byDay: { day: string; runs: number }[] }>("/analytics/overview?days=30")
@@ -358,7 +382,7 @@ function useDailyRuns() {
           }),
         );
       })
-      .catch(() => {});
+      .catch(() => setData([]));
   }, []);
   return data;
 }

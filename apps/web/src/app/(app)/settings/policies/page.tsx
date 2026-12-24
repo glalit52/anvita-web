@@ -15,6 +15,7 @@ import { confirm } from "@/components/ui/confirm";
 import { SectionHeader } from "@/components/settings-section";
 import { Field } from "@/components/settings/field";
 import { cn } from "@/lib/utils";
+import { ListSkeleton, LoadError, useLiveStatus } from "@/components/ui/skeleton";
 
 type Draft = Pick<Policy, "name" | "appliesTo" | "condition" | "effect" | "approvers" | "enabled">;
 const empty: Draft = { name: "", appliesTo: "", condition: "always", effect: "approve", approvers: "Owner", enabled: true };
@@ -113,6 +114,7 @@ function RuleDialog({ open, onOpenChange, initial, onSave }: { open: boolean; on
 
 export default function PoliciesPage() {
   const policies = useApp((s) => s.policies);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const addPolicy = useApp((s) => s.addPolicy);
   const updatePolicy = useApp((s) => s.updatePolicy);
   const removePolicy = useApp((s) => s.removePolicy);
@@ -162,7 +164,9 @@ export default function PoliciesPage() {
       />
       {view === "rules" ? (
         <Card className="divide-y divide-border">
-          {policies.length === 0 && <p className="px-5 py-8 text-center text-[13px] text-muted-foreground">No rules yet. Medha will ask before every write.</p>}
+          {!ready && !loadError && <ListSkeleton className="p-3" rows={4} dense label="Loading rules…" />}
+          {!ready && loadError && <LoadError className="m-4" compact message={loadError} onRetry={retry} />}
+          {ready && policies.length === 0 && <p className="px-5 py-8 text-center text-[13px] text-muted-foreground">No rules yet. Medha will ask before every write.</p>}
           {policies.map((p) => (
             <div key={p.id} className={cn("flex flex-wrap items-center gap-3 px-5 py-4", !p.enabled && "opacity-60")}>
               <ShieldCheck className="size-4 text-primary" />

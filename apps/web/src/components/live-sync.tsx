@@ -36,7 +36,7 @@ export function LiveSync() {
     const onSignedOut = () => {
       disconnectEvents();
       loadedFor.current = null;
-      useApp.setState({ liveReady: false });
+      useApp.setState({ liveReady: false, liveError: null });
       if (location.pathname === "/login") return router.replace("/login");
       router.replace(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
     };
@@ -66,6 +66,7 @@ export function LiveSync() {
     loadedFor.current = key;
     // Subscribe first (events buffer until the snapshot lands) so nothing between the two is lost.
     connectEvents();
+    useApp.setState({ liveError: null });
     hydrate()
       .then(flushBufferedEvents)
       .catch((e: Error) => {
@@ -75,6 +76,7 @@ export function LiveSync() {
           void load.me().then(() => useApp.setState({ liveReady: true }));
           return;
         }
+        useApp.setState({ liveError: e.message || "Something went wrong" });
         toast.error(`Couldn't load your workspace: ${e.message}`);
       });
   }, [pathname, router]);

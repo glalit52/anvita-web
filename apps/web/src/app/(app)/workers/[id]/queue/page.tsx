@@ -7,6 +7,7 @@ import { ArrowLeft, Check, CheckCheck, ChevronRight, Inbox, Keyboard, Loader2, P
 import { useApp, useWorker } from "@/lib/store";
 import { confirm } from "@/components/ui/confirm";
 import { EmptyState, Kbd } from "@/components/ui/misc";
+import { ListSkeleton, LoadError, PanelSkeleton, useLiveStatus } from "@/components/ui/skeleton";
 import type { QueueItem } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +39,7 @@ export default function QueuePage() {
   const { id } = useParams<{ id: string }>();
   const worker = useWorker(id);
   const items = useApp((s) => s.queueItems);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const update = useApp((s) => s.updateQueueItem);
   const log = useApp((s) => s.log);
   const me = useApp((s) => s.profile.name);
@@ -159,7 +161,8 @@ export default function QueuePage() {
             </div>
           </div>
           <div className="max-h-72 flex-1 overflow-y-auto lg:max-h-none scrollbar-thin">
-            {list.length === 0 && <p className="px-4 py-8 text-center text-[13px] text-muted-foreground">{filter === "review" ? "Nothing to review — nice work! 🎉" : "No items here."}</p>}
+            {!ready && !loadError && <ListSkeleton rows={6} avatar={false} dense className="p-2" label="Loading queue…" />}
+            {ready && list.length === 0 && <p className="px-4 py-8 text-center text-[13px] text-muted-foreground">{filter === "review" ? "Nothing to review — nice work! 🎉" : "No items here."}</p>}
             {list.map((i) => (
               <button
                 key={i.id}
@@ -188,7 +191,9 @@ export default function QueuePage() {
           </div>
         </div>
 
-        {!item ? (
+        {!ready ? (
+          <div className="flex-1 p-4 md:p-6">{loadError ? <LoadError message={loadError} onRetry={retry} /> : <PanelSkeleton className="h-full" />}</div>
+        ) : !item ? (
           <div className="flex-1 p-8">
             <EmptyState icon={<Inbox />} title="Queue is empty" description="New invoices will appear here as they arrive." />
           </div>

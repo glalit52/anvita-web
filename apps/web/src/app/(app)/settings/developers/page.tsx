@@ -14,6 +14,7 @@ import { SectionHeader } from "@/components/settings-section";
 import { Field } from "@/components/settings/field";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { ListSkeleton, SkeletonRows, useLiveStatus } from "@/components/ui/skeleton";
 
 const apiBase = () => (API_URL || (typeof window === "undefined" ? "" : window.location.origin)).replace(/\/$/, "");
 
@@ -183,6 +184,7 @@ function WebhookDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
 
 export default function DevelopersPage() {
   const keys = useApp((s) => s.apiKeys);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const revoke = useApp((s) => s.revokeApiKey);
   const webhooks = useApp((s) => s.webhooks);
   const removeWebhook = useApp((s) => s.removeWebhook);
@@ -213,6 +215,14 @@ export default function DevelopersPage() {
             </tr>
           </THead>
           <tbody>
+            {!ready && <SkeletonRows cols={6} rows={3} error={loadError} onRetry={retry} />}
+            {ready && keys.length === 0 && (
+              <tr>
+                <TD colSpan={6} className="py-8 text-center text-muted-foreground">
+                  No API keys yet. Create one to call Medha from code or an MCP client.
+                </TD>
+              </tr>
+            )}
             {keys.map((k) => (
               <TR key={k.id} className={cn(k.revoked && "opacity-55")}>
                 <TD className="font-medium">{k.name}</TD>
@@ -313,7 +323,8 @@ export default function DevelopersPage() {
           </Button>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
-          {webhooks.length === 0 && <p className="text-[13px] text-muted-foreground">No endpoints yet.</p>}
+          {!ready && !loadError && <ListSkeleton rows={2} avatar={false} label="Loading webhook endpoints…" />}
+          {ready && webhooks.length === 0 && <p className="text-[13px] text-muted-foreground">No endpoints yet.</p>}
           {webhooks.map((w) => (
             <div key={w.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3">
               <div className="min-w-0 flex-1">

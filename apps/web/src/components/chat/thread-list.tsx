@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Globe, Loader2, PanelLeftClose, PauseCircle, Pin, Plus, Search, X } from "lucide-react";
+import { Globe, Loader2, PanelLeftClose, PauseCircle, Pin, Plus, RotateCw, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/lib/store";
 import { AppLogo } from "@/components/brand/app-logo";
@@ -11,6 +11,7 @@ import type { Thread } from "@/lib/types";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ThreadMenu } from "./thread-actions";
 import { useChatLayout } from "./layout-store";
+import { ListSkeleton, useLiveStatus } from "@/components/ui/skeleton";
 
 function ChannelIcon({ t }: { t: Thread }) {
   if (t.channel === "web") return <span className="flex size-[18px] items-center justify-center rounded-md bg-muted text-muted-foreground"><Globe className="size-3" /></span>;
@@ -43,6 +44,7 @@ function Row({ t }: { t: Thread }) {
  */
 export function ThreadList({ mode = "panel", focusSearch = false }: { mode?: "panel" | "drawer"; focusSearch?: boolean }) {
   const threads = useApp((s) => s.threads);
+  const { ready, error, retry } = useLiveStatus();
   const [q, setQ] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const setCollapsed = useChatLayout((s) => s.setHistoryCollapsed);
@@ -89,7 +91,17 @@ export function ThreadList({ mode = "panel", focusSearch = false }: { mode?: "pa
         )}
         <p className="px-2.5 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">Recent</p>
         {rest.map((t) => <Row key={t.id} t={t} />)}
-        {filtered.length === 0 && <p className="px-2.5 py-6 text-center text-[12.5px] text-muted-foreground">{q ? "No chats match" : "No chats yet"}</p>}
+        {/* Chats made in this tab can exist before the workspace loads, so the skeleton follows them. */}
+        {!ready && !error && <ListSkeleton rows={8} dense avatar={false} trailing={false} label="Loading chats…" />}
+        {!ready && error && (
+          <div className="flex flex-col items-center gap-2 px-2.5 py-6 text-center text-[12.5px] text-muted-foreground" role="alert">
+            Couldn't load your chats.
+            <Button size="sm" variant="outline" onClick={retry}>
+              <RotateCw /> Retry
+            </Button>
+          </div>
+        )}
+        {ready && filtered.length === 0 && <p className="px-2.5 py-6 text-center text-[12.5px] text-muted-foreground">{q ? "No chats match" : "No chats yet"}</p>}
       </div>
       <div className="rounded-xl border border-border bg-card p-3 text-[12px] text-muted-foreground">
         Chats from <b className="text-foreground">Slack, WhatsApp & Teams</b> appear here too — same Medha, same memory.

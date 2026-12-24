@@ -13,6 +13,7 @@ import { AppStack } from "@/components/brand/app-logo";
 import { get, isLive, post } from "@/lib/api";
 import { load } from "@/lib/backend";
 import { cn } from "@/lib/utils";
+import { CardGridSkeleton, LoadError } from "@/components/ui/skeleton";
 
 interface Employee { id: string; name: string; emoji: string; description: string; apps: string[]; interaction: string }
 interface Pack { id: string; name: string; emoji: string; description: string; notes: string | null; installed: boolean; employees: Employee[]; knowledge: string[]; policies: string[] }
@@ -22,7 +23,19 @@ export default function MarketplacePage() {
   const [packs, setPacks] = useState<Pack[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const reload = () => get<{ data: Pack[] }>("/packs").then((r) => setPacks(r.data), () => setPacks([]));
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const reload = () =>
+    get<{ data: Pack[] }>("/packs").then(
+      (r) => {
+        setPacks(r.data);
+        setLoadError(null);
+      },
+      (e: Error) => {
+        // Keep packs already on screen (a reload after install); only an empty page shows the error.
+        setLoadError(e.message);
+        setPacks((p) => p ?? []);
+      },
+    );
   useEffect(() => {
     void reload();
   }, [live]);
@@ -46,7 +59,18 @@ export default function MarketplacePage() {
   return (
     <PageContainer>
       <PageHeader title="Marketplace" description="Install a whole department of AI Employees: ready-made Workers, the knowledge they use and their guardrails. Edit everything after installing." />
-      {packs === null && <p className="mt-6 text-[13px] text-muted-foreground">Loading…</p>}
+      {packs === null && <CardGridSkeleton className="mt-6 gap-4 sm:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2" count={4} />}
+      {loadError && packs?.length === 0 && (
+        <LoadError
+          className="mt-6"
+          message={loadError}
+          onRetry={() => {
+            setPacks(null);
+            setLoadError(null);
+            void reload();
+          }}
+        />
+      )}
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         {packs?.map((p) => (
           <Card key={p.id} className={cn("flex flex-col p-5", p.installed && "border-primary/40")} data-testid={`pack-${p.id}`}>

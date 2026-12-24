@@ -10,6 +10,7 @@ import { SectionHeader, SettingRow } from "@/components/settings-section";
 import { del, downloadWorkspaceExport, get, post, supportSession, switchWorkspace } from "@/lib/api";
 import { load } from "@/lib/backend";
 import { useApp, type WorkspaceLifecycle } from "@/lib/store";
+import { LoadError, Loading, PanelSkeleton, Skeleton } from "@/components/ui/skeleton";
 
 interface WorkspaceDetails {
   id: string;
@@ -37,14 +38,23 @@ export default function WorkspaceSettingsPage() {
     void load.workspace().catch(() => {});
   }, []);
 
-  useEffect(() => {
-    refresh().catch(() => {});
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const firstLoad = useCallback(() => {
+    setLoadError(null);
+    refresh().catch((e: Error) => setLoadError(e.message));
   }, [refresh]);
+  useEffect(firstLoad, [firstLoad]);
 
   if (!ws) {
+    if (loadError) return <LoadError message={loadError} onRetry={firstLoad} />;
     return (
-      <div className="flex items-center gap-2 py-10 text-[13px] text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> Loading workspace…
+      <div className="flex flex-col gap-4">
+        <Loading label="Loading workspace…">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="mt-2 h-3.5 w-72 max-w-full" />
+        </Loading>
+        <PanelSkeleton className="h-40" />
+        <PanelSkeleton className="h-32" />
       </div>
     );
   }

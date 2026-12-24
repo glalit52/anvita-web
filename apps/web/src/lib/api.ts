@@ -156,14 +156,58 @@ export function replaceTokens(accessToken: string, refreshToken: string) {
   if (session) setSession({ ...session, accessToken, refreshToken });
 }
 
-export async function signup(input: { name: string; email: string; password: string; workspaceName: string }) {
-  const r = await api<AuthResponse>("POST", "/auth/signup", input);
+// ─── Email verification ───
+
+/** The API's answer when an address still has to be confirmed (sign-up, invite, or a 403 on sign-in). */
+export interface VerificationPending { verificationRequired: true; email: string; emailSent: boolean; delivery: "email" | "unavailable"; expiresInHours: number }
+
+export function isVerificationPending(r: unknown): r is VerificationPending {
+  return !!r && typeof r === "object" && (r as { verificationRequired?: unknown }).verificationRequired === true;
+}
+
+/** Sign-in refused because the address isn't confirmed yet: the details say where the link went. */
+export function verificationFromError(e: unknown): VerificationPending | null {
+  return e instanceof ApiError && e.code === "email_not_verified" && isVerificationPending(e.details) ? e.details : null;
+}
+
+/** Remembers the address (unmasked) for the "send it again" button on /verify-email, for this tab only. */
+export const VERIFY_EMAIL_KEY = "medha-verify-email";
+
+/** Where /verify-email should go, with the masked address the API returned. */
+export function verifyEmailPath(p: Pick<VerificationPending, "email" | "emailSent" | "delivery">, email?: string, next?: string | null) {
+  if (email) sessionStorage.setItem(VERIFY_EMAIL_KEY, email);
+  const q = new URLSearchParams({ email: p.email, sent: p.emailSent ? "1" : "0", delivery: p.delivery });
+  if (next) q.set("next", next);
+  return `/verify-email?${q}`;
+}
+
+export type VerifyEmailResult =
+  | (AuthResponse & { verified: true; signedIn: true; workspaceId: string; redirect: string })
+  | { verified: true; signedIn: false; loginUrl: string };
+
+/** Confirm the address from the emailed link. Usually signs the person in straight away. */
+export async function verifyEmail(token: string): Promise<VerifyEmailResult> {
+  const r = await api<VerifyEmailResult>("POST", "/auth/email/verify", { token });
+  if (r.signedIn) setSession({ accessToken: r.accessToken, refreshToken: r.refreshToken, workspaceId: r.workspaceId ?? r.workspaces[0]?.id ?? null });
+  return r;
+}
+
+/** Send the link again. Answers the same whether or not the address has an account. */
+export function resendVerification(email: string) {
+  return api<{ ok: true; delivery: "email" | "unavailable" }>("POST", "/auth/email/resend", { email });
+}
+
+/** Create an account. New accounts confirm their email first, so this usually returns `VerificationPending`. */
+export async function signup(input: { name: string; email: string; password: string; workspaceName: string }): Promise<(AuthResponse & { joinedExisting?: boolean }) | VerificationPending> {
+  const r = await api<(AuthResponse & { joinedExisting?: boolean }) | VerificationPending>("POST", "/auth/signup", input);
+  if (isVerificationPending(r)) return r;
   setSession({ accessToken: r.accessToken, refreshToken: r.refreshToken, workspaceId: r.workspaceId ?? r.workspaces[0]?.id ?? null });
   return r;
 }
 
-export async function acceptInvite(token: string, password: string, name?: string) {
-  const r = await api<AuthResponse>("POST", "/auth/accept-invite", { token, password, name });
+export async function acceptInvite(token: string, password: string, name?: string): Promise<AuthResponse | VerificationPending> {
+  const r = await api<AuthResponse | VerificationPending>("POST", "/auth/accept-invite", { token, password, name });
+  if (isVerificationPending(r)) return r;
   setSession({ accessToken: r.accessToken, refreshToken: r.refreshToken, workspaceId: r.workspaceId ?? null });
   return r;
 }

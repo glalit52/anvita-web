@@ -24,6 +24,7 @@ interface DailyUsage {
 import { get, isLive } from "@/lib/api";
 import { downloadCSV } from "@/lib/download";
 import { formatCredits } from "@/lib/utils";
+import { LoadError, PanelSkeleton, Skeleton, StatTilesSkeleton } from "@/components/ui/skeleton";
 
 const tooltipStyle = { background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 10, fontSize: 12, color: "var(--foreground)" };
 const axisTick = { fontSize: 11, fill: "var(--muted-foreground)" };
@@ -59,6 +60,8 @@ function useLiveUsage(days: number, workerId: string) {
   const [series, setSeries] = useState<DailyUsage[] | null>(null);
   const filter = workerId === "all" ? "" : `&workerId=${encodeURIComponent(workerId)}`;
   const [period, setPeriod] = useState<Overview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
 
     let active = true;
@@ -77,17 +80,18 @@ function useLiveUsage(days: number, workerId: string) {
       })
       .catch(() => { if (active) setSeries([]); });
     return () => { active = false; };
-  }, [filter]);
+  }, [filter, attempt]);
   useEffect(() => {
 
     let active = true;
     setPeriod(null);
+    setError(null);
     get<Overview>(`/analytics/overview?days=${days}${filter}`).then(result => {
       if (active) setPeriod(result);
-    }).catch(error => { if (active) toast.error(error.message); });
+    }).catch((e: Error) => { if (active) setError(e.message); });
     return () => { active = false; };
-  }, [days, filter]);
-  return { series, period };
+  }, [days, filter, attempt]);
+  return { series, period, error, loading: !error && (series === null || period === null), retry: () => setAttempt((n) => n + 1) };
 }
 
 interface FeedbackSummary {
@@ -111,6 +115,7 @@ const REASON_LABELS: Record<string, string> = {
 function AnswerQuality({ days }: { days: number }) {
   const [summary, setSummary] = useState<FeedbackSummary | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     setSummary(null);
@@ -119,7 +124,7 @@ function AnswerQuality({ days }: { days: number }) {
       .then((r) => { if (active) setSummary(r); })
       .catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, [days]);
+  }, [days, attempt]);
 
   const pct = summary?.satisfaction == null ? null : Math.round(summary.satisfaction * 100);
   const topReason = summary?.reasons[0]?.count ?? 0;
@@ -131,9 +136,9 @@ function AnswerQuality({ days }: { days: number }) {
       </CardHeader>
       <CardContent>
         {failed ? (
-          <p className="text-[13px] text-muted-foreground">Answer ratings couldn&apos;t be loaded. Refresh the page to try again.</p>
+          <LoadError compact message="Answer ratings couldn't be loaded." onRetry={() => setAttempt((n) => n + 1)} />
         ) : !summary ? (
-          <div className="h-24 animate-pulse rounded-lg bg-muted" />
+          <Skeleton className="h-24 rounded-lg" />
         ) : summary.total === 0 ? (
           <p className="text-[13px] text-muted-foreground">No answers were rated in this period. People can rate any answer in Ask Medha with the thumbs under it.</p>
         ) : (
@@ -257,7 +262,19 @@ export default function AnalyticsPage() {
         }
       />
 
-      {worker && liveUsage.period?.runs === 0 ? (
+      {liveUsage.error ? (
+        <LoadError className="mt-6" message={liveUsage.error} onRetry={liveUsage.retry} />
+      ) : liveUsage.loading ? (
+        <>
+          <Skeleton className="mt-5 h-4 w-96 max-w-full" />
+          <StatTilesSkeleton className="mt-6" />
+          <div className="mt-6 grid gap-6 xl:grid-cols-3">
+            <PanelSkeleton className="h-80 xl:col-span-2" />
+            <PanelSkeleton className="h-80" />
+          </div>
+          <PanelSkeleton className="mt-6 h-64" />
+        </>
+      ) : worker && liveUsage.period?.runs === 0 ? (
         <div className="mt-6">
           <EmptyState icon={<ChartColumn />} title={`No runs for ${worker.name} yet`} description="Analytics appear once this Worker is live and has handled work." action={<Button size="sm" variant="outline" onClick={() => setWorkerId("all")}>Show all Workers</Button>} />
         </div>

@@ -19,13 +19,14 @@ import { apps, appById } from "@/lib/apps";
 import { useApp } from "@/lib/store";
 import type { AppDef } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ListSkeleton, LoadError, Skeleton, useLiveStatus } from "@/components/ui/skeleton";
 
 const categories = ["All", "Communication", "Productivity", "CRM & Sales", "Support", "Commerce", "Finance", "Marketing", "Engineering", "HR", "Data"];
 
 export default function IntegrationsPage() {
   const connections = useApp((s) => s.connections);
   const auth = useApp(s => s.appAuth);
-  const ready = useApp(s => s.liveReady);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const [method, setMethod] = useState("all");
   const mcpServers = useApp((s) => s.mcpServers);
   const removeMcp = useApp((s) => s.removeMcpServer);
@@ -80,7 +81,7 @@ export default function IntegrationsPage() {
           <div key={label} className="flex flex-col items-start gap-2 rounded-xl border border-border bg-card px-3 py-3 shadow-sm sm:flex-row sm:items-center sm:gap-3 sm:px-4">
             <span className={cn("flex size-9 items-center justify-center rounded-lg", tone)}><Icon className="size-[18px]" /></span>
             <div>
-              <p className="text-[22px] font-semibold leading-none tabular-nums">{value}</p>
+              {ready ? <p className="text-[22px] font-semibold leading-none tabular-nums">{value}</p> : <Skeleton className="h-[22px] w-8" />}
               <p className="mt-1 text-[11.5px] leading-tight text-muted-foreground sm:text-[12px]">{label}</p>
             </div>
           </div>
@@ -96,7 +97,15 @@ export default function IntegrationsPage() {
           </span>
         )}
       </div>
-      {connections.length === 0 ? (
+      {!ready ? (
+        loadError ? (
+          <LoadError className="mt-3" message={loadError} onRetry={retry} />
+        ) : (
+          <Card className="mt-3 overflow-hidden p-2">
+            <ListSkeleton rows={4} dense label="Loading connected apps…" />
+          </Card>
+        )
+      ) : connections.length === 0 ? (
         <div className="mt-3">
           <EmptyState icon={<Plug />} title="No apps connected" description="Connect the tools your team uses so Medha can read data and take action." />
         </div>
@@ -300,7 +309,9 @@ export default function IntegrationsPage() {
               </div>
               <p className="mt-3 text-[14px] font-semibold">{a.name}</p>
               <p className="mt-0.5 flex-1 text-[12.5px] text-muted-foreground">{a.description}</p>
-              {connected ? (
+              {!ready ? (
+                <Skeleton className="mt-3 h-8 w-full rounded-lg" />
+              ) : connected ? (
                 <Button size="sm" variant="secondary" className="mt-3" onClick={() => setManaging(a.id)}>
                   <Check /> Connected · Manage
                 </Button>

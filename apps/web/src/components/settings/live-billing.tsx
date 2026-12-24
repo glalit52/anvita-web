@@ -15,6 +15,7 @@ import { downloadFile } from "@/lib/download";
 import { useApp } from "@/lib/store";
 import { BILLING_CHANGED, subscribeCheckout, type PayProvider } from "@/lib/billing";
 import { cn, formatCredits } from "@/lib/utils";
+import { CardGridSkeleton, FormSkeleton, ListSkeleton, LoadError, Skeleton } from "@/components/ui/skeleton";
 
 type PlanId = "starter" | "growth" | "business" | "enterprise";
 interface Plan {
@@ -76,14 +77,27 @@ export function LivePlans() {
   const [busy, setBusy] = useState<string | null>(null);
   const profile = useApp((s) => s.profile);
   const [via, setVia] = useState<PayProvider>("razorpay");
-  const reload = () => get<PlansResponse>("/billing/plans").then(setData, (e) => toast.error((e as Error).message));
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const reload = () =>
+    get<PlansResponse>("/billing/plans").then(
+      (d) => (setData(d), setLoadError(null)),
+      (e: Error) => (data ? toast.error(e.message) : setLoadError(e.message)),
+    );
   useEffect(() => {
     void reload();
     const onChange = () => void reload();
     window.addEventListener(BILLING_CHANGED, onChange);
     return () => window.removeEventListener(BILLING_CHANGED, onChange);
   }, []);
-  if (!data) return <Card className="mt-6 p-5 text-[13px] text-muted-foreground">Loading plans…</Card>;
+  if (!data)
+    return loadError ? (
+      <LoadError className="mt-6" message={loadError} onRetry={() => { setLoadError(null); void reload(); }} />
+    ) : (
+      <div className="mt-6">
+        <Skeleton className="mb-3 h-4 w-32" />
+        <CardGridSkeleton className="gap-3 sm:grid-cols-2 xl:grid-cols-4" count={4} />
+      </div>
+    );
   const { subscription: sub, usage } = data;
   const current = data.plans.find((p) => p.id === sub.plan) ?? data.plans[0];
   const both = data.providers.razorpay && data.providers.stripe;
@@ -239,10 +253,20 @@ export function LivePlans() {
 export function BillingProfileCard() {
   const [p, setP] = useState<Profile | null>(null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    get<Profile>("/billing/profile").then(setP, () => {});
-  }, []);
-  if (!p) return null;
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const fetchProfile = () => {
+    setLoadError(null);
+    get<Profile>("/billing/profile").then(setP, (e: Error) => setLoadError(e.message));
+  };
+  useEffect(fetchProfile, []);
+  if (!p)
+    return loadError ? (
+      <LoadError compact message={loadError} onRetry={fetchProfile} />
+    ) : (
+      <Card className="p-5">
+        <FormSkeleton rows={2} className="sm:grid sm:grid-cols-2 sm:gap-4" />
+      </Card>
+    );
   const set = (k: keyof Profile) => (e: React.ChangeEvent<HTMLInputElement>) => setP({ ...p, [k]: e.target.value });
   return (
     <Card className="p-5">
@@ -286,15 +310,22 @@ export function BillingProfileCard() {
 /** Tax invoices with PDF download. */
 export function LiveInvoices() {
   const [rows, setRows] = useState<Invoice[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    const load = () => get<{ data: Invoice[] }>("/billing/invoices").then((r) => setRows(r.data), () => setRows([]));
+    const load = () =>
+      get<{ data: Invoice[] }>("/billing/invoices").then(
+        (r) => (setRows(r.data), setLoadError(null)),
+        (e: Error) => setLoadError(e.message),
+      );
     void load();
     window.addEventListener(BILLING_CHANGED, load);
     return () => window.removeEventListener(BILLING_CHANGED, load);
-  }, []);
+  }, [attempt]);
+  if (rows === null && loadError) return <LoadError compact message={loadError} onRetry={() => { setLoadError(null); setAttempt((n) => n + 1); }} />;
   return (
     <Card className="divide-y divide-border" data-testid="invoices">
-      {rows === null && <p className="px-5 py-4 text-[13px] text-muted-foreground">Loading…</p>}
+      {rows === null && <ListSkeleton className="p-3" rows={3} dense label="Loading invoices…" />}
       {rows?.length === 0 && <p className="px-5 py-4 text-[13px] text-muted-foreground">No invoices yet — they appear here for every subscription charge and credit purchase.</p>}
       {rows?.map((i) => (
         <div key={i.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-[13px]">

@@ -8,7 +8,7 @@ import { ArrowRight, CircleCheck, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, Sh
 import { AuthLayout, FormError, PasswordMeter } from "@/components/auth/auth-ui";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { API_URL, ApiError, get, getSession, isLive, login, loginMfa, logout, signup } from "@/lib/api";
+import { API_URL, ApiError, get, getSession, isLive, isVerificationPending, login, loginMfa, logout, signup, verificationFromError, verifyEmailPath } from "@/lib/api";
 import { signedInDestination } from "@/lib/session-hint";
 import { useApp } from "@/lib/store";
 
@@ -118,7 +118,8 @@ function LoginInner() {
     setLoading("otp");
     try {
       if (mode === "signup") {
-        const r = (await signup({ name: form.name.trim(), email: form.email.trim(), password: form.password, workspaceName: form.workspaceName.trim() || `${form.name.trim().split(" ")[0]}'s workspace` })) as { joinedExisting?: boolean };
+        const r = await signup({ name: form.name.trim(), email: form.email.trim(), password: form.password, workspaceName: form.workspaceName.trim() || `${form.name.trim().split(" ")[0]}'s workspace` });
+        if (isVerificationPending(r)) return router.push(verifyEmailPath(r, form.email.trim(), workspaceReturnPath(params.get("next"))));
         if (r.joinedExisting) toast.success("You've joined your company's workspace");
         return finish(!r.joinedExisting);
       }
@@ -132,6 +133,8 @@ function LoginInner() {
     } catch (e) {
       const loginUrl = e instanceof ApiError && e.code === "sso_required" ? (e.details as { loginUrl?: string } | undefined)?.loginUrl : undefined;
       if (loginUrl) return ssoRedirect(loginUrl);
+      const pending = verificationFromError(e);
+      if (pending) return router.push(verifyEmailPath(pending, form.email.trim(), workspaceReturnPath(params.get("next"))));
       setError(e instanceof Error ? e.message : "Something went wrong");
       setLoading(null);
     }

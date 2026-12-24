@@ -13,6 +13,7 @@ import { PageHeader, EmptyState } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { ListSkeleton, LoadError, useLiveStatus } from "@/components/ui/skeleton";
 
 type Job = {
   id: string;
@@ -33,6 +34,7 @@ function localTime(iso?: string | null) {
 
 export default function JobsPage() {
   const threads = useApp(s => s.threads);
+  const { ready } = useLiveStatus();
   const members = useApp(s => s.members);
   const email = useApp(s => s.profile.email);
   const eligible = members.filter(m => m.status === "active" && m.role !== "viewer");
@@ -93,7 +95,7 @@ export default function JobsPage() {
           {editing ? <option value={editing.id}>{editing.title}</option> : <option value="">Choose a recent conversation</option>}
           {!editing && available.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
         </Select>
-        {!editing && !loading && !available.length && <span className="text-[12px] text-muted-foreground">No conversations to track yet. Start a chat with Medha, then come back to assign it to a teammate with a due date.</span>}
+        {!editing && !loading && ready && !available.length && <span className="text-[12px] text-muted-foreground">No conversations to track yet. Start a chat with Medha, then come back to assign it to a teammate with a due date.</span>}
       </label>
       <label className="grid gap-2 text-sm">Owner
         <Select required name="owner" defaultValue={editing?.memberId ?? eligible.find(m => m.email === email)?.id}>
@@ -109,9 +111,9 @@ export default function JobsPage() {
       </div>
     </form>
     <div className="mb-4 flex gap-2">
-      {["Active", "Completed"].map((label, i) => <Button key={label} size="sm" variant={showDone === Boolean(i) ? "default" : "outline"} onClick={() => setShowDone(Boolean(i))}>{label} ({jobs.filter(j => Boolean(j.completedAt) === Boolean(i)).length})</Button>)}
+      {["Active", "Completed"].map((label, i) => <Button key={label} size="sm" variant={showDone === Boolean(i) ? "default" : "outline"} onClick={() => setShowDone(Boolean(i))}>{label}{loading ? "" : ` (${jobs.filter(j => Boolean(j.completedAt) === Boolean(i)).length})`}</Button>)}
     </div>
-    {error ? <p role="alert">{error} <Button variant="ghost" onClick={() => setRevision(n => n + 1)}>Retry</Button></p> : loading ? <p>Loading jobs…</p> : !visible.length ?
+    {error ? <LoadError message={error} onRetry={() => { setError(""); setLoading(true); setRevision(n => n + 1); }} /> : loading ? <ListSkeleton rows={4} label="Loading jobs…" /> : !visible.length ?
       <EmptyState icon={<BriefcaseBusiness />} title={showDone ? "No completed jobs" : "No active jobs"} description={showDone ? "Completed conversations appear here." : "Select a conversation above to track it."} /> :
       visible.map(job => <article key={job.id} className="flex flex-wrap items-center gap-3 border-b py-4">
         <div className="min-w-0 flex-1">

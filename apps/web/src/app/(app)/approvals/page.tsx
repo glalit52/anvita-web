@@ -16,6 +16,7 @@ import { confirm } from "@/components/ui/confirm";
 import { ApprovalCard } from "@/components/approvals/approval-card";
 import { useApp } from "@/lib/store";
 import { appById } from "@/lib/apps";
+import { ListSkeleton, LiveGate, useLiveStatus } from "@/components/ui/skeleton";
 
 function LinkedApproval({ id }: { id: string }) {
   const found = useApp((s) => s.approvals.some((a) => a.id === id));
@@ -48,6 +49,7 @@ export default function ApprovalsPage() {
 
 function ApprovalQueue() {
   const approvals = useApp((s) => s.approvals);
+  const { ready } = useLiveStatus();
   const decide = useApp((s) => s.decideApproval);
   const [tab, setTab] = useState<"pending" | "decided">("pending");
   const [risk, setRisk] = useState("all");
@@ -104,8 +106,8 @@ function ApprovalQueue() {
             setSelected([]);
           }}
           options={[
-            { value: "pending", label: `Waiting on you (${pending.length})` },
-            { value: "decided", label: `Decided (${decided.length})` },
+            { value: "pending", label: ready ? `Waiting on you (${pending.length})` : "Waiting on you" },
+            { value: "decided", label: ready ? `Decided (${decided.length})` : "Decided" },
           ]}
         />
         <Select value={risk} onChange={(e) => setRisk(e.target.value)} className="h-8 w-32 text-[12.5px]" aria-label="Filter by risk">
@@ -145,6 +147,7 @@ function ApprovalQueue() {
         </div>
       )}
 
+      <LiveGate className="mt-4" fallback={<ListSkeleton className="mt-4" rows={4} label="Loading approvals…" />}>
       <div className="mt-4 flex flex-col gap-4">
         {list.length === 0 && (
           <EmptyState
@@ -162,6 +165,7 @@ function ApprovalQueue() {
           />
         ))}
       </div>
+      </LiveGate>
     </PageContainer>
   );
 }

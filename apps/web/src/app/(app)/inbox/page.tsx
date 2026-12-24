@@ -14,6 +14,7 @@ import { Select, Textarea } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/misc";
 import type { InboxConversation } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ListSkeleton, LoadError, ThreadSkeleton, useLiveStatus } from "@/components/ui/skeleton";
 
 const sentimentTone = { negative: "danger", neutral: "default", positive: "success" } as const;
 
@@ -36,6 +37,7 @@ export default function InboxPage() {
   }, []);
   const [assigning, setAssigning] = useState(false);
   const inbox = useApp((s) => s.inbox);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const state = useApp((s) => s.inboxState);
   const updateInbox = useApp((s) => s.updateInbox);
   const log = useApp((s) => s.log);
@@ -101,12 +103,13 @@ export default function InboxPage() {
               if (first) setSelected(first.id);
             }}
             options={[
-              { value: "open", label: `Open ${open.length}` },
-              { value: "resolved", label: `Resolved ${resolved.length}` },
+              { value: "open", label: ready ? `Open ${open.length}` : "Open" },
+              { value: "resolved", label: ready ? `Resolved ${resolved.length}` : "Resolved" },
             ]}
           />
         </div>
-        {list.length === 0 && <p className="px-4 py-8 text-center text-[13px] text-muted-foreground">{view === "open" ? "No open handoffs — your Workers are handling everything. 🎉" : "Nothing resolved yet."}</p>}
+        {!ready && !loadError && <ListSkeleton rows={6} dense className="p-2" label="Loading handoffs…" />}
+        {ready && list.length === 0 && <p className="px-4 py-8 text-center text-[13px] text-muted-foreground">{view === "open" ? "No open handoffs — your Workers are handling everything. 🎉" : "Nothing resolved yet."}</p>}
         {list.map((x) => (
           <button key={x.id} onClick={() => setSelected(x.id)} className={cn("flex w-full gap-3 border-b border-border px-4 py-3 text-left hover:bg-subtle cursor-pointer", c?.id === x.id && "bg-primary-soft/50")}>
             <ChannelIcon c={x} />
@@ -129,7 +132,9 @@ export default function InboxPage() {
 
       {!c ? (
         <div className="flex flex-1 items-center justify-center p-8">
-          {open.length || resolved.length ? (
+          {!ready ? (
+            loadError ? <LoadError className="w-full" message={loadError} onRetry={retry} /> : <ThreadSkeleton className="py-0" />
+          ) : open.length || resolved.length ? (
             <EmptyState icon={<Headset />} title="Pick a conversation" description="Choose a handoff on the left to read the transcript, reply to the customer and resolve it." />
           ) : (
             <EmptyState

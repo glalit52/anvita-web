@@ -208,7 +208,18 @@ export async function loadThread(id: string) {
 export async function hydrate() {
   await Promise.all([load.workspace(), load.me(), load.apps(), load.threads(), load.approvals(), load.connections(), load.mcp(), load.workers(), load.members(), load.policies(), load.knowledge(), load.memories(), load.skills(), load.developers(), load.notifications(), load.audit(), load.inbox()]);
   await Promise.all([load.runs(), load.queues(), load.evals()]);
-  set({ liveReady: true });
+  set({ liveReady: true, liveError: null });
+}
+
+/** Load the workspace again after a failed first load (the Retry button on error states). */
+export async function retryHydrate() {
+  set({ liveError: null });
+  try {
+    await hydrate();
+    flushBufferedEvents();
+  } catch (e) {
+    set({ liveError: e instanceof Error ? e.message : "Something went wrong" });
+  }
 }
 
 // ─── writes ───────────────────────────────────────────────────────────────────

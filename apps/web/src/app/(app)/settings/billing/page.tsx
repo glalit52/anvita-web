@@ -17,6 +17,7 @@ import { get, isLive, patch } from "@/lib/api";
 import { checkout, reconcileBilling, useBillingInfo, verifyStripeReturn, type BillingInfo, type PayProvider } from "@/lib/billing";
 import { BillingProfileCard, LiveInvoices, LivePlans } from "@/components/settings/live-billing";
 import { cn, formatCredits, sleep } from "@/lib/utils";
+import { LoadError, Loading, Skeleton, useLiveStatus } from "@/components/ui/skeleton";
 
 const plans = [
   { name: "Starter", price: "₹0", sub: "trial credits", features: ["2,000 trial credits", "Slack or WhatsApp", "Ask Medha + 1 Worker"] },
@@ -193,6 +194,7 @@ export default function BillingPage() {
   }, []);
   const used = useApp((s) => s.creditsUsed);
   const total = useApp((s) => s.creditsTotal);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const log = useApp((s) => s.log);
   const [plan, setPlan] = useSetting<string>("billing.plan", "Business");
   const [payment, setPayment] = useSetting<string>("billing.payment", "UPI AutoPay · priya@okicici");
@@ -214,7 +216,7 @@ export default function BillingPage() {
   useEffect(() => setAskDraft(ask), [ask]);
   const [topUp, setTopUp] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
-  const pct = (used / total) * 100;
+  const pct = total ? (used / total) * 100 : 0;
   const dirty = capDraft !== cap || askDraft !== ask;
 
   return (
@@ -223,6 +225,20 @@ export default function BillingPage() {
         title="Billing & usage"
         description="Credits are per workspace — not per seat. Invite your whole team."
       />
+      {!ready ? (
+        loadError ? (
+          <LoadError message={loadError} onRetry={retry} />
+        ) : (
+          <Card className="p-5">
+            <Loading label="Loading credit usage…">
+              <Skeleton className="h-3 w-56" />
+              <Skeleton className="mt-3 h-7 w-44" />
+              <Skeleton className="mt-5 h-2 w-full rounded-full" />
+              <Skeleton className="mt-3 h-3 w-72 max-w-full" />
+            </Loading>
+          </Card>
+        )
+      ) : (
       <Card className="p-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -240,6 +256,7 @@ export default function BillingPage() {
           {formatCredits(Math.max(0, total - used))} credits left · at the current pace you'll use ~{formatCredits(Math.round(used * 1.5))} this cycle.
         </p>
       </Card>
+      )}
 
       {((
         <LivePlans />
@@ -251,13 +268,13 @@ export default function BillingPage() {
           title={("Monthly spend limit (credits)")}
           description={(`New tasks are refused and running ones stop once this month's usage reaches the limit. 0 = no limit.${monthUsed !== null ? ` Used this month: ${formatCredits(monthUsed)}.` : ""}`)}
         >
-          <Input inputMode="numeric" value={capDraft} onChange={(e) => setCapDraft(e.target.value.replace(/\D/g, ""))} className="w-36" aria-label="Monthly cap" />
+          {ready ? <Input inputMode="numeric" value={capDraft} onChange={(e) => setCapDraft(e.target.value.replace(/\D/g, ""))} className="w-36" aria-label="Monthly cap" /> : <Skeleton className="h-9 w-36 rounded-lg" />}
         </SettingRow>
         <SettingRow
           title={("Limit per task (credits)")}
           description={("A single task or Worker run stops when it uses more than this. 0 = no limit.")}
         >
-          <Input inputMode="numeric" value={askDraft} onChange={(e) => setAskDraft(e.target.value.replace(/\D/g, ""))} className="w-36" aria-label="Ask above" />
+          {ready ? <Input inputMode="numeric" value={askDraft} onChange={(e) => setAskDraft(e.target.value.replace(/\D/g, ""))} className="w-36" aria-label="Ask above" /> : <Skeleton className="h-9 w-36 rounded-lg" />}
         </SettingRow>
         <SettingRow title="Alerts" description="Notify owners at 50%, 80% and 100% of the monthly plan">
           <Switch checked={alerts} onCheckedChange={(v) => { setAlerts(v); toast.success(`Budget alerts ${v ? "on" : "off"}`); }} aria-label="Budget alerts" />

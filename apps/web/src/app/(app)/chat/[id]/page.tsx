@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Check, Globe, Loader2, PanelLeft, Pencil, Share2, Users, X } from "lucide-react";
+import { Check, Globe, PanelLeft, Pencil, Share2, Users, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Avatar } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,7 @@ import { AppLogo } from "@/components/brand/app-logo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/misc";
+import { LoadError, ThreadSkeleton, useLiveStatus } from "@/components/ui/skeleton";
 
 export default function ThreadPage() {
   const { id } = useParams<{ id: string }>();
@@ -84,6 +85,7 @@ export default function ThreadPage() {
 
   // Live mode: the thread list has no messages; fetch this conversation's history.
   const liveReady = useApp((s) => s.liveReady);
+  const { error: loadError, retry } = useLiveStatus();
   const [history, setHistory] = useState<{ id: string; status: "loaded" | "failed" } | null>(null);
   useEffect(() => {
     let active = true;
@@ -96,10 +98,12 @@ export default function ThreadPage() {
   }, [id, liveReady]);
 
   if (!thread && !hydrated)
-    return (
-      <div className="flex h-full items-center justify-center text-muted-foreground">
-        <Loader2 className="size-5 animate-spin" />
+    return loadError ? (
+      <div className="p-10">
+        <LoadError message={loadError} onRetry={retry} />
       </div>
+    ) : (
+      <ThreadSkeleton />
     );
 
   if (!thread)
@@ -204,7 +208,21 @@ export default function ThreadPage() {
         </div>
         <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-thin">
           <div className="mx-auto flex max-w-3xl flex-col gap-7 px-4 py-6 md:px-6">
-            {history?.id === id && history.status === "failed" && <p role="alert">Could not load conversation history.</p>}
+            {/* Messages come with the thread fetch; until then show the transcript's shape. */}
+            {history?.id !== id && thread.messages.length === 0 && <ThreadSkeleton className="px-0 py-0" />}
+            {history?.id === id && history.status === "failed" && thread.messages.length === 0 && (
+              <LoadError
+                compact
+                message="The conversation history didn't load."
+                onRetry={() => {
+                  setHistory(null);
+                  void loadThread(id).then(
+                    (ok) => setHistory({ id, status: ok ? "loaded" : "failed" }),
+                    () => setHistory({ id, status: "failed" }),
+                  );
+                }}
+              />
+            )}
             {history?.id === id && history.status === "loaded" && thread.messages.length === 0 && (
               <p className="py-20 text-center text-[13px] text-muted-foreground">Send a message to continue this conversation.</p>
             )}

@@ -16,6 +16,7 @@ import { useApp } from "@/lib/store";
 import type { KnowledgeBase } from "@/lib/types";
 import { post } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { ListSkeleton, LoadError, PanelSkeleton, useLiveStatus } from "@/components/ui/skeleton";
 
 interface Hit {
   doc: string;
@@ -38,6 +39,7 @@ function highlight(text: string) {
 
 export default function KnowledgePage() {
   const kbs = useApp((s) => s.knowledgeBases);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const update = useApp((s) => s.updateKnowledgeBase);
   const remove = useApp((s) => s.removeKnowledgeBase);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -95,7 +97,16 @@ export default function KnowledgePage() {
       />
       <SearchStatus />
 
-      {!kb ? (
+      {!ready ? (
+        loadError ? (
+          <LoadError className="mt-6" message={loadError} onRetry={retry} />
+        ) : (
+          <div className="mt-6 grid gap-6 lg:grid-cols-[320px_1fr]">
+            <ListSkeleton rows={4} label="Loading knowledge bases…" />
+            <PanelSkeleton className="h-80" />
+          </div>
+        )
+      ) : !kb ? (
         <div className="mt-6">
           <EmptyState icon={<BookOpen />} title="No knowledge bases yet" description="Create one and upload text documents. Workers answer from them with citations." action={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus /> New knowledge base</Button>} />
         </div>

@@ -16,6 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { confirm } from "@/components/ui/confirm";
 import { SectionHeader } from "@/components/settings-section";
 import { Field, isEmail } from "@/components/settings/field";
+import { SkeletonRows, useLiveStatus } from "@/components/ui/skeleton";
 
 const roles: { r: Role; label: string; d: string }[] = [
   { r: "owner", label: "Owner", d: "Billing, security, everything" },
@@ -86,6 +87,7 @@ function InviteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
 
 export default function MembersPage() {
   const members = useApp((s) => s.members);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const updateMember = useApp((s) => s.updateMember);
   const removeMember = useApp((s) => s.removeMember);
   const [q, setQ] = useState("");
@@ -99,7 +101,7 @@ export default function MembersPage() {
     <>
       <SectionHeader
         title="Members & roles"
-        description={`${members.length} ${members.length === 1 ? "member" : "members"} · ${active} active${invited ? ` · ${invited} invited` : ""}${ssoCount ? ` · ${ssoCount} via single sign-on` : ""} · credits are shared, not per seat`}
+        description={!ready ? "Who can use this workspace and what they can do · credits are shared, not per seat" : `${members.length} ${members.length === 1 ? "member" : "members"} · ${active} active${invited ? ` · ${invited} invited` : ""}${ssoCount ? ` · ${ssoCount} via single sign-on` : ""} · credits are shared, not per seat`}
         actions={
           <Button onClick={() => setInviteOpen(true)}>
             <UserPlus /> Invite
@@ -122,7 +124,8 @@ export default function MembersPage() {
             </tr>
           </THead>
           <tbody>
-            {list.length === 0 && (
+            {!ready && <SkeletonRows cols={5} rows={4} error={loadError} onRetry={retry} />}
+            {ready && list.length === 0 && (
               <tr>
                 <TD colSpan={5} className="py-8 text-center text-muted-foreground">
                   No members match “{q}”.

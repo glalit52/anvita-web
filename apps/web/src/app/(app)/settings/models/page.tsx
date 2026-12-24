@@ -13,6 +13,7 @@ import { SectionHeader, SettingRow } from "@/components/settings-section";
 import { Field } from "@/components/settings/field";
 import { useApp, useSetting } from "@/lib/store";
 import { del, get, isLive, put } from "@/lib/api";
+import { LoadError, Loading, Skeleton } from "@/components/ui/skeleton";
 
 const tiers = [
   { id: "fast", name: "Fast", model: "Claude Haiku", use: "Classification, routing, extraction", share: "41%" },
@@ -174,7 +175,12 @@ export default function ModelsPage() {
   const live = isLive();
   const [info, setInfo] = useState<LiveModels | null>(null);
   const [keyOpen, setKeyOpen] = useState(false);
-  const reload = () => get<LiveModels>("/models").then(setInfo, () => {});
+  const [infoError, setInfoError] = useState<string | null>(null);
+  const reload = () =>
+    get<LiveModels>("/models").then(
+      (m) => (setInfo(m), setInfoError(null)),
+      (e: Error) => setInfoError(e.message),
+    );
   useEffect(() => {
     void reload();
   }, [live]);
@@ -201,13 +207,21 @@ export default function ModelsPage() {
                 <p className="text-[14px] font-semibold">Your Anthropic key</p>
                 <p className="text-[12.5px] text-muted-foreground">Bill model usage to your own Anthropic account</p>
               </div>
-              {!info?.apiKey && (
+              {info && !info.apiKey && (
                 <Button size="sm" variant="outline" onClick={() => setKeyOpen(true)}>
                   <KeyRound /> Add key
                 </Button>
               )}
             </div>
-            {info?.apiKey ? (
+            {!info ? (
+              infoError ? (
+                <LoadError className="mt-3" compact message={infoError} onRetry={() => { setInfoError(null); void reload(); }} />
+              ) : (
+                <Loading className="mt-3" label="Loading model settings…">
+                  <Skeleton className="h-9 w-full rounded-lg" />
+                </Loading>
+              )
+            ) : info.apiKey ? (
               <div className="mt-3 flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-[12.5px]">
                 <Badge variant="success">
                   <Check /> Verified

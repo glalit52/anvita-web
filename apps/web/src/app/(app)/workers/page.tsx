@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Copy, ExternalLink, MoreHorizontal, Pause, Pin, PinOff, Play, Plus, Search, Sparkles, Trash2, Workflow } from "lucide-react";
 import { PageContainer } from "@/components/shell/app-shell";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
+import { CardGridSkeleton, LiveGate, useLiveStatus } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Segmented } from "@/components/ui/tabs";
@@ -87,6 +88,8 @@ export default function WorkersPage() {
   const [filter, setFilter] = useState<"all" | "live" | "draft">("all");
   const [q, setQ] = useState("");
   const workers = useApp((s) => s.workers);
+  const { ready } = useLiveStatus();
+  const n = (v: number) => (ready ? String(v) : "…");
   const counts = {
     all: workers.length,
     live: workers.filter((w) => w.status === "live" || w.status === "canary").length,
@@ -118,15 +121,15 @@ export default function WorkersPage() {
       />
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <Segmented value={tab} onChange={setTab} options={[{ value: "mine", label: `My Workers (${workers.length})` }, { value: "templates", label: templateCount !== undefined ? `Templates (${templateCount})` : "Templates" }]} />
+        <Segmented value={tab} onChange={setTab} options={[{ value: "mine", label: `My Workers (${n(workers.length)})` }, { value: "templates", label: templateCount !== undefined ? `Templates (${templateCount})` : "Templates" }]} />
         {tab === "mine" && (
           <Segmented
             value={filter}
             onChange={setFilter}
             options={[
-              { value: "all", label: `All ${counts.all}` },
-              { value: "live", label: `Live ${counts.live}` },
-              { value: "draft", label: `Drafts & paused ${counts.draft}` },
+              { value: "all", label: `All ${n(counts.all)}` },
+              { value: "live", label: `Live ${n(counts.live)}` },
+              { value: "draft", label: `Drafts & paused ${n(counts.draft)}` },
             ]}
           />
         )}
@@ -139,7 +142,7 @@ export default function WorkersPage() {
       </div>
 
       {tab === "mine" ? (
-        <>
+        <LiveGate className="mt-6" fallback={<CardGridSkeleton className="mt-5 gap-4 md:grid-cols-2" />}>
           {list.length === 0 && workers.length > 0 && (
             <div className="mt-6">
               <EmptyState icon={<Search />} title="No Workers match" description="Try a different search or filter." />
@@ -205,7 +208,7 @@ export default function WorkersPage() {
               <p className="max-w-56 text-[12.5px]">From a template, a description, or one of your successful chats.</p>
             </Link>
           </div>
-        </>
+        </LiveGate>
       ) : (
         <TemplateCatalog {...catalog} />
       )}

@@ -14,6 +14,7 @@ import { Field } from "@/components/settings/field";
 import { del, get, isLive, patch, post } from "@/lib/api";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { ListSkeleton, LoadError } from "@/components/ui/skeleton";
 
 type Kind = "widget" | "email" | "voice" | "teams";
 interface Endpoint {
@@ -189,7 +190,12 @@ export default function ChannelsPage() {
   const [voiceProviders, setVoiceProviders] = useState<{ id: string; label: string }[]>([{ id: "twilio", label: "Twilio" }]);
   const [adding, setAdding] = useState<Kind | null>(null);
   const live = isLive();
-  const reload = () => get<{ data: Endpoint[]; voiceProviders: { id: string; label: string }[] }>("/channel-endpoints").then((r) => (setRows(r.data), setVoiceProviders(r.voiceProviders)), () => setRows([]));
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const reload = () =>
+    get<{ data: Endpoint[]; voiceProviders: { id: string; label: string }[] }>("/channel-endpoints").then(
+      (r) => (setRows(r.data), setVoiceProviders(r.voiceProviders), setLoadError(null)),
+      (e: Error) => (setLoadError(e.message), setRows((r) => r ?? [])),
+    );
   useEffect(() => {
     void reload();
   }, [live]);
@@ -219,8 +225,22 @@ export default function ChannelsPage() {
       </div>
 
       <h3 className="mb-3 mt-8 text-[15px] font-semibold">Your channels</h3>
-      {rows === null && <Card className="p-5 text-[13px] text-muted-foreground">Loading…</Card>}
-      {rows?.length === 0 && <Card className="p-5 text-[13px] text-muted-foreground">No channels yet. Add one above.</Card>}
+      {rows === null && (
+        <Card className="p-2">
+          <ListSkeleton rows={3} dense label="Loading channels…" />
+        </Card>
+      )}
+      {loadError && rows?.length === 0 && (
+        <LoadError
+          message={loadError}
+          onRetry={() => {
+            setRows(null);
+            setLoadError(null);
+            void reload();
+          }}
+        />
+      )}
+      {!loadError && rows?.length === 0 && <Card className="p-5 text-[13px] text-muted-foreground">No channels yet. Add one above.</Card>}
       <div className="grid gap-3">
         {rows?.map((e) => {
           const m = meta(e.kind);

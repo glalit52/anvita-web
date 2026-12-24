@@ -19,9 +19,11 @@ import { Field } from "@/components/settings/field";
 import { useApp } from "@/lib/store";
 import type { Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { LoadError, Loading, Skeleton, useLiveStatus } from "@/components/ui/skeleton";
 
 export default function ProfilePage() {
   const profile = useApp((s) => s.profile);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const updateProfile = useApp((s) => s.updateProfile);
   const [name, setName] = useState(profile.name);
   const [title, setTitle] = useState(profile.title);
@@ -40,6 +42,29 @@ export default function ProfilePage() {
   return (
     <>
       <SectionHeader title="Profile" description="How you appear to teammates and how Medha reaches you." />
+      {!ready ? (
+        loadError ? (
+          <LoadError message={loadError} onRetry={retry} />
+        ) : (
+          <Card className="p-5">
+            <Loading className="flex items-center gap-4" label="Loading your profile…">
+              <Skeleton className="size-14 rounded-full" />
+              <div className="flex-1">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="mt-2 h-3.5 w-56 max-w-full" />
+              </div>
+            </Loading>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2" aria-hidden>
+              {[0, 1, 2].map((i) => (
+                <div key={i}>
+                  <Skeleton className="h-3 w-20" />
+                  <Skeleton className="mt-2 h-9 w-full rounded-lg" />
+                </div>
+              ))}
+            </div>
+          </Card>
+        )
+      ) : (
       <Card className="p-5">
         <div className="flex items-center gap-4">
           <Avatar name={name || profile.name} size={56} />
@@ -78,6 +103,7 @@ export default function ProfilePage() {
           </div>
         </form>
       </Card>
+      )}
 
       <h3 className="mb-3 mt-8 text-[15px] font-semibold">Preferences</h3>
       <Card>

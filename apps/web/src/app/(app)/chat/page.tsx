@@ -1,6 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { AppWindow, FileSpreadsheet, FileText, LayoutDashboard, Mail, Search } from "lucide-react";
+import { AppWindow, FileSpreadsheet, FileText, LayoutDashboard, Mail, PanelLeft, Search } from "lucide-react";
+import { toggleHistory } from "@/components/chat/layout-store";
+import { Button } from "@/components/ui/button";
 import { Composer, type ComposerExtras } from "@/components/chat/composer";
 import { LogoMark } from "@/components/brand/logo";
 import { BUILT_IN_APPS } from "@/components/home/get-started";
@@ -26,7 +28,10 @@ export default function NewChatPage() {
     router.push(`/chat/${id}`);
   };
   return (
-    <div className="flex h-full flex-col items-center justify-center px-4 py-10">
+    <div className="relative flex h-full flex-col items-center justify-center overflow-y-auto px-4 py-10">
+      <Button variant="ghost" size="icon-sm" aria-label="Toggle chat history" title="Chat history" className="absolute left-3 top-3" onClick={toggleHistory}>
+        <PanelLeft />
+      </Button>
       <div className="w-full max-w-2xl">
         <div className="flex flex-col items-center text-center">
           <LogoMark size={44} />

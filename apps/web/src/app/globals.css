@@ -178,3 +178,12 @@
   --xy-handle-border-color: var(--card);
   --xy-attribution-background-color: transparent;
 }
+
+/* Chat layout: drawer entrance, and no iframe may steal the pointer while a pane is being resized. */
+@keyframes medha-fade-in { from { opacity: 0; } }
+@keyframes medha-drawer-in { from { transform: translateX(-100%); } }
+.medha-fade-in { animation: medha-fade-in 150ms ease-out; }
+.medha-drawer-in { animation: medha-drawer-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) { .medha-fade-in, .medha-drawer-in { animation: none; } }
+html[data-resizing] { cursor: col-resize; user-select: none; }
+html[data-resizing] iframe { pointer-events: none; }

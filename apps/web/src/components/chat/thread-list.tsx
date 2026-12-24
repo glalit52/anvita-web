@@ -1,14 +1,16 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Globe, Loader2, PauseCircle, Pin, Plus, Search } from "lucide-react";
-import { useState } from "react";
+import { Globe, Loader2, PanelLeftClose, PauseCircle, Pin, Plus, Search, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/lib/store";
 import { AppLogo } from "@/components/brand/app-logo";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Thread } from "@/lib/types";
+import { Tooltip } from "@/components/ui/tooltip";
 import { ThreadMenu } from "./thread-actions";
+import { useChatLayout } from "./layout-store";
 
 function ChannelIcon({ t }: { t: Thread }) {
   if (t.channel === "web") return <span className="flex size-[18px] items-center justify-center rounded-md bg-muted text-muted-foreground"><Globe className="size-3" /></span>;
@@ -18,8 +20,9 @@ function ChannelIcon({ t }: { t: Thread }) {
 function Row({ t }: { t: Thread }) {
   const pathname = usePathname();
   const active = pathname === `/chat/${t.id}`;
+  const closeDrawer = useChatLayout((s) => s.setDrawerOpen);
   return (
-    <Link href={`/chat/${t.id}`} className={cn("group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition-colors hover:bg-card", active && "bg-card shadow-sm ring-1 ring-border")}>
+    <Link href={`/chat/${t.id}`} onClick={() => closeDrawer(false)} aria-current={active ? "page" : undefined} className={cn("group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition-colors hover:bg-card", active && "bg-card shadow-sm ring-1 ring-border")}>
       <ChannelIcon t={t} />
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate", active ? "font-medium" : "")}>{t.title}</span>
@@ -34,23 +37,46 @@ function Row({ t }: { t: Thread }) {
   );
 }
 
-export function ThreadList() {
+/**
+ * Chat history. `mode` decides the header control: the wide-screen panel collapses to a rail,
+ * the small-screen drawer closes.
+ */
+export function ThreadList({ mode = "panel", focusSearch = false }: { mode?: "panel" | "drawer"; focusSearch?: boolean }) {
   const threads = useApp((s) => s.threads);
   const [q, setQ] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const setCollapsed = useChatLayout((s) => s.setHistoryCollapsed);
+  const setDrawerOpen = useChatLayout((s) => s.setDrawerOpen);
+  useEffect(() => {
+    if (focusSearch) search.current?.focus();
+  }, [focusSearch]);
   const filtered = threads.filter((t) => t.title.toLowerCase().includes(q.toLowerCase()));
   const pinned = filtered.filter((t) => t.pinned);
   const rest = filtered.filter((t) => !t.pinned);
 
   return (
     <div className="flex h-full flex-col gap-3 bg-sidebar p-3">
-      <Button asChild className="w-full justify-start">
-        <Link href="/chat">
-          <Plus /> New task
-        </Link>
-      </Button>
+      <div className="flex items-center gap-1.5">
+        <Button asChild className="min-w-0 flex-1 justify-start">
+          <Link href="/chat" onClick={() => setDrawerOpen(false)}>
+            <Plus /> New task
+          </Link>
+        </Button>
+        {mode === "panel" ? (
+          <Tooltip content="Collapse chat history">
+            <Button variant="ghost" size="icon-sm" aria-label="Collapse chat history" onClick={() => setCollapsed(true)}>
+              <PanelLeftClose />
+            </Button>
+          </Tooltip>
+        ) : (
+          <Button variant="ghost" size="icon-sm" aria-label="Close chat history" onClick={() => setDrawerOpen(false)}>
+            <X />
+          </Button>
+        )}
+      </div>
       <div className="relative">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats" className="h-8 w-full rounded-lg border border-border bg-card pl-8 pr-2 text-[12.5px] outline-none focus:border-ring/60" />
+        <input ref={search} type="search" aria-label="Search chats" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQ("")} placeholder="Search chats" className="h-8 w-full rounded-lg border border-border bg-card pl-8 pr-2 text-[12.5px] outline-none focus:border-ring/60" />
       </div>
       <div className="flex-1 overflow-y-auto scrollbar-thin">
         {pinned.length > 0 && (

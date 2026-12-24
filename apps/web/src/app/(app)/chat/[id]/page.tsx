@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Check, Globe, Loader2, Pencil, Share2, Users, X } from "lucide-react";
+import { Check, Globe, Loader2, PanelLeft, Pencil, Share2, Users, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Avatar } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,9 @@ import { loadThread } from "@/lib/backend";
 import { Message, useChatUI } from "@/components/chat/message";
 import { Composer } from "@/components/chat/composer";
 import { ArtifactPanel } from "@/components/chat/artifact-panel";
+import { PREVIEW_DEFAULT_RATIO, PREVIEW_MIN, clamp, toggleHistory, useChatLayout } from "@/components/chat/layout-store";
+import { ResizeHandle } from "@/components/chat/resize-handle";
+import { Tooltip } from "@/components/ui/tooltip";
 import { AppLogo } from "@/components/brand/app-logo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +34,21 @@ export default function ThreadPage() {
   const me = useApp((s) => s.profile.name);
   const members = useApp((s) => s.members);
   const hydrated = useHydrated();
+  // Preview pane width: the saved drag width, else a share of the chat area; never so wide the chat can't be read.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const savedPreview = useChatLayout((s) => s.previewWidth);
+  const setPreviewWidth = useChatLayout((s) => s.setPreviewWidth);
+  const [rowWidth, setRowWidth] = useState(0);
+  const previewFrom = useRef(0);
+  useEffect(() => {
+    const el = rowRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setRowWidth(e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [artifact]);
+  const previewMax = Math.max(PREVIEW_MIN, rowWidth - 380);
+  const previewWidth = clamp(hydrated && savedPreview ? savedPreview : Math.min(rowWidth * PREVIEW_DEFAULT_RATIO || 560, 760), PREVIEW_MIN, previewMax);
   type ActiveRun = { id: string; workerId: string | null; pausedByUser: boolean };
   const [activeRun, setActiveRun] = useState<ActiveRun | null>(null);
   useEffect(() => {
@@ -94,9 +112,14 @@ export default function ThreadPage() {
   const running = thread.status === "running";
 
   return (
-    <div className="flex h-full">
+    <div ref={rowRef} className="flex h-full">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center gap-3 border-b border-border px-4 py-2.5 md:px-6">
+          <Tooltip content="Chat history" side="bottom">
+            <Button variant="ghost" size="icon-sm" aria-label="Toggle chat history" className="-ml-1.5" onClick={toggleHistory}>
+              <PanelLeft />
+            </Button>
+          </Tooltip>
           {thread.channel === "web" ? <Globe className="size-4 text-muted-foreground" /> : <AppLogo appId={thread.channel} size={20} />}
           <div className="min-w-0 flex-1">
             {editing ? (
@@ -196,9 +219,28 @@ export default function ThreadPage() {
         </div>
       </div>
       {artifact && (
-        <div className="fixed inset-0 z-40 md:static md:z-auto md:w-[46%] md:max-w-[680px] md:shrink-0 md:border-l md:border-border">
-          <ArtifactPanel artifact={artifact} onClose={() => openArtifact(null)} />
-        </div>
+        <>
+          <ResizeHandle
+            className="hidden md:block"
+            label="Resize preview"
+            value={previewWidth}
+            min={PREVIEW_MIN}
+            max={previewMax}
+            onStart={() => (previewFrom.current = previewWidth)}
+            // The handle sits on the preview's left edge: dragging left widens it.
+            onResize={(dx) => setPreviewWidth(clamp(previewFrom.current - dx, PREVIEW_MIN, previewMax))}
+            onStep={(dx) => setPreviewWidth(clamp(previewWidth - dx, PREVIEW_MIN, previewMax))}
+            onReset={() => setPreviewWidth(null)}
+          />
+          <div style={{ "--preview-w": `${previewWidth}px` } as React.CSSProperties} className="fixed inset-0 z-40 md:static md:z-auto md:w-[var(--preview-w)] md:shrink-0 md:border-l md:border-border">
+            <ArtifactPanel
+              artifact={artifact}
+              onClose={() => openArtifact(null)}
+              expanded={previewWidth >= previewMax - 1}
+              onToggleExpand={() => setPreviewWidth(previewWidth >= previewMax - 1 ? null : previewMax)}
+            />
+          </div>
+        </>
       )}
     </div>
   );

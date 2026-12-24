@@ -93,7 +93,7 @@ export async function renderOgCard({ eyebrow, title, subtitle, points = [] }: Og
           <div
             style={{ display: "flex", padding: "8px 18px", borderRadius: 999, border: "1px solid rgba(125,211,252,0.35)", backgroundColor: "rgba(0,102,255,0.16)", color: "#BFDBFE", fontSize: 21, fontWeight: 600 }}
           >
-            {eyebrow}
+            <Words text={eyebrow} gap={6} style={{}} />
           </div>
           <Words text={title} gap={title.length > 48 ? 15 : 17} style={{ fontSize: title.length > 48 ? 60 : 68, fontWeight: 700, lineHeight: 1.08, letterSpacing: -2 }} />
           <Words text={subtitle} gap={8} style={{ fontSize: 28, fontWeight: 500, lineHeight: 1.38, color: "#A7B0C2" }} />

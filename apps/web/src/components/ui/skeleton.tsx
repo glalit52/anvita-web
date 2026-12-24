@@ -103,11 +103,30 @@ export function CardGridSkeleton({ count = 6, className }: { count?: number; cla
 /** A card-sized block: charts and big panels. */
 export function PanelSkeleton({ className }: { className?: string }) {
   return (
-    <Loading className={cn("rounded-xl border border-border bg-card p-5 shadow-soft", className)}>
-      <Skeleton className="h-4 w-40" />
-      <Skeleton className="mt-2 h-3 w-56 max-w-full" />
-      <Skeleton className="mt-5 h-40 w-full rounded-lg" />
+    // The body block fills whatever height the caller gives the card (and is 10rem tall when it gives none),
+    // so it never spills out of a shorter card.
+    <Loading className={cn("flex flex-col overflow-hidden rounded-xl border border-border bg-card p-5 shadow-soft", className)}>
+      <Skeleton className="h-4 w-40 max-w-full shrink-0" />
+      <Skeleton className="mt-2 h-3 w-56 max-w-full shrink-0" />
+      <Skeleton className="mt-5 min-h-0 w-full flex-[1_1_10rem] rounded-lg" />
     </Loading>
+  );
+}
+
+/** A settings card of rows (title + description on the left, a control on the right), like SettingRow. */
+export function SettingRowsSkeleton({ rows = 2, className }: { rows?: number; className?: string }) {
+  return (
+    <div aria-hidden className={cn("min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-soft", className)}>
+      {range(rows).map((i) => (
+        <div key={i} className="flex flex-col gap-3 border-b border-border px-5 py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <Skeleton className="h-3.5 w-36 max-w-full" />
+            <Skeleton className="mt-2 h-3 w-full max-w-md" />
+          </div>
+          <Skeleton className="h-8 w-28 shrink-0 rounded-lg" />
+        </div>
+      ))}
+    </div>
   );
 }
 

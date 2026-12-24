@@ -10,7 +10,7 @@ import { SectionHeader, SettingRow } from "@/components/settings-section";
 import { del, downloadWorkspaceExport, get, post, supportSession, switchWorkspace } from "@/lib/api";
 import { load } from "@/lib/backend";
 import { useApp, type WorkspaceLifecycle } from "@/lib/store";
-import { LoadError, Loading, PanelSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { LoadError, Loading, SettingRowsSkeleton, Skeleton } from "@/components/ui/skeleton";
 
 interface WorkspaceDetails {
   id: string;
@@ -48,14 +48,16 @@ export default function WorkspaceSettingsPage() {
   if (!ws) {
     if (loadError) return <LoadError message={loadError} onRetry={firstLoad} />;
     return (
-      <div className="flex flex-col gap-4">
-        <Loading label="Loading workspace…">
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="mt-2 h-3.5 w-72 max-w-full" />
-        </Loading>
-        <PanelSkeleton className="h-40" />
-        <PanelSkeleton className="h-32" />
-      </div>
+      // Same shape as the loaded page: header, workspace card, "Your data", "Danger zone".
+      <Loading label="Loading workspace…">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="mt-2 h-3.5 w-80 max-w-full" />
+        <SettingRowsSkeleton rows={2} className="mt-5" />
+        <Skeleton className="mb-3 mt-8 h-4 w-24" />
+        <SettingRowsSkeleton rows={1} />
+        <Skeleton className="mb-3 mt-8 h-4 w-28" />
+        <SettingRowsSkeleton rows={2} />
+      </Loading>
     );
   }
 

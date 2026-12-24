@@ -12,7 +12,7 @@ export default function Image() {
   "points": [
     "Plans & credits",
     "Acceptable use",
-    "Your data stays yours"
+    "Customer data"
   ]
 });
 }

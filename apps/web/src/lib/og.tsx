@@ -44,6 +44,20 @@ function Mark({ size }: { size: number }) {
   );
 }
 
+/**
+ * Satori spaces some Geist word pairs unevenly ("workers  for"), so text is laid out word by word
+ * with a fixed gap instead of relying on the space glyph.
+ */
+function Words({ text, gap, style }: { text: string; gap: number; style: Record<string, string | number> }) {
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", columnGap: gap, ...style }}>
+      {text.split(/\s+/).map((w, i) => (
+        <span key={i}>{w}</span>
+      ))}
+    </div>
+  );
+}
+
 /** The branded 1200×630 card: dark Anvita navy, blue glow, logo, title, subtitle and key points. */
 export async function renderOgCard({ eyebrow, title, subtitle, points = [] }: OgCard) {
   const host = siteOrigin ? new URL(siteOrigin).host : "anvita.ai";
@@ -72,28 +86,20 @@ export async function renderOgCard({ eyebrow, title, subtitle, points = [] }: Og
               <span style={{ fontSize: 24, fontWeight: 500, color: "#8B95A9" }}>by Anvita</span>
             </div>
           </div>
+          <span style={{ fontSize: 22, fontWeight: 500, color: "#8B95A9" }}>{host}</span>
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 20, maxWidth: 1020 }}>
           <div
-            style={{
-              display: "flex",
-              padding: "10px 20px",
-              borderRadius: 999,
-              border: "1px solid rgba(125,211,252,0.35)",
-              backgroundColor: "rgba(0,102,255,0.16)",
-              color: "#BFDBFE",
-              fontSize: 22,
-              fontWeight: 600,
-            }}
+            style={{ display: "flex", padding: "8px 18px", borderRadius: 999, border: "1px solid rgba(125,211,252,0.35)", backgroundColor: "rgba(0,102,255,0.16)", color: "#BFDBFE", fontSize: 21, fontWeight: 600 }}
           >
             {eyebrow}
           </div>
+          <Words text={title} gap={title.length > 48 ? 15 : 17} style={{ fontSize: title.length > 48 ? 60 : 68, fontWeight: 700, lineHeight: 1.08, letterSpacing: -2 }} />
+          <Words text={subtitle} gap={8} style={{ fontSize: 28, fontWeight: 500, lineHeight: 1.38, color: "#A7B0C2" }} />
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 22, maxWidth: 1000 }}>
-          <div style={{ display: "flex", fontSize: title.length > 48 ? 62 : 72, fontWeight: 700, lineHeight: 1.06, letterSpacing: -2.2 }}>{title}</div>
-          <div style={{ display: "flex", fontSize: 29, fontWeight: 500, lineHeight: 1.35, color: "#A7B0C2" }}>{subtitle}</div>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", alignItems: "center" }}>
           <div style={{ display: "flex", gap: 14 }}>
             {points.slice(0, 3).map((p) => (
               <div
@@ -101,11 +107,10 @@ export async function renderOgCard({ eyebrow, title, subtitle, points = [] }: Og
                 style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 18px", borderRadius: 14, backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.10)", fontSize: 21, fontWeight: 500, color: "#E2E8F0" }}
               >
                 <div style={{ display: "flex", width: 9, height: 9, borderRadius: 99, backgroundColor: "#38BDF8" }} />
-                {p}
+                <Words text={p} gap={6} style={{}} />
               </div>
             ))}
           </div>
-          <span style={{ fontSize: 22, fontWeight: 500, color: "#8B95A9" }}>{host}</span>
         </div>
       </div>
     ),

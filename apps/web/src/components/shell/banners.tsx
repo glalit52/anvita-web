@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Eye, Info, KeyRound, TriangleAlert, X } from "lucide-react";
-import { useApp } from "@/lib/store";
-import { endSupportSession, get, isLive, supportSession, type SupportSessionInfo } from "@/lib/api";
+import { Eye, Info, KeyRound, Loader2, Trash2, TriangleAlert, X } from "lucide-react";
+import { toast } from "sonner";
+import { useApp, type WorkspaceLifecycle } from "@/lib/store";
+import { del, endSupportSession, get, isLive, supportSession, type SupportSessionInfo } from "@/lib/api";
+import { load } from "@/lib/backend";
 import { cn } from "@/lib/utils";
 
 interface Announcement { id: string; title: string; body: string; level: "info" | "warning" | "critical" }
@@ -16,6 +18,7 @@ export function Banners() {
   const [dismissed, setDismissed] = useState<string[]>([]);
   const [modelReady, setModelReady] = useState(true);
   const role = useApp((s) => s.workspaceInfo.role);
+  const lifecycle = useApp((s) => s.workspaceInfo.lifecycle);
   const ready = useApp((s) => s.liveReady);
   useEffect(() => {
     if (!ready || supportSession()) return;
@@ -41,9 +44,11 @@ export function Banners() {
   };
   const shown = items.filter((a) => a.level === "critical" || !dismissed.includes(a.id));
   const canFix = role === "owner" || role === "admin";
-  if (!support && shown.length === 0 && modelReady) return null;
+  const pendingDeletion = lifecycle?.status === "pending_deletion";
+  if (!support && shown.length === 0 && modelReady && !pendingDeletion) return null;
   return (
     <div className="shrink-0">
+      {pendingDeletion && <DeletionBanner role={role} lifecycle={lifecycle} />}
       {support && (
         <div className="flex flex-wrap items-center gap-2 bg-saffron px-4 py-1.5 text-[12.5px] font-medium text-white" role="status" data-testid="support-banner">
           <Eye className="size-4" />
@@ -88,6 +93,39 @@ export function Banners() {
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+/** The workspace is read-only until its deletion date; owners can cancel a deletion they asked for. */
+function DeletionBanner({ role, lifecycle }: { role?: string; lifecycle?: WorkspaceLifecycle }) {
+  const [busy, setBusy] = useState(false);
+  const when = lifecycle?.deletionScheduledAt ? new Date(lifecycle.deletionScheduledAt).toLocaleDateString("en-IN", { day: "numeric", month: "long" }) : null;
+  const canCancel = role === "owner" && !!lifecycle?.deletionCancellable;
+  const cancel = async () => {
+    setBusy(true);
+    try {
+      await del("/workspace/deletion");
+      await load.workspace();
+      toast.success("Deletion cancelled", { description: "The workspace is back to normal." });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't cancel the deletion");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-2 bg-danger px-4 py-1.5 text-[12.5px] text-white" data-testid="deletion-banner">
+      <Trash2 className="size-4 shrink-0" />
+      <span className="flex-1">
+        <span className="font-medium">This workspace is scheduled for deletion{when ? ` on ${when}` : ""}.</span> It&apos;s read-only until then.
+        {!canCancel && (lifecycle?.deletionCancellable ? " Ask an owner to cancel it." : " Contact support@anvita.ai to restore it.")}
+      </span>
+      {canCancel && (
+        <button type="button" disabled={busy} onClick={() => void cancel()} className="flex cursor-pointer items-center gap-1 rounded bg-white/20 px-2 py-0.5 font-medium hover:bg-white/30 disabled:opacity-60">
+          {busy && <Loader2 className="size-3 animate-spin" />} Cancel deletion
+        </button>
+      )}
     </div>
   );
 }

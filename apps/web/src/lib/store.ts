@@ -77,6 +77,15 @@ export interface WorkspaceInfo {
   region: string;
   renewsOn: string;
   role?: string;
+  /** Set when the workspace is scheduled for deletion (read-only until then). */
+  lifecycle?: WorkspaceLifecycle;
+}
+
+export interface WorkspaceLifecycle {
+  status: "active" | "suspended" | "pending_deletion";
+  deletionScheduledAt: string | null;
+  /** An owner asked for the deletion, so an owner can still cancel it. */
+  deletionCancellable: boolean;
 }
 
 interface Actions {

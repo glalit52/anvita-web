@@ -271,7 +271,9 @@ function LoginInner() {
           )}
 
           <p className="mt-8 text-center text-[11.5px] leading-relaxed text-muted-foreground">
-            By continuing you agree to the Terms and Privacy Policy.
+            By continuing you agree to the{" "}
+            <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">Terms of Service</Link> and{" "}
+            <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy Policy</Link>.
             <br className="hidden sm:block" /> SAML single sign-on is available on Business plans.
           </p>
     </AuthLayout>

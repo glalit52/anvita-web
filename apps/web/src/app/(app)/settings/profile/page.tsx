@@ -11,6 +11,7 @@ import { confirm } from "@/components/ui/confirm";
 import { SectionHeader, SettingRow } from "@/components/settings-section";
 import { TwoStepCard } from "@/components/settings/two-step";
 import { ChangePasswordCard } from "@/components/settings/change-password";
+import { DeleteAccountCard } from "@/components/settings/delete-account";
 import { NotifyChannels } from "@/components/settings/notify-channels";
 import { isLive } from "@/lib/api";
 import { Suspense } from "react";
@@ -129,6 +130,8 @@ export default function ProfilePage() {
           <TwoStepCard />
         </Suspense>
       ))}
+
+      <DeleteAccountCard />
 
 
     </>

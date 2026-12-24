@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronsUpDown, CircleHelp, Plus, ShieldCheck, Sparkles } from "lucide-react";
+import { Check, ChevronsUpDown, CircleHelp, Plus, Settings2, ShieldCheck, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
-import { get, isLive, supportSession } from "@/lib/api";
+import { get, getSession, isLive, post, supportSession, switchWorkspace } from "@/lib/api";
+import { ask } from "@/components/ui/confirm";
+import { toast } from "sonner";
 import { useSuggestions } from "@/lib/suggestions";
 import { Logo } from "@/components/brand/logo";
 import { useApp, useSetting } from "@/lib/store";
@@ -75,21 +77,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             <ChevronsUpDown className="size-4 text-muted-foreground" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-64">
-          <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
-          <DropdownMenuItem>
-            <span className="flex size-5 items-center justify-center rounded bg-gradient-to-br from-[#3d9bff] to-[#0b3fb8] text-[10px] font-bold text-white">K</span>
-            {wsName} <span className="ml-auto text-[11px] text-muted-foreground">current</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <span className="flex size-5 items-center justify-center rounded bg-gradient-to-br from-sky-400 to-indigo-600 text-[10px] font-bold text-white">K</span>
-            Kesar Exports (EU region)
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem>
-            <Plus /> Create workspace
-          </DropdownMenuItem>
-        </DropdownMenuContent>
+        <WorkspaceMenu current={wsName} />
       </DropdownMenu>
       </div>
 
@@ -180,4 +168,80 @@ function SuggestionsCard({ onNavigate }: { onNavigate?: () => void }) {
       </Link>
     </div>
   );
+}
+
+interface MyWorkspace { id: string; name: string; plan: string; role: string }
+
+const initial = (name: string) => (name || "W").slice(0, 1).toUpperCase();
+
+/** The workspace menu: every workspace I belong to, switching, creating a new one, and its settings. */
+function WorkspaceMenu({ current }: { current: string }) {
+  const [list, setList] = useState<MyWorkspace[] | null>(null);
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const fetchList = () => {
+    if (supportSession()) return;
+    get<{ workspaces: MyWorkspace[]; currentWorkspaceId: string | null }>("/me").then(
+      (m) => {
+        setList(m.workspaces);
+        setCurrentId(getSession()?.workspaceId ?? m.currentWorkspaceId);
+      },
+      () => setList([]),
+    );
+  };
+  const go = (id: string) => {
+    if (id === currentId) return;
+    switchWorkspace(id);
+    // A full load so every cached slice (chats, Workers, approvals…) comes from the new workspace.
+    window.location.assign("/home");
+  };
+  const create = async () => {
+    const name = await ask({ title: "Create a workspace", description: "A separate space with its own members, Workers, apps and billing. You'll be its owner.", confirmLabel: "Create workspace", input: { label: "Workspace name", placeholder: "e.g. Kesar Exports", minLength: 1 } });
+    if (!name?.trim()) return;
+    try {
+      const r = await post<{ id: string }>("/workspaces", { name: name.trim() });
+      toast.success(`Created ${name.trim()}`);
+      go(r.id);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't create the workspace");
+    }
+  };
+  return (
+    <DropdownMenuContent align="start" className="w-64">
+      <WorkspaceMenuLoader onOpen={fetchList} />
+      <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
+      {(list ?? []).length === 0 && (
+        <DropdownMenuItem disabled>
+          <span className="flex size-5 items-center justify-center rounded bg-gradient-to-br from-[#3d9bff] to-[#0b3fb8] text-[10px] font-bold text-white">{initial(current)}</span>
+          <span className="truncate">{current}</span>
+        </DropdownMenuItem>
+      )}
+      {(list ?? []).map((w) => (
+        <DropdownMenuItem key={w.id} onSelect={() => go(w.id)}>
+          <span className="flex size-5 shrink-0 items-center justify-center rounded bg-gradient-to-br from-[#3d9bff] to-[#0b3fb8] text-[10px] font-bold text-white">{initial(w.name)}</span>
+          <span className="min-w-0 flex-1 truncate">{w.name}</span>
+          {w.id === currentId ? <Check className="size-3.5 text-primary" /> : <span className="text-[11px] capitalize text-muted-foreground">{w.role}</span>}
+        </DropdownMenuItem>
+      ))}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem asChild>
+        <Link href="/settings/workspace">
+          <Settings2 /> Workspace settings
+        </Link>
+      </DropdownMenuItem>
+      {!supportSession() && (
+        <DropdownMenuItem onSelect={() => void create()}>
+          <Plus /> Create workspace
+        </DropdownMenuItem>
+      )}
+    </DropdownMenuContent>
+  );
+}
+
+/** Loads the list once the menu content mounts (i.e. when it opens). */
+function WorkspaceMenuLoader({ onOpen }: { onOpen: () => void }) {
+  useEffect(() => {
+    onOpen();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
 }

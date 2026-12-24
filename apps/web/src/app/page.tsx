@@ -1,12 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Cable, GitPullRequest, LayoutDashboard, ListChecks } from "lucide-react";
-import { Logo } from "@/components/brand/logo";
+import { ArrowRight, Cable, GitPullRequest, ListChecks } from "lucide-react";
 import { WorkflowStarter } from "./workflow-starter";
 import { WorkloadPlanner } from "./workload-planner";
 
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
-import { SESSION_HINT_COOKIE } from "@/lib/session-hint";
+import { MarketingFooter, MarketingHeader, cta, isSignedIn, section, signupHref } from "@/components/marketing/site-chrome";
 import { appById } from "@/lib/apps";
 import { AppLogo } from "@/components/brand/app-logo";
 import { brand, siteOrigin } from "@/lib/site";
@@ -37,7 +35,7 @@ const structuredData = {
 };
 const connectors = ["slack", "notion", "github", "hubspot", "zendesk", "shopify"];
 
-const signup = "/login?mode=signup";
+const signup = signupHref;
 const controls = [
   { icon: Cable, title: "Connect your tools", text: "See which templates fit your connected apps and which accounts still need setup." },
   { icon: GitPullRequest, title: "Keep decisions with people", text: "Add an approval step before a worker takes an action that needs human judgment." },
@@ -46,33 +44,17 @@ const controls = [
 const questions = [
   ["How do I start with an existing process?", "Choose a template, connect the accounts it requires, and run a test from your workspace. Review the steps before enabling a trigger."],
   ["What does the workload planner measure?", "It multiplies monthly task volume by the eligible share and minutes saved per eligible task, then converts the result to hours. Include review time when estimating minutes saved."],
+  ["How much does Medha cost?", "The Starter plan is free and includes 2,000 credits a month for up to 3 people. Paid plans add more credits, members and governance controls; see the pricing page for current prices."],
   ["Where can I learn about the wider Anvita platform?", "Visit Anvita’s company site for Kriti and the enterprise control plane."],
 ];
-const section = "mx-auto w-full max-w-6xl px-5 sm:px-8";
-const cta = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#0066ff] px-5 py-3 font-medium text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-[#0052cc]";
 const marquee = ["gmail", "slack", "gdrive", "hubspot", "zendesk", "shopify", "notion", "jira", "github", "razorpay", "stripe", "salesforce", "teams", "whatsapp", "gcal", "okta"];
 
 export default async function Landing() {
-  // Read on the server so signed-in visitors get the right buttons on first paint (no flash).
-  const signedIn = (await cookies()).get(SESSION_HINT_COOKIE)?.value === "1";
+  const signedIn = await isSignedIn();
   return (
     <div className="min-h-dvh bg-[#fafafc] text-slate-900">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
-      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-[#fafafc]/80 backdrop-blur-md">
-        <div className={section + " flex h-16 items-center gap-8"}>
-          <Link href="/" aria-label="Medha home"><Logo /></Link>
-          <nav aria-label="Product navigation" className="hidden gap-7 text-sm font-medium text-slate-600 md:flex">
-            <a className="hover:text-slate-900" href="#workflows">Workflows</a><a className="hover:text-slate-900" href="#connectors">Connectors</a><a className="hover:text-slate-900" href="#controls">Controls</a><a className="hover:text-slate-900" href="#faq">FAQ</a>
-          </nav>
-          <div className="ml-auto flex items-center gap-2 text-sm">
-            {signedIn ? (
-              <Link href="/home" className={cta + " px-4 py-2"}><LayoutDashboard size={16} aria-hidden /> Open dashboard</Link>
-            ) : (
-              <><Link href="/login" className="rounded-lg px-3 py-2 font-medium text-slate-700 hover:bg-slate-100">Sign in</Link><Link href={signup} className={cta + " px-4 py-2"}>Get started</Link></>
-            )}
-          </div>
-        </div>
-      </header>
+      <MarketingHeader signedIn={signedIn} />
       <main>
         <div className="relative overflow-hidden">
           <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_70%_0%,rgba(0,102,255,0.14),transparent_70%),radial-gradient(40%_40%_at_0%_30%,rgba(91,192,248,0.12),transparent_70%)]" />
@@ -142,7 +124,7 @@ export default async function Landing() {
           </div>
         </section>
       </main>
-      <footer className="border-t border-slate-200 bg-white"><div className={section + " flex flex-wrap items-center justify-between gap-4 py-8 text-sm text-slate-600"}><span className="flex items-center gap-3"><Logo /><span className="text-slate-400">·</span>by Anvita AI</span><a href="https://anvita.ai/" className="inline-flex items-center gap-1 font-medium hover:text-[#0066ff]">Visit Anvita <ArrowUpRight size={16} /></a></div></footer>
+      <MarketingFooter />
     </div>
   );
 }

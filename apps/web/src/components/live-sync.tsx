@@ -6,8 +6,8 @@ import { ApiError, getSession, isLive, setSession } from "@/lib/api";
 import { connectEvents, disconnectEvents, flushBufferedEvents, hydrate, installLiveActions, load } from "@/lib/backend";
 import { useApp } from "@/lib/store";
 import { appById } from "@/lib/apps";
+import { isProtectedPath } from "@/lib/session-hint";
 
-const PUBLIC = [/^\/$/, /^\/login/, /^\/forgot-password/, /^\/reset-password/, /^\/invite\//, /^\/auth\//];
 let installed = false;
 
 function userOf(jwt: string) {
@@ -52,7 +52,8 @@ export function LiveSync() {
   }, [router]);
 
   useEffect(() => {
-    if ((PUBLIC.some((re) => re.test(pathname)))) return;
+    // Same list the proxy guards, so public pages (pricing, legal, invites) never bounce to sign-in.
+    if (!isProtectedPath(pathname)) return;
     const s = getSession();
     if (!s) {
       setSession(null); // drops a stale sign-in marker so the proxy doesn't bounce back here

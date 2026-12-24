@@ -68,7 +68,7 @@ const duration = (ms: number) => (ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${Math
 
 type S = Record<string, any>;
 
-const mapMessage = (m: S): ChatMessage => ({ id: m.id, role: m.role, author: m.author, time: hhmm(m.time), blocks: m.blocks ?? [], streaming: m.streaming || undefined });
+const mapMessage = (m: S): ChatMessage => ({ id: m.id, role: m.role, author: m.author, time: hhmm(m.time), blocks: m.blocks ?? [], streaming: m.streaming || undefined, feedback: m.feedback ?? undefined });
 const mapThread = (t: S, messages: ChatMessage[] = []): Thread => ({ id: t.id, title: t.title, channel: t.channel, channelLabel: t.channelLabel, updatedAt: rel(t.updatedAt), pinned: t.pinned || undefined, unread: t.unread || undefined, status: t.status, messages });
 const mapApproval = (a: S): Approval => ({ ...(a as Approval), createdAt: rel(a.createdAt) });
 const mapConnection = (c: S): Connection => ({ appId: c.appId, scope: c.scope, connectedBy: c.connectedBy, connectedAt: shortDate(c.connectedAt), status: c.status, sharedWith: c.sharedWith, actionsUsed30d: c.actionsUsed30d, mode: c.mode, account: c.account, statusDetail: c.statusDetail });
@@ -108,7 +108,7 @@ const ignore403 = <T,>(p: Promise<T>, fallback: T) => p.catch((e) => (e instance
 export const load = {
   async workspace() {
     const [w, settings] = await Promise.all([get("/workspace"), get("/workspace/settings")]);
-    set({ creditsTotal: w.creditsTotal, creditsUsed: w.creditsUsed, installedPacks: w.installedPacks, settings, workspaceInfo: { name: w.name, plan: w.plan, region: w.region, renewsOn: w.renewsOn ? shortDate(w.renewsOn) : "—", role: w.role } });
+    set({ creditsTotal: w.creditsTotal, creditsUsed: w.creditsUsed, installedPacks: w.installedPacks, settings, workspaceInfo: { name: w.name, plan: w.plan, region: w.region, renewsOn: w.renewsOn ? shortDate(w.renewsOn) : "—", role: w.role, lifecycle: w.lifecycle } });
   },
   async me() {
     const me = await get("/me");
@@ -597,7 +597,8 @@ function applyMessage(threadId: string, m: S, insertOnly = false) {
       if (t.id !== threadId) return t;
       const exists = t.messages.some((x) => x.id === msg.id);
       if (exists && insertOnly) return t;
-      return { ...t, messages: exists ? t.messages.map((x) => (x.id === msg.id ? msg : x)) : [...t.messages, msg] };
+      // Feedback is per person and never rides on shared events: keep the rating already shown.
+      return { ...t, messages: exists ? t.messages.map((x) => (x.id === msg.id ? { ...msg, feedback: msg.feedback ?? x.feedback } : x)) : [...t.messages, msg] };
     }),
   });
 }

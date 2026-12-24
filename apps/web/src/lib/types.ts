@@ -91,6 +91,16 @@ export type ChatBlock =
   | { type: "sources"; sources: { title: string; appId: string }[] }
   | { type: "suggestions"; items: string[] };
 
+export type FeedbackRating = "up" | "down";
+export type FeedbackReason = "inaccurate" | "not_helpful" | "incomplete" | "wrong_tool" | "too_slow" | "other";
+
+/** The signed-in person's own rating of an answer. */
+export interface MessageFeedback {
+  rating: FeedbackRating;
+  reason: FeedbackReason | null;
+  comment: string | null;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -98,6 +108,7 @@ export interface ChatMessage {
   time: string;
   blocks: ChatBlock[];
   streaming?: boolean;
+  feedback?: MessageFeedback;
 }
 
 export interface Thread {

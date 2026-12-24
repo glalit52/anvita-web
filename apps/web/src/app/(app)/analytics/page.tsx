@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import Link from "next/link";
-import { ChartColumn, Download, MessageSquare, Sparkles } from "lucide-react";
+import { ChartColumn, Download, MessageSquare, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PageContainer } from "@/components/shell/app-shell";
 import { EmptyState, PageHeader, Stat } from "@/components/ui/misc";
@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/tabs";
 import { Select } from "@/components/ui/input";
 import { Table, TD, TH, THead, TR } from "@/components/ui/table";
+import { Progress } from "@/components/ui/progress";
 import { useApp } from "@/lib/store";
 interface DailyUsage {
   day: string;
@@ -87,6 +88,86 @@ function useLiveUsage(days: number, workerId: string) {
     return () => { active = false; };
   }, [days, filter]);
   return { series, period };
+}
+
+interface FeedbackSummary {
+  up: number;
+  down: number;
+  total: number;
+  satisfaction: number | null;
+  reasons: { reason: string; count: number }[];
+}
+
+const REASON_LABELS: Record<string, string> = {
+  inaccurate: "Wrong or inaccurate",
+  incomplete: "Incomplete",
+  not_helpful: "Not helpful",
+  wrong_tool: "Used the wrong app",
+  too_slow: "Too slow",
+  other: "Something else",
+};
+
+/** How people rated Ask Medha's answers: thumbs up/down share and why answers missed. */
+function AnswerQuality({ days }: { days: number }) {
+  const [summary, setSummary] = useState<FeedbackSummary | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setSummary(null);
+    setFailed(false);
+    get<FeedbackSummary>(`/analytics/feedback?days=${days}`)
+      .then((r) => { if (active) setSummary(r); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [days]);
+
+  const pct = summary?.satisfaction == null ? null : Math.round(summary.satisfaction * 100);
+  const topReason = summary?.reasons[0]?.count ?? 0;
+  return (
+    <Card className="mt-6">
+      <CardHeader>
+        <CardTitle>Answer quality · {days} days</CardTitle>
+        <p className="text-[12.5px] text-muted-foreground">How people rated Ask Medha&apos;s answers with thumbs up or down. Only totals are shown, never who rated.</p>
+      </CardHeader>
+      <CardContent>
+        {failed ? (
+          <p className="text-[13px] text-muted-foreground">Answer ratings couldn&apos;t be loaded. Refresh the page to try again.</p>
+        ) : !summary ? (
+          <div className="h-24 animate-pulse rounded-lg bg-muted" />
+        ) : summary.total === 0 ? (
+          <p className="text-[13px] text-muted-foreground">No answers were rated in this period. People can rate any answer in Ask Medha with the thumbs under it.</p>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+            <div>
+              <p className="text-[12px] font-medium text-muted-foreground">Satisfaction</p>
+              <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{pct}%</p>
+              <Progress value={pct ?? 0} tone={(pct ?? 0) >= 80 ? "success" : (pct ?? 0) >= 60 ? "warning" : "danger"} className="mt-2" />
+              <div className="mt-3 flex gap-4 text-[13px]">
+                <span className="inline-flex items-center gap-1.5"><ThumbsUp className="size-3.5 text-success" /> <span className="tabular-nums">{summary.up.toLocaleString("en-IN")}</span> helpful</span>
+                <span className="inline-flex items-center gap-1.5"><ThumbsDown className="size-3.5 text-danger" /> <span className="tabular-nums">{summary.down.toLocaleString("en-IN")}</span> not helpful</span>
+              </div>
+            </div>
+            <div>
+              <p className="text-[12px] font-medium text-muted-foreground">Why answers missed</p>
+              {summary.reasons.length === 0 ? (
+                <p className="mt-2 text-[13px] text-muted-foreground">{summary.down ? "Nobody picked a reason for their thumbs down." : "No thumbs down in this period."}</p>
+              ) : (
+                <ul className="mt-2 space-y-2">
+                  {summary.reasons.map((r) => (
+                    <li key={r.reason} className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-3 text-[13px]">
+                      <span className="truncate">{REASON_LABELS[r.reason] ?? r.reason}</span>
+                      <span className="h-2 rounded-full bg-muted"><span className="block h-2 rounded-full bg-[var(--series-2)]" style={{ width: `${topReason ? Math.max(6, (r.count / topReason) * 100) : 0}%` }} /></span>
+                      <span className="tabular-nums text-muted-foreground">{r.count.toLocaleString("en-IN")}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
 }
 
 export default function AnalyticsPage() {
@@ -358,6 +439,8 @@ export default function AnalyticsPage() {
               </Table>
             </Card>
           </div>
+
+          {!worker && <AnswerQuality days={days} />}
 
           <Card className="mt-6">
             <CardHeader>

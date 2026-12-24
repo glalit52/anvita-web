@@ -198,6 +198,35 @@ export async function changePassword(currentPassword: string, newPassword: strin
   return r.signedOutSessions;
 }
 
+/** Work in another of my workspaces from now on (the next requests send its id). */
+export function switchWorkspace(workspaceId: string | null) {
+  if (!session) return;
+  setSession({ ...session, workspaceId });
+}
+
+/**
+ * Delete my account. Confirmed with the password, or the email address for SSO-only accounts.
+ * The API ends every session, so this browser's is dropped too.
+ */
+export async function deleteAccount(confirm: { password?: string; confirmEmail?: string }) {
+  const r = await api<{ deleted: true; workspacesScheduledForDeletion: string[]; workspacesLeft: number }>("POST", "/me/delete", confirm);
+  setSession(null);
+  return r;
+}
+
+/** Download this workspace's data as a JSON file (admins and owners). */
+export async function downloadWorkspaceExport(slug: string) {
+  const blob = await apiBlob("/workspace/export");
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `medha-${slug || "workspace"}-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export async function logout() {
   const s = session;
   setSession(null);

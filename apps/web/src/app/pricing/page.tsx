@@ -2,17 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { MarketingFooter, MarketingHeader, cta, isSignedIn, section, signupHref } from "@/components/marketing/site-chrome";
-import { brand, siteOrigin } from "@/lib/site";
+import { brand, siteOrigin, publicPageMetadata } from "@/lib/site";
 import { PricingPlans, type PublicPlan } from "./plans";
 
 const title = `Pricing | ${brand.fullName}`;
 const description = "Start free with 2,000 credits a month. Upgrade for more credits, members, AI Workers and governance controls such as SSO, SCIM and audit export.";
-export const metadata: Metadata = {
-  title: { absolute: title },
-  description,
-  alternates: siteOrigin ? { canonical: siteOrigin + "/pricing" } : undefined,
-  openGraph: { title, description, type: "website", siteName: brand.fullName, url: siteOrigin && siteOrigin + "/pricing" },
-};
+export const metadata: Metadata = publicPageMetadata({ path: "/pricing", title: title, description: description, keywords: ["Medha pricing", "AI workers pricing", "AI agent platform pricing India", "workflow automation pricing"] });
 
 /** Used when the API can't be reached (for example during a build); keep in step with the API's plan list. */
 const FALLBACK: { plans: PublicPlan[]; topupPricePer1000: number } = {

@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, Operator, SupportLink } from "@/components/marketing/legal-page";
-import { brand, siteOrigin } from "@/lib/site";
+import { brand, siteOrigin, publicPageMetadata } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: { absolute: `Cancellation & Refund Policy | ${brand.fullName}` },
-  description: `How to cancel a ${brand.name} subscription, when refunds apply and how long they take.`,
-  alternates: siteOrigin ? { canonical: siteOrigin + "/refunds" } : undefined,
-};
+export const metadata: Metadata = publicPageMetadata({ path: "/refunds", title: `Cancellation & Refund Policy | ${brand.fullName}`, description: `How to cancel a ${brand.name} subscription, when refunds apply and how long they take.` });
 
 export default function RefundsPage() {
   return (

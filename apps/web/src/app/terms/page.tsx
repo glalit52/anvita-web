@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, Operator, SupportLink } from "@/components/marketing/legal-page";
-import { brand, legal, siteOrigin } from "@/lib/site";
+import { brand, legal, siteOrigin, publicPageMetadata } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: { absolute: `Terms of Service | ${brand.fullName}` },
-  description: `The terms that govern use of ${brand.name}, ${brand.publisher}'s platform for AI workers.`,
-  alternates: siteOrigin ? { canonical: siteOrigin + "/terms" } : undefined,
-};
+export const metadata: Metadata = publicPageMetadata({ path: "/terms", title: `Terms of Service | ${brand.fullName}`, description: `The terms that govern use of ${brand.name}, ${brand.publisher}'s platform for AI workers.` });
 
 const courts = legal.jurisdiction ? `the courts at ${legal.jurisdiction}` : "the competent courts in India";
 

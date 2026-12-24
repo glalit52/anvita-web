@@ -1,0 +1,114 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { ImageResponse } from "next/og";
+import { brand, siteOrigin } from "@/lib/site";
+
+/** Share-card geometry used by every opengraph-image / twitter-image route. */
+export const ogSize = { width: 1200, height: 630 };
+export const ogContentType = "image/png";
+
+export interface OgCard {
+  /** Small label above the title, e.g. "Pricing". */
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  /** Up to three short points along the bottom. */
+  points?: string[];
+}
+
+// Read once per build worker. Geist ships with the app (assets/og, SIL Open Font License).
+const fonts = Promise.all(
+  (["Medium", "SemiBold", "Bold"] as const).map(async (w, i) => ({
+    name: "Geist",
+    data: await readFile(join(process.cwd(), `assets/og/Geist-${w}.ttf`)),
+    weight: ([500, 600, 700] as const)[i],
+    style: "normal" as const,
+  })),
+);
+
+function Mark({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48">
+      <defs>
+        <linearGradient id="mg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#3d9bff" />
+          <stop offset="0.55" stopColor="#0066ff" />
+          <stop offset="1" stopColor="#0b3fb8" />
+        </linearGradient>
+      </defs>
+      <rect width="48" height="48" rx="13" fill="url(#mg)" />
+      <path d="M12.5 35V16.5L24 28" fill="none" stroke="#ffffff" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M24 28l11.5-11.5V35" fill="none" stroke="#d6e8ff" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="24" cy="12.5" r="3.1" fill="#7dd3fc" />
+    </svg>
+  );
+}
+
+/** The branded 1200×630 card: dark Anvita navy, blue glow, logo, title, subtitle and key points. */
+export async function renderOgCard({ eyebrow, title, subtitle, points = [] }: OgCard) {
+  const host = siteOrigin ? new URL(siteOrigin).host : "anvita.ai";
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          width: "100%",
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          padding: "64px 72px",
+          fontFamily: "Geist",
+          color: "#ffffff",
+          backgroundColor: "#0A0D14",
+          backgroundImage:
+            "radial-gradient(circle at 88% -10%, rgba(0,102,255,0.55) 0%, rgba(0,102,255,0) 52%), radial-gradient(circle at -5% 110%, rgba(91,192,248,0.22) 0%, rgba(91,192,248,0) 45%), linear-gradient(180deg, #0A0D14 0%, #0C1220 100%)",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+            <Mark size={64} />
+            <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+              <span style={{ fontSize: 42, fontWeight: 700, letterSpacing: -1 }}>{brand.name}</span>
+              <span style={{ fontSize: 24, fontWeight: 500, color: "#8B95A9" }}>by Anvita</span>
+            </div>
+          </div>
+          <div
+            style={{
+              display: "flex",
+              padding: "10px 20px",
+              borderRadius: 999,
+              border: "1px solid rgba(125,211,252,0.35)",
+              backgroundColor: "rgba(0,102,255,0.16)",
+              color: "#BFDBFE",
+              fontSize: 22,
+              fontWeight: 600,
+            }}
+          >
+            {eyebrow}
+          </div>
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 22, maxWidth: 1000 }}>
+          <div style={{ display: "flex", fontSize: title.length > 48 ? 62 : 72, fontWeight: 700, lineHeight: 1.06, letterSpacing: -2.2 }}>{title}</div>
+          <div style={{ display: "flex", fontSize: 29, fontWeight: 500, lineHeight: 1.35, color: "#A7B0C2" }}>{subtitle}</div>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", gap: 14 }}>
+            {points.slice(0, 3).map((p) => (
+              <div
+                key={p}
+                style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 18px", borderRadius: 14, backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.10)", fontSize: 21, fontWeight: 500, color: "#E2E8F0" }}
+              >
+                <div style={{ display: "flex", width: 9, height: 9, borderRadius: 99, backgroundColor: "#38BDF8" }} />
+                {p}
+              </div>
+            ))}
+          </div>
+          <span style={{ fontSize: 22, fontWeight: 500, color: "#8B95A9" }}>{host}</span>
+        </div>
+      </div>
+    ),
+    { ...ogSize, fonts: await fonts },
+  );
+}

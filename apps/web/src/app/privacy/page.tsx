@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, Operator, SupportLink } from "@/components/marketing/legal-page";
-import { brand, legal, siteOrigin } from "@/lib/site";
+import { brand, legal, siteOrigin, publicPageMetadata } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: { absolute: `Privacy Policy | ${brand.fullName}` },
-  description: `How ${brand.publisher} collects, uses, shares and protects personal data in ${brand.name}, and the rights you have.`,
-  alternates: siteOrigin ? { canonical: siteOrigin + "/privacy" } : undefined,
-};
+export const metadata: Metadata = publicPageMetadata({ path: "/privacy", title: `Privacy Policy | ${brand.fullName}`, description: `How ${brand.publisher} collects, uses, shares and protects personal data in ${brand.name}, and the rights you have.` });
 
 const processors: [string, string][] = [
   ["Cloud hosting (Railway)", "Runs the application, database and background jobs."],

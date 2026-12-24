@@ -1,5 +1,6 @@
 // Configure the actual public frontend origin before building a production release.
-const configured = process.env.MEDHA_SITE_URL;
+// On Railway, fall back to the service's public domain so share links and canonicals are never relative.
+const configured = process.env.MEDHA_SITE_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : undefined);
 export const siteOrigin = configured ? new URL(configured).origin : undefined;
 
 export const brand = {
@@ -12,7 +13,8 @@ export const brand = {
   publisherUrl: "https://anvita.ai/",
   themeColor: "#0066FF",
   backgroundColor: "#0A0D14",
-  socialImage: "/medha-social.png",
+  /** Generated at build time by app/opengraph-image.tsx (1200×630 PNG). */
+  socialImage: "/opengraph-image",
   /** Where the in-app "Contact support" form sends people; override with NEXT_PUBLIC_SUPPORT_EMAIL. */
   supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@anvita.ai",
   /** Enterprise / custom plan enquiries. */
@@ -36,3 +38,21 @@ export const legal = {
   /** Shown as "Last updated" on the legal pages. */
   updated: "24 December 2026",
 };
+
+/**
+ * Metadata for a public, indexable marketing page: title, description, canonical URL, Open Graph and
+ * Twitter card. The share image comes from the page's own opengraph-image.tsx (or the site default).
+ * The root layout is noindex, so every public page must use this to be found by search engines.
+ */
+export function publicPageMetadata({ path, title, description, keywords }: { path: string; title: string; description: string; keywords?: string[] }) {
+  const url = siteOrigin ? siteOrigin + (path === "/" ? "" : path) : undefined;
+  return {
+    title: { absolute: title },
+    description,
+    ...(keywords ? { keywords } : {}),
+    robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" as const, "max-snippet": -1, "max-video-preview": -1 } },
+    alternates: url ? { canonical: url } : undefined,
+    openGraph: { title, description, url, type: "website" as const, siteName: brand.fullName, locale: "en_IN" },
+    twitter: { card: "summary_large_image" as const, title, description },
+  };
+}

@@ -2,13 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Building2, LifeBuoy, Mail, ShieldCheck } from "lucide-react";
 import { MarketingFooter, MarketingHeader, isSignedIn, section } from "@/components/marketing/site-chrome";
-import { brand, legal, siteOrigin } from "@/lib/site";
+import { brand, legal, siteOrigin, publicPageMetadata } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: { absolute: `Contact | ${brand.fullName}` },
-  description: `Contact ${brand.publisher} about ${brand.name}: product support, sales and enterprise plans, billing, and privacy requests.`,
-  alternates: siteOrigin ? { canonical: siteOrigin + "/contact" } : undefined,
-};
+export const metadata: Metadata = publicPageMetadata({ path: "/contact", title: `Contact | ${brand.fullName}`, description: `Contact ${brand.publisher} about ${brand.name}: product support, sales and enterprise plans, billing, and privacy requests.` });
 
 const mail = (to: string, subject: string) => `mailto:${to}?subject=${encodeURIComponent(subject)}`;
 

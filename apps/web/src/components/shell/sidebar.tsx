@@ -16,6 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { StatusDot } from "@/components/ui/misc";
 
 import type { InboxConversation, InboxState } from "@/lib/store";
+import { Loading, Skeleton } from "@/components/ui/skeleton";
 
 function inboxCount(inbox: InboxConversation[], state: InboxState) {
   return inbox.filter((c) => !state[c.id]?.resolved).length;
@@ -69,11 +70,27 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-card px-2.5 py-2 text-left shadow-sm transition-colors hover:border-primary/30 hover:bg-subtle cursor-pointer">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#3d9bff] to-[#0b3fb8] text-sm font-bold text-white">{(wsName || "W").slice(0, 1).toUpperCase()}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-semibold">{wsName}</span>
-              <span className="block truncate text-[11.5px] text-muted-foreground"><span className="capitalize">{workspace.plan}</span> · {wsRegion}</span>
-            </span>
+            {wsName ? (
+              <>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#3d9bff] to-[#0b3fb8] text-sm font-bold text-white">{wsName.slice(0, 1).toUpperCase()}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-semibold">{wsName}</span>
+                  <span className="block truncate text-[11.5px] text-muted-foreground">
+                    {[workspace.plan, wsRegion].filter(Boolean).map((v, i) => (
+                      <span key={i} className={i === 0 ? "capitalize" : undefined}>{i > 0 && " · "}{v}</span>
+                    ))}
+                  </span>
+                </span>
+              </>
+            ) : (
+              <Loading className="flex min-w-0 flex-1 items-center gap-2.5" label="Loading workspace…">
+                <Skeleton className="size-8 shrink-0 rounded-lg" />
+                <span className="min-w-0 flex-1">
+                  <Skeleton className="h-3.5 w-28" />
+                  <Skeleton className="mt-1.5 h-2.5 w-20" />
+                </span>
+              </Loading>
+            )}
             <ChevronsUpDown className="size-4 text-muted-foreground" />
           </button>
         </DropdownMenuTrigger>

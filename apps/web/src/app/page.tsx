@@ -7,17 +7,17 @@ import type { Metadata } from "next";
 import { MarketingFooter, MarketingHeader, cta, isSignedIn, section, signupHref } from "@/components/marketing/site-chrome";
 import { appById } from "@/lib/apps";
 import { AppLogo } from "@/components/brand/app-logo";
-import { brand, siteOrigin } from "@/lib/site";
+import { brand, publicPageMetadata, siteOrigin } from "@/lib/site";
 
 const title = `${brand.fullName} | ${brand.tagline[0].toUpperCase()}${brand.tagline.slice(1)}`;
 const description = brand.description;
 const shareImage = siteOrigin ? siteOrigin + brand.socialImage : undefined;
-export const metadata: Metadata = {
-  title: { absolute: title }, description, robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
-  alternates: siteOrigin ? { canonical: siteOrigin } : undefined,
-  openGraph: { title, description, type: "website", siteName: brand.fullName, locale: "en_IN", url: siteOrigin, images: shareImage ? [{ url: shareImage, width: 1200, height: 630, alt: `${brand.name} — ${brand.tagline}` }] : undefined },
-  twitter: { card: shareImage ? "summary_large_image" : "summary", title, description, images: shareImage ? [shareImage] : undefined },
-};
+export const metadata: Metadata = publicPageMetadata({
+  path: "/",
+  title,
+  description,
+  keywords: ["Medha", "Anvita", "AI workers", "AI agents for business", "enterprise workflow automation", "employee operations", "customer operations", "human-in-the-loop approvals", "AI coworker India"],
+});
 const publisher = { "@type": "Organization", "@id": brand.publisherUrl + "#organization", name: brand.publisher, url: brand.publisherUrl };
 const structuredData = {
   "@context": "https://schema.org",

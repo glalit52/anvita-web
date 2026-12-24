@@ -9,6 +9,7 @@ import { createWorkerVia } from "@/lib/backend";
 import { useApp } from "@/lib/store";
 import { appById } from "@/lib/apps";
 import type { Template } from "@/lib/types";
+import { CardGridSkeleton, LoadError } from "@/components/ui/skeleton";
 
 export function useTemplates() {
   const [list, setList] = useState<Template[] | null>(null);
@@ -60,8 +61,8 @@ export function TemplateCatalog({ list, error, retry }: ReturnType<typeof useTem
       </div>
       <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" disabled={!loaded} checked={connectedOnly} onChange={e => setConnectedOnly(e.target.checked)} /> Only templates with connected apps</label>
     </div>
-    {error && <p role="alert" className="mt-5">{error} <button className="underline" onClick={retry}>Retry</button></p>}
-    {!list && !error && <p role="status" className="mt-5">Loading templates…</p>}
+    {error && <LoadError className="mt-5" message={error} onRetry={retry} />}
+    {!list && !error && <CardGridSkeleton className="mt-4 gap-4" count={6} />}
     {list && templates.length === 0 && <p className="mt-6 text-[13px] text-muted-foreground">No templates match.</p>}
     <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {templates.map((t) => (

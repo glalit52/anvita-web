@@ -58,7 +58,7 @@ export function publicPageMetadata({ path, title, description, keywords }: { pat
 }
 
 /** schema.org FAQPage for a list of [question, answer] pairs; lets search results show them as rich results. */
-export function faqJsonLd(pairs: readonly (readonly [string, string])[]) {
+export function faqJsonLd(pairs: readonly (readonly string[])[]) {
   return { "@type": "FAQPage", mainEntity: pairs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
 }
 

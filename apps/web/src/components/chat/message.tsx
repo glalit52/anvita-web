@@ -8,6 +8,7 @@ import {
   Brain,
   Check,
   ChevronDown,
+  CircleAlert,
   CircleDashed,
   Code2,
   Coins,
@@ -80,16 +81,20 @@ function StepKindIcon({ step }: { step: RunStep }) {
 
 function StepsBlock({ steps }: { steps: RunStep[] }) {
   const done = steps.filter((s) => s.status === "done").length;
+  const failed = steps.filter((s) => s.status === "error").length;
   const active = steps.some((s) => s.status === "running" || s.status === "waiting");
+  // A finished block is only "Completed" when nothing failed; otherwise say so plainly.
+  const outcome = active ? "Working…" : failed === 0 ? "Completed" : done === 0 ? "Couldn't complete" : "Partly completed";
   const [open, setOpen] = useState(true);
   const credits = steps.reduce((a, s) => a + (s.credits ?? 0), 0);
   return (
     <div className="rounded-xl border border-border bg-subtle">
       <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3.5 py-2.5 text-[13px] cursor-pointer">
-        {active ? <Loader2 className="size-4 animate-spin text-primary" /> : <Check className="size-4 text-success" />}
-        <span className="font-medium">{active ? "Working…" : "Completed"}</span>
+        {active ? <Loader2 className="size-4 animate-spin text-primary" /> : failed ? <CircleAlert className={cn("size-4", done ? "text-saffron" : "text-danger")} /> : <Check className="size-4 text-success" />}
+        <span className="font-medium">{outcome}</span>
         <span className="text-muted-foreground">
-          {done}/{steps.length} steps
+          {done}/{steps.length} {steps.length === 1 ? "step" : "steps"}
+          {failed > 0 && !active && ` · ${failed} failed`}
         </span>
         <span className="ml-auto flex items-center gap-1 text-[12px] text-muted-foreground tabular-nums">
           <Coins className="size-3.5" /> {formatCredits(credits)}

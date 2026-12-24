@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { headers } from "next/headers";
 import { ImageResponse } from "next/og";
 import { brand, siteOrigin } from "@/lib/site";
 
@@ -46,8 +47,21 @@ function Mark({ size }: { size: number }) {
 }
 
 /** The branded 1200×630 card: dark Anvita navy, blue glow, logo, title, subtitle and key points. */
+/**
+ * The domain printed on the card: the one the image was actually requested from (so a new custom
+ * domain shows up without a code change or even a rebuild), else MEDHA_SITE_URL, else anvita.ai.
+ */
+async function siteHost() {
+  const h = await headers();
+  const raw = (h.get("x-forwarded-host") ?? h.get("host") ?? "").split(",")[0].trim().toLowerCase();
+  const host = raw.replace(/:\d+$/, "");
+  const internal = !host || host === "localhost" || /^(\d+\.){3}\d+$/.test(host) || host.endsWith(".internal") || host.endsWith(".local");
+  if (!internal && /^[a-z0-9.-]+$/.test(host)) return host;
+  return siteOrigin ? new URL(siteOrigin).host : "anvita.ai";
+}
+
 export async function renderOgCard({ eyebrow, title, subtitle, points = [] }: OgCard) {
-  const host = siteOrigin ? new URL(siteOrigin).host : "anvita.ai";
+  const host = await siteHost();
   return new ImageResponse(
     (
       <div
@@ -101,6 +115,11 @@ export async function renderOgCard({ eyebrow, title, subtitle, points = [] }: Og
         </div>
       </div>
     ),
-    { ...ogSize, fonts: await fonts },
+    {
+      ...ogSize,
+      fonts: await fonts,
+      // Rendered per request (it reads the host), so let browsers and CDNs keep it for a while.
+      headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" },
+    },
   );
 }

@@ -56,9 +56,9 @@ export function ListSkeleton({ rows = 5, avatar = true, trailing = true, dense, 
 }
 
 /** Matches the `Table` primitive: a header row plus body rows. */
-export function TableSkeleton({ rows = 6, cols = 4, className }: { rows?: number; cols?: number; className?: string }) {
+export function TableSkeleton({ rows = 6, cols = 4, className, label }: { rows?: number; cols?: number; className?: string; label?: string }) {
   return (
-    <Loading className={cn("w-full overflow-hidden", className)}>
+    <Loading className={cn("w-full overflow-hidden", className)} label={label}>
       <div className="flex gap-4 border-b border-border px-4 py-3">
         {range(cols).map((c) => (
           <Skeleton key={c} className="h-3 flex-1" style={{ maxWidth: c === 0 ? 160 : 96 }} />

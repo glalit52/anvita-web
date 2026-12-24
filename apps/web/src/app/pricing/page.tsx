@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { MarketingFooter, MarketingHeader, cta, isSignedIn, section, signupHref } from "@/components/marketing/site-chrome";
-import { brand, siteOrigin, publicPageMetadata } from "@/lib/site";
+import { brand, faqJsonLd, jsonLd, siteOrigin, publicPageMetadata } from "@/lib/site";
 import { PricingPlans, type PublicPlan } from "./plans";
 
 const title = `Pricing | ${brand.fullName}`;
@@ -45,6 +45,25 @@ export default async function PricingPage() {
   const [signedIn, { plans, topupPricePer1000 }] = await Promise.all([isSignedIn(), loadPlans()]);
   return (
     <div className="min-h-dvh bg-[#fafafc] text-slate-900">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={jsonLd({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "Product",
+              name: brand.fullName,
+              description,
+              brand: { "@type": "Brand", name: brand.name },
+              image: siteOrigin && siteOrigin + "/pricing/opengraph-image",
+              offers: plans
+                .filter((p) => p.price !== null)
+                .map((p) => ({ "@type": "Offer", name: `${p.name} plan`, description: p.description, price: String(p.price), priceCurrency: "INR", url: siteOrigin && siteOrigin + "/pricing", availability: "https://schema.org/InStock", priceSpecification: { "@type": "UnitPriceSpecification", price: String(p.price), priceCurrency: "INR", unitText: "MONTH", valueAddedTaxIncluded: false } })),
+            },
+            faqJsonLd(faqs),
+          ],
+        })}
+      />
       <MarketingHeader signedIn={signedIn} active="/pricing" />
       <main>
         <section className={section + " pb-6 pt-14 text-center lg:pt-20"}>

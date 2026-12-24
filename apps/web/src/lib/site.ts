@@ -56,3 +56,11 @@ export function publicPageMetadata({ path, title, description, keywords }: { pat
     twitter: { card: "summary_large_image" as const, title, description },
   };
 }
+
+/** schema.org FAQPage for a list of [question, answer] pairs; lets search results show them as rich results. */
+export function faqJsonLd(pairs: readonly (readonly [string, string])[]) {
+  return { "@type": "FAQPage", mainEntity: pairs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
+}
+
+/** Serialise JSON-LD safely for a <script type="application/ld+json"> tag. */
+export const jsonLd = (data: unknown) => ({ __html: JSON.stringify(data).replace(/</g, "\\u003c") });

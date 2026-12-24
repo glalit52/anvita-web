@@ -26,6 +26,7 @@ import { cn, sleep } from "@/lib/utils";
 import { flushWorker, load } from "@/lib/backend";
 import { fetchRun, type Trace } from "@/lib/workflow";
 import { TraceView } from "./test-run";
+import { ListSkeleton, LoadError, PanelSkeleton, StatTilesSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 
@@ -91,14 +92,19 @@ function AddCaseDialog({ open, onOpenChange, onAdd }: { open: boolean; onOpenCha
 }
 
 export function TestTab({ worker }: { worker: Worker }) {
-  const [cases, setCases] = useState<(EvalCase & { lastRunAt?: string | null })[]>([]);
+  const [loaded, setLoaded] = useState<(EvalCase & { lastRunAt?: string | null })[] | null>(null);
+  const cases = loaded ?? [];
+  const [casesError, setCasesError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
   const path = `/workers/${worker.id}/evals`;
   useEffect(() => {
     let active = true;
-    get<{ data: typeof cases }>(path).then((r) => { if (active) setCases(r.data); }, (err) => { if (active) toast.error(err.message); });
+    get<{ data: typeof cases }>(path).then(
+      (r) => { if (active) { setLoaded(r.data); setCasesError(null); } },
+      (err) => { if (!active) return; if (loaded) toast.error(err.message); else setCasesError(err.message); },
+    );
     return () => { active = false; };
   }, [path, version]);
   async function addCase(c: Pick<EvalCase, "input" | "expected" | "category">) {
@@ -126,7 +132,8 @@ export function TestTab({ worker }: { worker: Worker }) {
           <Button onClick={run} disabled={busy || !cases.length}>Run suite</Button>
           <Button variant="outline" onClick={() => setVersion((v) => v + 1)}>Refresh results</Button>
         </div>
-        {cases.length === 0 && <p>Add a task and the behaviour you expect to evaluate this Worker.</p>}
+        {!loaded && (casesError ? <LoadError compact message={casesError} onRetry={() => { setCasesError(null); setVersion((v) => v + 1); }} /> : <ListSkeleton rows={3} avatar={false} label="Loading evaluation cases…" />)}
+        {loaded && cases.length === 0 && <p>Add a task and the behaviour you expect to evaluate this Worker.</p>}
         {cases.map((c) => <div key={c.id} className="rounded border p-3">
           <p>{c.input}</p><p className="text-muted-foreground">{c.expected}</p>
           <span>{c.lastRunAt ? `${c.pass ? "Passed" : "Failed"} · ${c.score} · ${c.ms} ms` : "Awaiting evaluation"}</span>
@@ -214,8 +221,16 @@ export function RunsTab({ worker }: { worker: Worker }) {
         {runFilters.map(f => <Button key={f.label} size="sm" variant={filter === f.status ? "default" : "outline"} aria-pressed={filter === f.status} onClick={() => setFilter(f.status)}>{f.label}</Button>)}
         <Button size="sm" variant="ghost" onClick={() => setRevision(v => v + 1)}>Refresh</Button>
       </div>
-      {listError && <p role="alert" className="mb-3 text-sm text-danger">Could not refresh runs. {listError}</p>}
-      {!list ? (!listError && <p role="status">Loading runs…</p>) : list.length === 0 ? (
+      {listError && list && <p role="alert" className="mb-3 text-sm text-danger">Could not refresh runs. {listError}</p>}
+      {!list ? (
+        listError ? (
+          <LoadError message={listError} onRetry={() => setRevision((v) => v + 1)} />
+        ) : (
+          <Card>
+            <TableSkeleton rows={6} cols={5} label="Loading runs…" />
+          </Card>
+        )
+      ) : list.length === 0 ? (
         <EmptyState icon={<Play />} title={filter ? "No matching runs" : "No runs yet"} description={filter ? "Choose another status to see more runs." : "Start a run in Studio to see it here."} />
       ) : (
         <Card>
@@ -335,14 +350,19 @@ export function RunsTab({ worker }: { worker: Worker }) {
 export function VersionsTab({ worker }: { worker: Worker }) {
   type Version = { id: string; version: number; note: string | null; publishedBy: string; createdAt: string };
   const [percent, setPercent] = useState(100);
-  const [history, setHistory] = useState<Version[]>([]);
+  const [versions, setVersions] = useState<Version[] | null>(null);
+  const history = versions ?? [];
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [revision, setRevision] = useState(0);
   const endpoint = `/workers/${worker.id}`;
   useEffect(() => {
     let active = true;
-    get<{ data: Version[] }>(`${endpoint}/versions`).then((r) => { if (active) setHistory(r.data); }, (e) => { if (active) toast.error(e.message); });
+    get<{ data: Version[] }>(`${endpoint}/versions`).then(
+      (r) => { if (active) { setVersions(r.data); setHistoryError(null); } },
+      (e) => { if (!active) return; if (versions) toast.error(e.message); else setHistoryError(e.message); },
+    );
     return () => { active = false; };
   }, [endpoint, revision]);
   async function change(version?: number) {
@@ -367,7 +387,8 @@ export function VersionsTab({ worker }: { worker: Worker }) {
         <div><p>v{v.version} · {v.publishedBy}</p><p className="text-muted-foreground">{new Date(v.createdAt).toLocaleString()} {v.note}</p></div>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => change(v.version)}>Restore</Button>
       </div>)}
-      {!history.length && <p>No published versions yet.</p>}
+      {!versions && (historyError ? <LoadError compact message={historyError} onRetry={() => { setHistoryError(null); setRevision((n) => n + 1); }} /> : <ListSkeleton rows={3} avatar={false} dense label="Loading versions…" />)}
+      {versions && !history.length && <p>No published versions yet.</p>}
       {worker.baselineVersion && <div className="grid gap-2 rounded-lg border p-3 text-sm">
         <p>v{worker.version} receives {worker.rolloutPercent}% of new runs. The rest use v{worker.baselineVersion}.</p>
         <div className="flex flex-wrap gap-2">{[0, 10, 25, 50, 100].map(value =>
@@ -693,6 +714,7 @@ export function OverviewTab({ worker }: { worker: Worker }) {
   type Metrics = { runs: number; automated: number; failed: number; succeeded: number; reviewed: number; credits: number; hourly: { hour: number; count: number }[] };
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const connections = useApp(s => s.connections);
   const missing = worker.apps.filter(id => !["anvita", "sandbox", "web"].includes(id) && !connections.some(c => c.appId === id && c.status === "healthy"));
   useEffect(() => {
@@ -701,9 +723,15 @@ export function OverviewTab({ worker }: { worker: Worker }) {
       if (active) setMetrics(result);
     }).catch(err => { if (active) setError(err.message); });
     return () => { active = false; };
-  }, [worker.id]);
-  if (error) return <p role="alert" className="p-6">{error}</p>;
-  if (!metrics) return <p className="p-6">Loading metrics…</p>;
+  }, [worker.id, attempt]);
+  if (error) return <div className="p-6"><LoadError message={error} onRetry={() => { setError(""); setMetrics(null); setAttempt((n) => n + 1); }} /></div>;
+  if (!metrics)
+    return (
+      <div className="grid gap-4 p-4 md:p-6">
+        <StatTilesSkeleton />
+        <PanelSkeleton className="h-72" />
+      </div>
+    );
   const hourly = Array.from({ length: 24 }, (_, h) => ({ h: h + ":00", runs: metrics.hourly.find(row => row.hour === h)?.count ?? 0 }));
   const rate = (count: number) => metrics.runs ? Math.round(100 * count / metrics.runs) : 0;
   const auto = rate(metrics.automated);

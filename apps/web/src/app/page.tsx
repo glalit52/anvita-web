@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 import { MarketingFooter, MarketingHeader, cta, isSignedIn, section, signupHref } from "@/components/marketing/site-chrome";
 import { appById } from "@/lib/apps";
 import { AppLogo } from "@/components/brand/app-logo";
-import { brand, publicPageMetadata, siteOrigin } from "@/lib/site";
+import { brand, faqJsonLd, jsonLd, publicPageMetadata, siteOrigin } from "@/lib/site";
 
 const title = `${brand.fullName} | ${brand.tagline[0].toUpperCase()}${brand.tagline.slice(1)}`;
 const description = brand.description;
@@ -33,6 +33,7 @@ const structuredData = {
     ...(siteOrigin ? [{ "@type": "WebSite", name: brand.fullName, url: siteOrigin, publisher: { "@id": publisher["@id"] } }] : []),
   ],
 };
+const faqData = () => ({ "@context": "https://schema.org", ...faqJsonLd(questions) });
 const connectors = ["slack", "notion", "github", "hubspot", "zendesk", "shopify"];
 
 const signup = signupHref;
@@ -53,7 +54,8 @@ export default async function Landing() {
   const signedIn = await isSignedIn();
   return (
     <div className="min-h-dvh bg-[#fafafc] text-slate-900">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(structuredData)} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(faqData())} />
       <MarketingHeader signedIn={signedIn} />
       <main>
         <div className="relative overflow-hidden">

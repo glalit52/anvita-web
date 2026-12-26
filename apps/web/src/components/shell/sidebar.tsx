@@ -86,39 +86,39 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: { 
     <RailCollapsed.Provider value={collapsed}>
     <aside className="flex h-full w-full flex-col bg-sidebar">
       <div className="shrink-0 space-y-3 px-3 pb-2 pt-3">
-      <div className="relative flex h-8 items-center justify-between px-[6px]">
+      <div className="group/head relative flex h-8 items-center px-[6px]">
         <Link href="/home" onClick={onNavigate} className="flex min-w-0 items-center gap-2" aria-label="Medha home" tabIndex={collapsed ? -1 : undefined}>
-          <LogoMark />
+          {/* Collapsed: hovering the logo crossfades it into the expand button (same 28px spot). */}
+          <LogoMark className={cn(collapsed && "transition-opacity duration-150 group-focus-within/head:opacity-0 group-hover/head:opacity-0")} />
           <span className={cn("whitespace-nowrap text-[17px] font-semibold tracking-tight", fade)}>Medha</span>
         </Link>
         {onToggleCollapsed && (
-          <>
-            <Tooltip content={`Collapse sidebar (${shortcut})`} side="right">
-              <button
-                type="button"
-                onClick={onToggleCollapsed}
-                aria-label="Collapse sidebar"
-                aria-expanded
-                className={cn("absolute right-0 top-0.5 flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground sb-collapsed:pointer-events-none", fade)}
-              >
-                <PanelLeftClose className="size-[17px]" />
-              </button>
-            </Tooltip>
-            {/* Collapsed: the logo turns into the expand button on hover or focus. */}
-            {collapsed && (
-              <Tooltip content={`Expand sidebar (${shortcut})`} side="right">
-                <button
-                  type="button"
-                  onClick={onToggleCollapsed}
-                  aria-label="Expand sidebar"
-                  aria-expanded={false}
-                  className="absolute left-[6px] top-0 flex size-8 cursor-pointer items-center justify-center rounded-lg bg-sidebar text-muted-foreground opacity-0 transition-opacity hover:bg-foreground/[0.06] hover:text-foreground hover:opacity-100 focus-visible:opacity-100"
-                >
-                  <PanelLeftOpen className="size-[18px]" />
-                </button>
-              </Tooltip>
-            )}
-          </>
+          <Tooltip content={`Collapse sidebar (${shortcut})`} side="right">
+            <button
+              type="button"
+              onClick={onToggleCollapsed}
+              aria-label="Collapse sidebar"
+              aria-expanded
+              aria-hidden={collapsed || undefined}
+              tabIndex={collapsed ? -1 : undefined}
+              className={cn("absolute right-0 top-0.5 flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground sb-collapsed:pointer-events-none", fade)}
+            >
+              <PanelLeftClose className="size-[17px]" />
+            </button>
+          </Tooltip>
+        )}
+        {onToggleCollapsed && collapsed && (
+          <Tooltip content={`Expand sidebar (${shortcut})`} side="right">
+            <button
+              type="button"
+              onClick={onToggleCollapsed}
+              aria-label="Expand sidebar"
+              aria-expanded={false}
+              className="absolute left-[6px] top-0.5 flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity duration-150 hover:text-foreground focus-visible:opacity-100 group-hover/head:opacity-100"
+            >
+              <PanelLeftOpen className="size-[18px]" />
+            </button>
+          </Tooltip>
         )}
       </div>
 

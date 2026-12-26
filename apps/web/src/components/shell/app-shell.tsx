@@ -7,13 +7,18 @@ import { CommandPalette } from "./command-palette";
 import { ProductTour } from "./product-tour";
 import { ConfirmHost } from "@/components/ui/confirm";
 import { Banners } from "./banners";
+import { useSidebarCollapsed } from "./sidebar-state";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   return (
     <div className="flex h-dvh overflow-hidden bg-background">
-      <div className="hidden h-dvh w-[260px] shrink-0 border-r border-border lg:block">
-        <Sidebar />
+      <div
+        data-sb-rail
+        className="hidden h-dvh w-[260px] shrink-0 overflow-hidden border-r border-border lg:block sb-collapsed:w-16 sb-anim:transition-[width] sb-anim:duration-300 sb-anim:ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
+      >
+        <Sidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} />
       </div>
       <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
         <Dialog.Portal>

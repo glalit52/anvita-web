@@ -2,6 +2,10 @@
 @import "@xyflow/react/dist/style.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Desktop sidebar collapsed to its icon rail (html[data-sidebar] is set before paint; see (app)/layout.tsx). */
+@custom-variant sb-collapsed (&:where(html[data-sidebar="collapsed"] [data-sb-rail], html[data-sidebar="collapsed"] [data-sb-rail] *));
+/* Only animate the rail after the first paint, so a remembered collapsed state never animates in. */
+@custom-variant sb-anim (&:where(html[data-sb-anim] *));
 
 :root {
   --background: #fafafc;

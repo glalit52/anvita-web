@@ -114,7 +114,7 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: { 
               onClick={onToggleCollapsed}
               aria-label="Expand sidebar"
               aria-expanded={false}
-              className="absolute left-[6px] top-0.5 flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity duration-150 hover:text-foreground focus-visible:opacity-100 group-hover/head:opacity-100"
+              className="absolute left-[6px] top-0.5 flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 transition-[opacity,background-color] duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100 group-hover/head:opacity-100"
             >
               <PanelLeftOpen className="size-[18px]" />
             </button>

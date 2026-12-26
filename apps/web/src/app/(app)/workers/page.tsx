@@ -1,4 +1,5 @@
 "use client";
+import { WorkerIcon } from "@/components/ui/worker-icon";
 import Link from "next/link";
 import { useState } from "react";
 import { isLive } from "@/lib/api";
@@ -164,9 +165,7 @@ export default function WorkersPage() {
                 className="group flex cursor-pointer flex-col rounded-2xl border border-border bg-card p-5 shadow-soft transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-pop"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <span className="flex size-11 items-center justify-center rounded-xl text-[22px]" style={{ background: w.color + "1f" }}>
-                    {w.emoji}
-                  </span>
+                  <WorkerIcon emoji={w.emoji} color={w.color} size={44} />
                   <div className="flex flex-wrap items-center justify-end gap-1.5">
                     {w.pinned && <Pin className="size-3.5 text-primary" aria-label="Pinned" />}
                     <WorkerStatusBadge status={w.status} />

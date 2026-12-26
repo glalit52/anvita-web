@@ -27,6 +27,8 @@ import { flushWorker, load } from "@/lib/backend";
 import { fetchRun, type Trace } from "@/lib/workflow";
 import { TraceView } from "./test-run";
 import { ListSkeleton, LoadError, PanelSkeleton, StatTilesSkeleton, TableSkeleton } from "@/components/ui/skeleton";
+import { ICON_CHOICES, iconFor, iconKey, WorkerIcon } from "@/components/ui/worker-icon";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 
@@ -596,8 +598,8 @@ export function SettingsTab({ worker }: { worker: Worker }) {
         <CardContent className="grid gap-4">
           <div className="grid grid-cols-[80px_1fr] gap-3">
             <div className="grid gap-1.5">
-              <Label htmlFor="w-emoji">Icon</Label>
-              <Input id="w-emoji" value={form.emoji} maxLength={4} onChange={(e) => setForm({ ...form, emoji: e.target.value })} className="text-center text-lg" />
+              <Label htmlFor="w-icon">Icon</Label>
+              <IconPicker id="w-icon" value={form.emoji} color={worker.color} onChange={(emoji) => setForm({ ...form, emoji })} />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="w-name">Name</Label>
@@ -803,5 +805,49 @@ export function OverviewTab({ worker }: { worker: Worker }) {
         </div>
       )}
     </div>
+  );
+}
+
+function IconPicker({ id, value, color, onChange }: { id: string; value: string; color: string; onChange: (emoji: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const current = iconKey(value);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          id={id}
+          type="button"
+          aria-label={`Icon: ${iconFor(value).label}. Change icon`}
+          className="flex h-10 w-full cursor-pointer items-center justify-center rounded-lg border border-input bg-background transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <WorkerIcon emoji={value} color={color} size={28} />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[296px] p-3">
+        <p className="mb-2 text-[12px] font-medium text-muted-foreground">Choose an icon</p>
+        <div role="listbox" aria-label="Icons" className="grid max-h-64 grid-cols-7 gap-1.5 overflow-y-auto pr-0.5">
+          {ICON_CHOICES.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              role="option"
+              aria-selected={current === c.key}
+              title={c.label}
+              aria-label={c.label}
+              onClick={() => {
+                onChange(c.key);
+                setOpen(false);
+              }}
+              className={cn(
+                "flex size-9 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-muted",
+                current === c.key && "bg-primary/10 ring-2 ring-primary",
+              )}
+            >
+              <WorkerIcon emoji={c.key} color={color} size={26} />
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }

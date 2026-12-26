@@ -1,4 +1,5 @@
 "use client";
+import { WorkerIcon } from "@/components/ui/worker-icon";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -84,9 +85,7 @@ export function TemplateCatalog({ list, error, retry }: ReturnType<typeof useTem
           className="group flex flex-col rounded-2xl border border-border bg-card p-5 text-left transition-all hover:border-primary/30 hover:shadow-soft cursor-pointer disabled:opacity-60"
         >
           <div className="flex w-full items-start justify-between">
-            <span className="flex size-10 items-center justify-center rounded-xl text-xl" style={{ background: t.color + "1f" }}>
-              {t.emoji}
-            </span>
+            <WorkerIcon emoji={t.emoji} color={t.color} size={40} />
             {busy === t.id ? <Badge>Creating…</Badge> : null}
           </div>
           <p className="mt-3 text-[14.5px] font-semibold">{t.name}</p>

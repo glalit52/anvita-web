@@ -1,4 +1,5 @@
 "use client";
+import { WorkerIcon } from "@/components/ui/worker-icon";
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
@@ -82,9 +83,7 @@ function WorkerStudio() {
           <Link href="/workers" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Back">
             <ArrowLeft className="size-4" />
           </Link>
-          <span className="flex size-10 items-center justify-center rounded-xl text-xl" style={{ background: worker.color + "1f" }}>
-            {worker.emoji}
-          </span>
+          <WorkerIcon emoji={worker.emoji} color={worker.color} size={40} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="truncate text-[17px] font-semibold tracking-tight">{worker.name}</h1>

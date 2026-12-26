@@ -1,4 +1,5 @@
 "use client";
+import { WorkerIcon } from "@/components/ui/worker-icon";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Check, ChevronsUpDown, CircleHelp, Plus, Settings2, ShieldCheck, Sparkles } from "lucide-react";
@@ -124,7 +125,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <div className="flex flex-col gap-0.5">
           {pinned.map((w) => (
             <Link key={w.id} href={`/workers/${w.id}`} onClick={onNavigate} className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] text-muted-foreground hover:bg-foreground/[0.045] hover:text-foreground">
-              <span className="text-[15px] leading-none">{w.emoji}</span>
+              <WorkerIcon emoji={w.emoji} color={w.color} size={18} />
               <span className="flex-1 truncate">{w.name}</span>
               <StatusDot tone={w.status === "live" ? "success" : w.status === "canary" ? "warning" : "muted"} />
             </Link>

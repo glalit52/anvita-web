@@ -514,7 +514,7 @@ export function Inspector({ node, onChange, onDelete, issues = [], catalog = nul
                 <option value="">Choose a Worker…</option>
                 {workers.map((w) => (
                   <option key={w.id} value={w.id}>
-                    {w.emoji} {w.name}
+                    {w.name}
                   </option>
                 ))}
               </Select>

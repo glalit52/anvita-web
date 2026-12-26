@@ -1,4 +1,5 @@
 "use client";
+import { WorkerIcon } from "@/components/ui/worker-icon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Activity, ArrowRight, CheckCheck, Headset, Lightbulb, Plug, Sparkles, Store, Target, TriangleAlert, Workflow } from "lucide-react";
@@ -312,9 +313,7 @@ export default function HomePage() {
             )}
             {workers.slice(0, 5).map((w) => (
               <Link key={w.id} href={`/workers/${w.id}`} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                <span className="flex size-9 items-center justify-center rounded-xl text-lg" style={{ background: w.color + "1f" }}>
-                  {w.emoji}
-                </span>
+                <WorkerIcon emoji={w.emoji} color={w.color} size={36} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13.5px] font-medium">{w.name}</p>
                   <p className="truncate text-[12px] text-muted-foreground">

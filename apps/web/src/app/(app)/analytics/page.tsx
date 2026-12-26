@@ -1,4 +1,5 @@
 "use client";
+import { WorkerIcon } from "@/components/ui/worker-icon";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import Link from "next/link";
@@ -53,7 +54,7 @@ interface Overview {
   failed: number;
   byDay: { day: string; runs: number; agent: number; workers: number; automated: number }[];
   byMember: { name: string; runs: number; credits: number; succeeded: number }[];
-  byWorker: { workerId: string; name: string; emoji: string; runs: number; succeeded: number; credits: number }[];
+  byWorker: { workerId: string; name: string; emoji: string; color?: string; runs: number; succeeded: number; credits: number }[];
 }
 
 function useLiveUsage(days: number, workerId: string) {
@@ -242,7 +243,7 @@ export default function AnalyticsPage() {
               <option value="all">All Workers & chat</option>
               {workers.map((w) => (
                 <option key={w.id} value={w.id}>
-                  {w.emoji} {w.name}
+                  {w.name}
                 </option>
               ))}
             </Select>
@@ -443,8 +444,10 @@ export default function AnalyticsPage() {
                   {liveUsage.period?.byWorker.map((w) => (
                     <TR key={w.workerId}>
                       <TD className="font-medium">
-                        <span className="mr-1.5">{w.emoji}</span>
-                        {w.name}
+                        <span className="inline-flex items-center gap-2">
+                          <WorkerIcon emoji={w.emoji} color={w.color ?? workers.find((x) => x.id === w.workerId)?.color} size={20} />
+                          {w.name}
+                        </span>
                       </TD>
                       <TD className="text-right tabular-nums">{w.runs.toLocaleString("en-IN")}</TD>
                       <TD className="text-right tabular-nums">{w.runs ? Math.round(100 * w.succeeded / w.runs) : 0}%</TD>

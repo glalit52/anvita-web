@@ -1,4 +1,5 @@
 "use client";
+import { WorkerIcon } from "@/components/ui/worker-icon";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeftRight, Check, ExternalLink, FileUp, KeyRound, Link2, Loader2, RefreshCw, Server, Share2, ShieldCheck, Unplug, User, Users, X } from "lucide-react";
@@ -356,7 +357,7 @@ export function ManageConnectionDrawer({ appId, onClose }: { appId: string | nul
                   {usedBy.length === 0 && <p className="text-[12.5px] text-muted-foreground">Only used by Ask Medha chats.</p>}
                   {usedBy.map((w) => (
                     <div key={w.id} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-[13px]">
-                      <span>{w.emoji}</span>
+                      <WorkerIcon emoji={w.emoji} color={w.color} size={22} />
                       <span className="flex-1">{w.name}</span>
                       <Badge variant="outline" className="capitalize">
                         {w.status}

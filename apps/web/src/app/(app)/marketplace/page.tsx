@@ -1,4 +1,5 @@
 "use client";
+import { WorkerIcon } from "@/components/ui/worker-icon";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -15,7 +16,10 @@ import { load } from "@/lib/backend";
 import { cn } from "@/lib/utils";
 import { CardGridSkeleton, LoadError } from "@/components/ui/skeleton";
 
-interface Employee { id: string; name: string; emoji: string; description: string; apps: string[]; interaction: string }
+interface Employee { id: string; name: string; emoji: string; color?: string; description: string; apps: string[]; interaction: string }
+/** A pack has no colour of its own: use its first employee's. */
+const e0 = (p: { employees: Employee[] }) => p.employees.find((e) => e.color)?.color;
+
 interface Pack { id: string; name: string; emoji: string; description: string; notes: string | null; installed: boolean; employees: Employee[]; knowledge: string[]; policies: string[] }
 
 export default function MarketplacePage() {
@@ -75,7 +79,7 @@ export default function MarketplacePage() {
         {packs?.map((p) => (
           <Card key={p.id} className={cn("flex flex-col p-5", p.installed && "border-primary/40")} data-testid={`pack-${p.id}`}>
             <div className="flex items-start gap-3">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-subtle text-2xl">{p.emoji}</span>
+              <WorkerIcon emoji={p.emoji} color={e0(p)} size={44} />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-[15px] font-semibold">
                   {p.name}
@@ -91,7 +95,7 @@ export default function MarketplacePage() {
             <div className="mt-4 flex flex-wrap gap-1.5">
               {p.employees.slice(0, open === p.id ? undefined : 4).map((e) => (
                 <Badge key={e.id} variant="outline" title={e.description}>
-                  {e.emoji} {e.name}
+                  <WorkerIcon emoji={e.emoji} color={e.color} size={16} className="-ml-0.5" /> {e.name}
                 </Badge>
               ))}
               {p.employees.length > 4 && open !== p.id && (
@@ -104,7 +108,7 @@ export default function MarketplacePage() {
               <div className="mt-3 grid gap-2 border-t border-border pt-3">
                 {p.employees.map((e) => (
                   <div key={e.id} className="flex items-start gap-2 text-[12.5px]">
-                    <span>{e.emoji}</span>
+                    <WorkerIcon emoji={e.emoji} color={e.color} size={22} className="mt-px" />
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">{e.name}</p>
                       <p className="text-muted-foreground">{e.description}</p>

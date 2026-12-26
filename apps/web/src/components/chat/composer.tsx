@@ -1,4 +1,5 @@
 "use client";
+import { WorkerIcon } from "@/components/ui/worker-icon";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowUp, AtSign, FileText, Globe, Mic, MicOff, Paperclip, Workflow, X } from "lucide-react";
@@ -249,7 +250,7 @@ export function Composer({
                 }}
                 className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-muted cursor-pointer"
               >
-                <span>{w.emoji}</span> {w.name}
+                <WorkerIcon emoji={w.emoji} color={w.color} size={20} /> {w.name}
               </button>
             ))}
           </PopoverContent>
@@ -280,7 +281,7 @@ export function Composer({
                 }}
                 className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-muted cursor-pointer"
               >
-                <span>{w.emoji}</span>
+                <WorkerIcon emoji={w.emoji} color={w.color} size={20} />
                 <span className="min-w-0 flex-1 truncate">{w.name}</span>
                 <span className="text-[11px] text-muted-foreground">{w.status}</span>
               </button>

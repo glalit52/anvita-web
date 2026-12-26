@@ -7,7 +7,7 @@ import { AuthIcon, AuthLayout, FormError } from "@/components/auth/auth-ui";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { brand } from "@/lib/site";
-import { VERIFY_EMAIL_KEY, resendVerification, verifyEmail } from "@/lib/api";
+import { hardNavigate, VERIFY_EMAIL_KEY, resendVerification, verifyEmail } from "@/lib/api";
 import { signedInDestination } from "@/lib/session-hint";
 import { useApp } from "@/lib/store";
 
@@ -50,7 +50,7 @@ function VerifyEmailInner() {
         setState({ step: "verified" });
         const next = params.get("next");
         const to = r.redirect === "/onboarding" ? (next ? `/onboarding?next=${encodeURIComponent(next)}` : "/onboarding") : signedInDestination(next ?? r.redirect);
-        setTimeout(() => router.replace(to), 900);
+        setTimeout(() => hardNavigate(to), 900);
       },
       (e: unknown) => {
         sessionStorage.removeItem(TOKEN_KEY);

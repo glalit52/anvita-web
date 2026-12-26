@@ -6,7 +6,7 @@ import { Loader2 } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { acceptInvite, get, isLive, isVerificationPending, verifyEmailPath } from "@/lib/api";
+import { hardNavigate, acceptInvite, get, isLive, isVerificationPending, verifyEmailPath } from "@/lib/api";
 import { useApp } from "@/lib/store";
 
 interface Invite { email: string; name: string; role: string; workspace: string; hasAccount: boolean }
@@ -39,7 +39,7 @@ export default function InvitePage() {
       // A new account confirms its email first; the invite is activated when the link is clicked.
       if (isVerificationPending(r)) return router.push(verifyEmailPath(r, invite?.email));
       useApp.setState({ liveReady: false });
-      router.push("/home");
+      hardNavigate("/home", false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't accept the invite");
       setBusy(false);

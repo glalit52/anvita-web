@@ -38,13 +38,42 @@ function read(): Session | null {
   }
 }
 
+function storageAvailable() {
+  try {
+    localStorage.getItem(KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 let session: Session | null = read();
 // Keep the proxy's sign-in marker in step with what this browser actually holds
 // (also covers sessions created before the marker existed).
 if (typeof window !== "undefined" && hasSessionHint() !== !!session) writeSessionHint(!!session);
 
+// Another tab signed in, refreshed its tokens or signed out: follow it, so this tab never
+// sends a refresh token that was already rotated (the API treats that as theft and ends every session).
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key !== KEY && e.key !== null) return;
+    session = read();
+  });
+}
+
 export function getSession() {
   return session;
+}
+
+/**
+ * Full page load to `path`. Used whenever the browser crosses between signed out and signed in:
+ * Next's client router may still hold pages it prefetched under the other state (an app page
+ * cached as "redirect to sign-in"), and a client-side push would replay that stale redirect.
+ */
+export function hardNavigate(path: string, replace = true) {
+  if (typeof window === "undefined") return;
+  if (replace) window.location.replace(path);
+  else window.location.assign(path);
 }
 
 export function setSession(s: Session | null) {
@@ -60,27 +89,50 @@ export function setSession(s: Session | null) {
 
 let refreshing: Promise<boolean> | null = null;
 
-/** Exchange the refresh token for a new pair; concurrent callers share one request. */
+/**
+ * Exchange the refresh token for a new pair. Concurrent callers in this tab share one request,
+ * and tabs take turns (Web Locks), each first adopting tokens another tab already refreshed.
+ * Returns false only when there is no usable session; network failures keep the session.
+ */
 export function refreshSession(): Promise<boolean> {
-  refreshing ??= (async () => {
-    const s = session;
-    if (!s?.refreshToken) return false;
-    try {
-      const res = await fetch(`${API_URL}/v1/auth/refresh`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refreshToken: s.refreshToken }) });
-      if (!res.ok) {
-        setSession(null);
-        return false;
-      }
-      const b = (await res.json()) as { accessToken: string; refreshToken: string };
-      setSession({ ...s, accessToken: b.accessToken, refreshToken: b.refreshToken });
-      return true;
-    } catch {
-      return false;
+  const run = async () => {
+    const stale = session?.accessToken;
+    const stored = storageAvailable() ? read() : session;
+    if (!stored) {
+      session = null;
+      return false; // signed out in another tab
     }
-  })().finally(() => {
+    if (stored.accessToken !== stale) {
+      session = stored; // another tab refreshed already: use its tokens
+      return true;
+    }
+    return exchange(stored);
+  };
+  if (refreshing) return refreshing;
+  const locks = typeof navigator !== "undefined" ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+  // LockManager's typings wrap the callback's promise; at runtime it resolves to run()'s boolean.
+  const pending = locks ? (locks.request("medha-session-refresh", run) as unknown as Promise<boolean>) : run();
+  refreshing = pending.finally(() => {
     refreshing = null;
   });
   return refreshing;
+}
+
+async function exchange(s: Session): Promise<boolean> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/v1/auth/refresh`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refreshToken: s.refreshToken }) });
+  } catch {
+    return false; // offline: keep the session, the next call tries again
+  }
+  if (res.status === 400 || res.status === 401 || res.status === 403) {
+    setSession(null); // the API rejected this session
+    return false;
+  }
+  if (!res.ok) return false; // 429 / 5xx (rate limit, API restarting): keep the session
+  const b = (await res.json()) as { accessToken: string; refreshToken: string };
+  setSession({ ...s, accessToken: b.accessToken, refreshToken: b.refreshToken });
+  return true;
 }
 
 export type Body = Record<string, unknown> | unknown[] | FormData | undefined;
@@ -93,8 +145,10 @@ export async function api<T = any>(method: string, path: string, body?: Body, re
   if (body !== undefined && !isForm) headers["content-type"] = "application/json";
   const res = await fetch(`${API_URL}/v1${path}`, { method, headers, body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body) });
   if (res.status === 401 && retry && session?.refreshToken && !path.startsWith("/auth/")) {
-    if (await refreshSession()) return api<T>(method, path, body, false);
-    if (typeof window !== "undefined") window.dispatchEvent(new Event("anvita:signed-out"));
+    const ok = await refreshSession();
+    if (ok && session) return api<T>(method, path, body, false);
+    // Only a session the API actually rejected signs this browser out.
+    if (!session && typeof window !== "undefined") window.dispatchEvent(new Event("anvita:signed-out"));
   }
   if (res.status === 204) return undefined as T;
   const text = await res.text();

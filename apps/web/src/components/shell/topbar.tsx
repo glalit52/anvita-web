@@ -162,9 +162,10 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
             </div>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-              <Link href="/login?signout=1">
+              {/* Full page load, so nothing from the signed-in session stays in the client router. */}
+              <a href="/login?signout=1">
                 <LogOut /> Sign out
-              </Link>
+              </a>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

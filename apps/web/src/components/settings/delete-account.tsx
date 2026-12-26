@@ -9,7 +9,7 @@ import { Input, Label } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { SettingRow } from "@/components/settings-section";
 import { FormError } from "@/components/auth/auth-ui";
-import { ApiError, deleteAccount, get, supportSession } from "@/lib/api";
+import { hardNavigate, ApiError, deleteAccount, get, supportSession } from "@/lib/api";
 import { useApp } from "@/lib/store";
 
 /** Profile → Danger zone: permanently delete my Medha account. */
@@ -49,7 +49,7 @@ export function DeleteAccountCard() {
           : "You've been signed out everywhere.",
         duration: 10_000,
       });
-      router.replace("/login");
+      hardNavigate("/login");
     } catch (e) {
       setError(e instanceof ApiError && e.status === 429 ? "Too many attempts. Wait a minute and try again." : e instanceof Error ? e.message : "Couldn't delete your account");
       setBusy(false);

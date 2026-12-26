@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ApiError, getSession, isLive, setSession } from "@/lib/api";
+import { ApiError, getSession, hardNavigate, isLive, setSession } from "@/lib/api";
 import { connectEvents, disconnectEvents, flushBufferedEvents, hydrate, installLiveActions, load } from "@/lib/backend";
 import { useApp } from "@/lib/store";
 import { appById } from "@/lib/apps";
@@ -37,8 +37,9 @@ export function LiveSync() {
       disconnectEvents();
       loadedFor.current = null;
       useApp.setState({ liveReady: false, liveError: null });
-      if (location.pathname === "/login") return router.replace("/login");
-      router.replace(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
+      setSession(null); // otherwise the sign-in page would see the old session and bounce straight back
+      if (location.pathname === "/login") return;
+      hardNavigate(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
     };
     const onMfaRequired = () => {
       if (!location.pathname.startsWith("/settings/profile")) router.replace("/settings/profile?mfa=required");
@@ -57,7 +58,7 @@ export function LiveSync() {
     const s = getSession();
     if (!s) {
       setSession(null); // drops a stale sign-in marker so the proxy doesn't bounce back here
-      router.replace(`/login?next=${encodeURIComponent(pathname + location.search)}`);
+      hardNavigate(`/login?next=${encodeURIComponent(pathname + location.search)}`);
       return;
     }
     // One load per user + workspace (token refreshes must not trigger a reload).

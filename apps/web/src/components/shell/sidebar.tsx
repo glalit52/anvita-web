@@ -99,7 +99,7 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: { 
                 onClick={onToggleCollapsed}
                 aria-label="Collapse sidebar"
                 aria-expanded
-                className={cn("flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground sb-collapsed:pointer-events-none", fade)}
+                className={cn("absolute right-0 top-0.5 flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground sb-collapsed:pointer-events-none", fade)}
               >
                 <PanelLeftClose className="size-[17px]" />
               </button>

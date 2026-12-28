@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { toast } from "sonner";
-import { BookOpen, Copy, FileJson, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { BookOpen, Copy, FileJson, History, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { WebhookDeliveriesDialog } from "@/components/settings/webhook-deliveries";
 import { API_URL } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -190,6 +191,7 @@ export default function DevelopersPage() {
   const removeWebhook = useApp((s) => s.removeWebhook);
   const [keyOpen, setKeyOpen] = useState(false);
   const [hookOpen, setHookOpen] = useState(false);
+  const [deliveries, setDeliveries] = useState<{ id: string; url: string } | null>(null);
 
   return (
     <>
@@ -338,6 +340,9 @@ export default function DevelopersPage() {
                 </div>
               </div>
               <Badge variant="success">Active</Badge>
+              <Button variant="outline" size="sm" aria-label={`Deliveries for ${w.url}`} onClick={() => setDeliveries({ id: w.id, url: w.url })}>
+                <History /> Deliveries
+              </Button>
               <Button variant="ghost" size="icon-sm" aria-label="Copy URL" onClick={() => copy(w.url, "URL copied")}>
                 <Copy />
               </Button>
@@ -361,6 +366,7 @@ export default function DevelopersPage() {
       </Card>
       <CreateKeyDialog key={keyOpen ? "k-open" : "k-closed"} open={keyOpen} onOpenChange={setKeyOpen} />
       <WebhookDialog key={hookOpen ? "h-open" : "h-closed"} open={hookOpen} onOpenChange={setHookOpen} />
+      <WebhookDeliveriesDialog webhook={deliveries} onOpenChange={(o) => !o && setDeliveries(null)} />
     </>
   );
 }

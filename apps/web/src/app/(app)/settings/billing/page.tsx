@@ -16,6 +16,7 @@ import { downloadFile } from "@/lib/download";
 import { get, isLive, patch } from "@/lib/api";
 import { checkout, reconcileBilling, useBillingInfo, verifyStripeReturn, type BillingInfo, type PayProvider } from "@/lib/billing";
 import { BillingProfileCard, LiveInvoices, LivePlans } from "@/components/settings/live-billing";
+import { CreditLedger } from "@/components/settings/credit-ledger";
 import { cn, formatCredits, sleep } from "@/lib/utils";
 import { LoadError, Loading, Skeleton, useLiveStatus } from "@/components/ui/skeleton";
 
@@ -319,6 +320,10 @@ export default function BillingPage() {
       {((
         <LiveInvoices />
       ))}
+
+      <h3 className="mb-1 mt-8 text-[15px] font-semibold">Credit ledger</h3>
+      <p className="mb-3 text-[12.5px] text-muted-foreground">Every credit added to or used by this workspace, with the run or conversation it went to.</p>
+      <CreditLedger />
 
       <TopUpDialog key={topUp ? "t-open" : "t-closed"} open={topUp} onOpenChange={(o) => { setTopUp(o); if (!o) refreshBilling(); }} payment={payment} info={billing} />
       <PaymentDialog

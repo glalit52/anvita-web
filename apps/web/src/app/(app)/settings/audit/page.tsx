@@ -12,6 +12,7 @@ import { Table, TD, TH, THead, TR } from "@/components/ui/table";
 import { SectionHeader } from "@/components/settings-section";
 import { downloadCSV } from "@/lib/download";
 import { SkeletonRows, useLiveStatus } from "@/components/ui/skeleton";
+import { AuditChainCheck } from "@/components/settings/audit-verify";
 
 const icons = { user: User, agent: Bot, worker: Workflow, system: Settings2 };
 type Filter = "all" | AuditEvent["actorType"];
@@ -44,6 +45,7 @@ export default function AuditPage() {
           </Button>
         }
       />
+      <AuditChainCheck />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative w-full max-w-sm">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

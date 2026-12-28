@@ -16,6 +16,7 @@ import { SectionHeader } from "@/components/settings-section";
 import { Field } from "@/components/settings/field";
 import { cn } from "@/lib/utils";
 import { ListSkeleton, LoadError, useLiveStatus } from "@/components/ui/skeleton";
+import { PolicyTester } from "@/components/settings/policy-tester";
 
 type Draft = Pick<Policy, "name" | "appliesTo" | "condition" | "effect" | "approvers" | "enabled">;
 const empty: Draft = { name: "", appliesTo: "", condition: "always", effect: "approve", approvers: "Owner", enabled: true };
@@ -232,6 +233,7 @@ export default function PoliciesPage() {
           </button>
         </div>
       )}
+      <PolicyTester key={action || "tester"} initialAction={action.split(/[·,]/)[0]?.trim()} />
       <div className="mt-6 grid gap-3 md:grid-cols-3">
         <div className="rounded-xl border border-border bg-card p-4">
           <p className="text-[13px] font-medium">Default for new apps</p>

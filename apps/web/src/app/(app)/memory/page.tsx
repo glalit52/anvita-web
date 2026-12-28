@@ -15,6 +15,7 @@ import { MemoryDialog, SkillDialog } from "@/components/memory/dialogs";
 import { useApp } from "@/lib/store";
 import { downloadCSV } from "@/lib/download";
 import type { MemoryItem } from "@/lib/types";
+import { CardGridSkeleton, ListSkeleton, LoadError, useLiveStatus } from "@/components/ui/skeleton";
 
 const typeTone = { fact: "info", preference: "primary", glossary: "saffron", person: "success", process: "warning" } as const;
 
@@ -27,6 +28,7 @@ const packs = [
 
 export default function MemoryPage() {
   const memories = useApp((s) => s.memories);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const skills = useApp((s) => s.skills);
   const installed = useApp((s) => s.installedPacks);
   const togglePack = useApp((s) => s.togglePack);
@@ -90,8 +92,8 @@ export default function MemoryPage() {
             setQ("");
           }}
           options={[
-            { value: "memory", label: `Memory (${memories.length})` },
-            { value: "skills", label: `Skills (${skills.length})` },
+            { value: "memory", label: ready ? `Memory (${memories.length})` : "Memory" },
+            { value: "skills", label: ready ? `Skills (${skills.length})` : "Skills" },
           ]}
         />
         {tab === "memory" && (
@@ -124,7 +126,15 @@ export default function MemoryPage() {
         <Lock className="size-3.5" /> Stored in India (Mumbai) · encrypted
       </p>
 
-      {tab === "memory" ? (
+      {!ready ? (
+        loadError ? (
+          <LoadError className="mt-5" message={loadError} onRetry={retry} />
+        ) : tab === "memory" ? (
+          <ListSkeleton className="mt-5" rows={6} label="Loading memories…" />
+        ) : (
+          <CardGridSkeleton className="mt-5 md:grid-cols-2 xl:grid-cols-2" count={4} />
+        )
+      ) : tab === "memory" ? (
         list.length === 0 ? (
           <div className="mt-5">
             <EmptyState icon={<Brain />} title={memories.length ? "No memories match" : "Nothing remembered yet"} description={memories.length ? "Try a different search or filter." : "Medha learns from your corrections and feedback. You can also add facts yourself."} />

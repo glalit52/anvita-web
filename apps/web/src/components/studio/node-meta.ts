@@ -3,7 +3,7 @@ import type { NodeKind } from "@/lib/types";
 
 export const nodeMeta: Record<NodeKind, { label: string; icon: LucideIcon; color: string; description: string }> = {
   trigger: { label: "Trigger", icon: Zap, color: "#0284C7", description: "Schedule, webhook, app event or channel message" },
-  agent: { label: "AI Agent", icon: Bot, color: "#5B4CF0", description: "LLM step with instructions, tools and knowledge" },
+  agent: { label: "AI Agent", icon: Bot, color: "#0066FF", description: "LLM step with instructions, tools and knowledge" },
   tool: { label: "App action", icon: Wrench, color: "#0F766E", description: "Call one action in a connected app" },
   code: { label: "Code", icon: Code2, color: "#334155", description: "Deterministic Python/JS in the sandbox" },
   branch: { label: "Branch", icon: GitBranch, color: "#B45309", description: "Route by rule or AI classification" },

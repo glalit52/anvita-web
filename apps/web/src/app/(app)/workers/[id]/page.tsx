@@ -1,4 +1,5 @@
 "use client";
+import { WorkerIcon } from "@/components/ui/worker-icon";
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
@@ -7,10 +8,10 @@ import { ArrowLeft, BookOpen, FlaskConical, GitBranch, History, Inbox, LayoutGri
 import { useApp, useWorker } from "@/lib/store";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useHydrated } from "@/components/workers/use-hydrated";
-import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/misc";
+import { LoadError, Loading, Skeleton, useLiveStatus } from "@/components/ui/skeleton";
 import { AppStack } from "@/components/brand/app-logo";
 import { InteractionBadge, WorkerStatusBadge } from "@/components/workers/meta";
 import { Builder } from "@/components/studio/builder";
@@ -39,11 +40,29 @@ function WorkerStudio() {
   const [tab, setTab] = useState<TabId>((params.get("tab") as TabId) || "build");
   const status = worker?.status;
   const hydrated = useHydrated();
+  const { error: loadError, retry } = useLiveStatus();
 
   if (!hydrated)
-    return (
-      <div className="flex h-full items-center justify-center text-muted-foreground">
-        <Loader2 className="size-5 animate-spin" />
+    return loadError ? (
+      <div className="p-10">
+        <LoadError message={loadError} onRetry={retry} />
+      </div>
+    ) : (
+      <div className="flex h-full flex-col">
+        <Loading className="flex items-center gap-3 border-b border-border px-4 py-3 md:px-6" label="Loading Worker…">
+          <Skeleton className="size-9 rounded-xl" />
+          <div className="flex-1">
+            <Skeleton className="h-4 w-48" />
+            <Skeleton className="mt-2 h-3 w-32" />
+          </div>
+          <Skeleton className="h-8 w-24 rounded-lg" />
+        </Loading>
+        <div className="flex gap-2 border-b border-border px-4 py-2 md:px-6" aria-hidden>
+          {[64, 56, 72, 60, 52].map((w, i) => (
+            <Skeleton key={i} className="h-6 rounded-md" style={{ width: w }} />
+          ))}
+        </div>
+        <Skeleton className="m-4 flex-1 rounded-xl md:m-6" />
       </div>
     );
 
@@ -64,9 +83,7 @@ function WorkerStudio() {
           <Link href="/workers" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Back">
             <ArrowLeft className="size-4" />
           </Link>
-          <span className="flex size-10 items-center justify-center rounded-xl text-xl" style={{ background: worker.color + "1f" }}>
-            {worker.emoji}
-          </span>
+          <WorkerIcon emoji={worker.emoji} color={worker.color} size={40} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="truncate text-[17px] font-semibold tracking-tight">{worker.name}</h1>

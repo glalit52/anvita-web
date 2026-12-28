@@ -10,9 +10,11 @@ import { Segmented } from "@/components/ui/tabs";
 import { AppLogo } from "@/components/brand/app-logo";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { ListSkeleton, LoadError, useLiveStatus } from "@/components/ui/skeleton";
 
 export default function NotificationsPage() {
   const notifications = useApp((s) => s.notifications);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const markRead = useApp((s) => s.markNotificationsRead);
   const router = useRouter();
   const [filter, setFilter] = useState<"all" | "unread">("all");
@@ -35,12 +37,14 @@ export default function NotificationsPage() {
           value={filter}
           onChange={setFilter}
           options={[
-            { value: "all", label: `All (${notifications.length})` },
-            { value: "unread", label: `Unread (${unread})` },
+            { value: "all", label: ready ? `All (${notifications.length})` : "All" },
+            { value: "unread", label: ready ? `Unread (${unread})` : "Unread" },
           ]}
         />
       </div>
-      {list.length === 0 ? (
+      {!ready ? (
+        loadError ? <LoadError className="mt-5" message={loadError} onRetry={retry} /> : <ListSkeleton className="mt-5" rows={6} label="Loading notifications…" />
+      ) : list.length === 0 ? (
         <div className="mt-5">
           <EmptyState icon={<Bell />} title={filter === "unread" ? "No unread notifications" : "No notifications yet"} description="We'll let you know when something needs you." />
         </div>

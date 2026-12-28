@@ -1,7 +1,8 @@
 "use client";
+import { WorkerIcon } from "@/components/ui/worker-icon";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Check, ExternalLink, FileUp, KeyRound, Link2, Loader2, RefreshCw, Server, Share2, ShieldCheck, Unplug, User, Users, X } from "lucide-react";
+import { ArrowLeftRight, Check, ExternalLink, FileUp, KeyRound, Link2, Loader2, RefreshCw, Server, Share2, ShieldCheck, Unplug, User, Users, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -10,14 +11,14 @@ import { Segmented } from "@/components/ui/tabs";
 import { confirm } from "@/components/ui/confirm";
 import { AppLogo } from "@/components/brand/app-logo";
 import { useApp } from "@/lib/store";
-import { appById } from "@/lib/mock/apps";
+import { appById } from "@/lib/apps";
 import type { AppDef, Connection, McpServer } from "@/lib/types";
 import { cn, sleep } from "@/lib/utils";
 import { API_URL, del, isLive, post } from "@/lib/api";
 import { load } from "@/lib/backend";
 import { connectWithCredentials, startOAuth, testConnection } from "@/lib/connect";
 import { importSpec, previewSpec } from "@/lib/custom-apis";
-import { loadCatalog } from "@/lib/workflow";
+
 
 type Scope = Connection["scope"];
 export const GROUPS = ["Marketing", "Finance", "Support", "Sales", "Operations", "Leadership"];
@@ -76,9 +77,8 @@ function Permissions() {
   );
 }
 
-type Method = "oauth" | "key" | "demo";
+type Method = "oauth" | "key";
 
-/** Connect an app. Demo mode simulates it; live mode offers OAuth, an API key (verified by the server) or sample data. */
 type GuideT = NonNullable<NonNullable<ReturnType<typeof useApp.getState>["appAuth"][string]>["guide"]>;
 
 function SetupGuide({ app, guide }: { app: string; guide: GuideT }) {
@@ -129,8 +129,6 @@ function OAuthAdminGuide({ app, admin }: { app: string; admin: NonNullable<Guide
 }
 
 export function ConnectDialog({ app, onClose, returnTo }: { app: AppDef | null; onClose: () => void; returnTo?: string }) {
-  const connect = useApp((s) => s.connectApp);
-  const updateConnection = useApp((s) => s.updateConnection);
   const auth = useApp((s) => (app ? s.appAuth[app.id] : undefined));
   const [scope, setScope] = useState<Scope>("workspace");
   const [groups, setGroups] = useState<string[]>([]);
@@ -141,14 +139,11 @@ export function ConnectDialog({ app, onClose, returnTo }: { app: AppDef | null; 
   if (!app) return null;
 
   const live = isLive();
-  const methods: { value: Method; label: string }[] = live
-    ? [
+  const methods: { value: Method; label: string }[] = ([
         ...(auth?.oauth && auth.oauthConfigured ? [{ value: "oauth" as const, label: `Sign in with ${app.name}` }] : []),
         ...(auth?.apiKey ? [{ value: "key" as const, label: "API key" }] : []),
-        { value: "demo" as const, label: "Sample data" },
-      ]
-    : [];
-  const m: Method = method && methods.some((x) => x.value === method) ? method : (methods[0]?.value ?? "demo");
+      ]);
+  const m = method && methods.some((x) => x.value === method) ? method : (methods[0]?.value);
   const needed = m === "oauth" ? (auth?.oauthNeeds ?? []) : m === "key" ? (auth?.apiKey?.fields ?? []) : [];
   const missing = needed.some((f) => !(f as { optional?: boolean }).optional && !fields[f.key]?.trim());
 
@@ -169,22 +164,13 @@ export function ConnectDialog({ app, onClose, returnTo }: { app: AppDef | null; 
     setLoading(true);
     setError(null);
     try {
-      if (!live) {
-        await sleep(1000);
-        connect(app.id, scope);
-        if (scope === "shared") updateConnection(app.id, { sharedWith: groups });
-        toast.success(`${app.name} connected`);
-      } else if (m === "oauth") {
-        await startOAuth(app.id, { scope, returnTo: returnTo ?? window.location.pathname, extra: fields });
+      if (m === "oauth") {
+        await startOAuth(app.id, { scope, sharedWith: scope === "shared" ? groups : undefined, returnTo: returnTo ?? window.location.pathname, extra: fields });
         return; // the browser is leaving for the provider
       } else if (m === "key") {
         await connectWithCredentials(app.id, scope, fields, scope === "shared" ? groups : undefined);
         toast.success(`${app.name} connected — using your live account`);
-      } else {
-        connect(app.id, scope);
-        if (scope === "shared") updateConnection(app.id, { sharedWith: groups });
-        toast.success(`${app.name} connected with sample data`);
-      }
+      } else throw new Error("Configure a provider authentication method first.");
       close();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't connect");
@@ -195,28 +181,44 @@ export function ConnectDialog({ app, onClose, returnTo }: { app: AppDef | null; 
   return (
     <Dialog open={!!app} onOpenChange={(o) => !o && close()}>
       <DialogContent>
-        <div className="flex items-center gap-3">
-          <AppLogo appId={app.id} size={44} />
-          <div>
-            <DialogTitle>Connect {app.name}</DialogTitle>
-            <DialogDescription>{app.description}</DialogDescription>
+        <div className="-mx-6 -mt-6 rounded-t-2xl border-b border-border bg-gradient-to-b from-primary-soft/80 to-card px-6 pb-5 pt-7">
+          <div className="flex items-center justify-center gap-3" aria-hidden>
+            <AppLogo appId="medha" size={46} className="shadow-sm" />
+            <span className="relative flex w-16 items-center">
+              <span className="h-px w-full border-t-2 border-dashed border-primary/35" />
+              <span className="absolute left-1/2 flex size-6 -translate-x-1/2 items-center justify-center rounded-full bg-card text-primary shadow-sm ring-1 ring-border">
+                {loading ? <Loader2 className="size-3.5 animate-spin" /> : <ArrowLeftRight className="size-3.5" />}
+              </span>
+            </span>
+            <AppLogo appId={app.id} size={46} className="shadow-sm" />
           </div>
+          <DialogTitle className="mt-4 text-center">Connect {app.name}</DialogTitle>
+          <DialogDescription className="mx-auto mt-1 max-w-sm text-center">{app.description}</DialogDescription>
+          <ol className="mt-4 flex items-center justify-center gap-2 text-[11.5px] font-medium text-muted-foreground">
+            {[m === "oauth" ? `Sign in to ${app.name}` : "Add credentials", "Medha verifies access", "Ready for workers"].map((label, i) => (
+              <li key={label} className="flex items-center gap-2">
+                {i > 0 && <span className="h-px w-4 bg-border" />}
+                <span className={cn("flex size-4 items-center justify-center rounded-full text-[10px] font-semibold", i === 0 ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>{i + 1}</span>
+                <span className={i === 0 ? "text-foreground" : ""}>{label}</span>
+              </li>
+            ))}
+          </ol>
         </div>
-        {live && methods.length > 1 && (
+        {(methods.length > 1) && (
           <div className="mt-5">
-            <Segmented value={m} onChange={(v) => { setMethod(v); setError(null); }} options={methods} />
+            <Segmented value={m!} onChange={(v) => { setMethod(v); setError(null); }} options={methods} />
           </div>
         )}
-        {live && m === "key" && auth?.apiKey && !auth.guide?.steps.length && <p className="mt-3 text-[12.5px] text-muted-foreground">{auth.apiKey.help}</p>}
-        {live && m === "key" && auth?.guide && auth.guide.steps.length > 0 && <SetupGuide app={app.name} guide={auth.guide} />}
-        {live && m === "demo" && (
+        {(m === "key") && auth?.apiKey && !auth.guide?.steps.length && <p className="mt-3 text-[12.5px] text-muted-foreground">{auth.apiKey.help}</p>}
+        {(m === "key") && auth?.guide && auth.guide.steps.length > 0 && <SetupGuide app={app.name} guide={auth.guide} />}
+        {(!m) && (
           <p className="mt-3 rounded-xl bg-subtle p-3 text-[12.5px] text-muted-foreground">
-            Medha will use realistic sample data for {app.name} (results are labelled “demo data”) until you add your account.
+            Provider authentication is unavailable.
             {auth?.oauth && !auth.oauthConfigured && !auth.apiKey && ` Sign-in with ${app.name} isn't set up on this server yet.`}
             {!auth?.live && ` A live ${app.name} connector isn't available yet.`}
           </p>
         )}
-        {live && auth?.oauth && !auth.oauthConfigured && auth.guide?.oauthAdmin && <OAuthAdminGuide app={app.name} admin={auth.guide.oauthAdmin} />}
+        {(auth?.oauth) && !auth.oauthConfigured && auth.guide?.oauthAdmin && <OAuthAdminGuide app={app.name} admin={auth.guide.oauthAdmin} />}
         {needed.length > 0 && (
           <div className="mt-4 grid gap-3">
             {needed.map((f) => (
@@ -249,8 +251,8 @@ export function ConnectDialog({ app, onClose, returnTo }: { app: AppDef | null; 
           <Button variant="ghost" onClick={close}>
             Cancel
           </Button>
-          <Button disabled={loading || missing || (scope === "shared" && groups.length === 0)} onClick={submit}>
-            {loading ? <Loader2 className="animate-spin" /> : <KeyRound />} {!live || m === "oauth" ? `Continue to ${app.name}` : m === "key" ? "Verify & connect" : "Use sample data"}
+          <Button disabled={!m || loading || missing || (scope === "shared" && groups.length === 0)} onClick={submit}>
+            {loading ? <Loader2 className="animate-spin" /> : <KeyRound />} {(m === "oauth") ? `Continue to ${app.name}` : "Verify & connect"}
           </Button>
         </div>
       </DialogContent>
@@ -264,7 +266,6 @@ export function ManageConnectionDrawer({ appId, onClose }: { appId: string | nul
   const connect = useApp((s) => s.connectApp);
   const disconnect = useApp((s) => s.disconnectApp);
   const update = useApp((s) => s.updateConnection);
-  const [reconnecting, setReconnecting] = useState(false);
   const [testing, setTesting] = useState(false);
   const [reconnectOpen, setReconnectOpen] = useState(false);
   const live = isLive();
@@ -282,18 +283,28 @@ export function ManageConnectionDrawer({ appId, onClose }: { appId: string | nul
                 <DialogTitle>{app.name}</DialogTitle>
                 <DialogDescription>{app.description}</DialogDescription>
               </div>
-              {live && conn.mode && <Badge variant={conn.mode === "live" ? "info" : "outline"}>{conn.mode === "live" ? "Live" : "Sample data"}</Badge>}
+              {(conn.mode) && <Badge variant={conn.mode === "live" ? "info" : "outline"}>{conn.mode === "live" ? "Live" : "Reconnect required"}</Badge>}
               <Badge variant={conn.status === "healthy" ? "success" : conn.status === "expired" ? "warning" : "danger"} className="mr-8 capitalize">
                 {conn.status}
               </Badge>
             </div>
             <div className="flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
-              {conn.status !== "healthy" && (
-                <div className="mb-5 rounded-xl border border-danger/30 bg-danger-soft/60 p-3 text-[13px]">
-                  <p className="font-medium">{conn.status === "expired" ? "The login has expired" : "Calls to this app are failing"}</p>
-                  <p className="mt-0.5 text-muted-foreground">{live && conn.statusDetail ? conn.statusDetail : conn.status === "expired" ? "Reconnect to refresh the token. Runs that need it are paused." : "The provider returned errors for the last 12 calls. Reconnecting usually fixes revoked permissions."}</p>
-                </div>
-              )}
+              {conn.status !== "healthy" && (() => {
+                const fix = setupLink(conn.statusDetail);
+                return (
+                  <div className={cn("mb-5 rounded-xl border p-3 text-[13px]", fix ? "border-warning/30 bg-warning-soft/60" : "border-danger/30 bg-danger-soft/60")}>
+                    <p className="font-medium">{fix ? "Signed in — one setup step left" : conn.status === "expired" ? "The login has expired" : "Calls to this app are failing"}</p>
+                    <p className="mt-0.5 break-words text-muted-foreground">
+                      <LinkedText text={conn.statusDetail ?? (conn.status === "expired" ? "Reconnect to refresh the token. Runs that need it are paused." : "The provider returned errors for the last 12 calls. Reconnecting usually fixes revoked permissions.")} />
+                    </p>
+                    {fix && (
+                      <a href={fix} target="_blank" rel="noreferrer" className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3 py-1.5 text-[12.5px] font-medium text-background hover:opacity-90">
+                        Enable the API in Google Cloud <ExternalLink className="size-3.5" />
+                      </a>
+                    )}
+                  </div>
+                );
+              })()}
               <div className="grid grid-cols-3 gap-2 text-center">
                 {[
                   ["Actions · 30d", conn.actionsUsed30d.toLocaleString("en-IN")],
@@ -306,13 +317,13 @@ export function ManageConnectionDrawer({ appId, onClose }: { appId: string | nul
                   </div>
                 ))}
               </div>
-              {live && (
+              {((
                 <div className="mt-4 rounded-xl border border-border p-3 text-[12.5px]">
-                  <p className="font-medium">{conn.mode === "live" ? `Connected account${conn.account ? ` · ${conn.account}` : ""}` : "Using sample data"}</p>
-                  <p className="mt-0.5 text-muted-foreground">{conn.mode === "live" ? (conn.statusDetail ?? "Credentials stored encrypted") : "Reconnect with your account to use real data."}</p>
+                  <p className="font-medium">{conn.mode === "live" ? `Connected account${conn.account ? ` · ${conn.account}` : ""}` : "Provider credentials required"}</p>
+                  <p className="mt-0.5 break-words text-muted-foreground">{conn.mode === "live" ? (conn.status === "healthy" ? (conn.statusDetail ?? "Credentials stored encrypted") : "Credentials stored encrypted") : "Reconnect with your account to use real data."}</p>
                 </div>
-              )}
-              {live && (conn.appId === "slack" || conn.appId === "whatsapp") && conn.mode === "live" && (
+              ))}
+              {((conn.appId === "slack" || conn.appId === "whatsapp")) && conn.mode === "live" && (
                 <div className="mt-4 rounded-xl bg-subtle p-3 text-[12.5px]">
                   <p className="font-medium">{conn.appId === "slack" ? "Let people @mention Medha in Slack" : "Answer customers on WhatsApp"}</p>
                   <p className="mt-0.5 text-muted-foreground">{conn.appId === "slack" ? "In your Slack app → Event Subscriptions, set the request URL to:" : "In Meta for Developers → WhatsApp → Configuration, set the callback URL to (use your verify token):"}</p>
@@ -346,7 +357,7 @@ export function ManageConnectionDrawer({ appId, onClose }: { appId: string | nul
                   {usedBy.length === 0 && <p className="text-[12.5px] text-muted-foreground">Only used by Ask Medha chats.</p>}
                   {usedBy.map((w) => (
                     <div key={w.id} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-[13px]">
-                      <span>{w.emoji}</span>
+                      <WorkerIcon emoji={w.emoji} color={w.color} size={22} />
                       <span className="flex-1">{w.name}</span>
                       <Badge variant="outline" className="capitalize">
                         {w.status}
@@ -376,7 +387,7 @@ export function ManageConnectionDrawer({ appId, onClose }: { appId: string | nul
                 <Unplug /> Disconnect
               </Button>
               <div className="flex gap-2">
-                {live && (
+                {((
                   <Button
                     variant="outline"
                     disabled={testing}
@@ -395,20 +406,12 @@ export function ManageConnectionDrawer({ appId, onClose }: { appId: string | nul
                   >
                     {testing ? <Loader2 className="animate-spin" /> : <Check />} Test
                   </Button>
-                )}
+                ))}
                 <Button
                   variant={conn.status === "healthy" ? "outline" : "default"}
-                  disabled={reconnecting}
-                  onClick={async () => {
-                    if (live) return setReconnectOpen(true);
-                    setReconnecting(true);
-                    await sleep(1000);
-                    connect(conn.appId, conn.scope);
-                    setReconnecting(false);
-                    toast.success(`${app.name} reconnected`);
-                  }}
+                  onClick={() => setReconnectOpen(true)}
                 >
-                  {reconnecting ? <Loader2 className="animate-spin" /> : <RefreshCw />} {live && conn.mode !== "live" ? "Use my account" : "Reconnect"}
+                  <RefreshCw /> {conn.mode !== "live" ? "Use my account" : "Reconnect"}
                 </Button>
               </div>
             </div>
@@ -464,17 +467,6 @@ export function AddMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     }
   };
 
-  const runTest = async () => {
-    setTest("running");
-    await sleep(1200);
-    if (url.includes("localhost") || url.startsWith("http://")) {
-      setTest("fail");
-      return;
-    }
-    setTools(3 + (url.length % 9));
-    setTest("ok");
-  };
-
   return (
     <Dialog
       open={open}
@@ -518,7 +510,7 @@ export function AddMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                 { value: "none", label: "None" },
               ]}
             />
-            {(auth === "bearer" || (isLive() && auth === "oauth")) && <Input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={auth === "oauth" ? "Paste an OAuth access token — stored encrypted" : "Paste token — stored encrypted"} />}
+            {(auth === "bearer" || ((auth === "oauth"))) && <Input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={auth === "oauth" ? "Paste an OAuth access token — stored encrypted" : "Paste token — stored encrypted"} />}
           </div>
           {test === "ok" && (
             <div className="flex items-center gap-2 rounded-xl bg-success-soft px-3 py-2.5 text-[13px] text-success">
@@ -532,29 +524,11 @@ export function AddMcpDialog({ open, onOpenChange }: { open: boolean; onOpenChan
           )}
         </div>
         <div className="mt-6 flex justify-end gap-2">
-          {isLive() ? (
+          {((
             <Button disabled={!validUrl(url) || !name.trim() || test === "running" || (auth !== "none" && !token)} onClick={addLive}>
               {test === "running" ? <Loader2 className="animate-spin" /> : <Link2 />} Connect & add
             </Button>
-          ) : (
-          <>
-          <Button variant="outline" onClick={runTest} disabled={!validUrl(url) || test === "running" || (auth === "bearer" && !token)}>
-            {test === "running" ? <Loader2 className="animate-spin" /> : <Link2 />} Test connection
-          </Button>
-          <Button
-            disabled={test !== "ok" || !name.trim()}
-            onClick={() => {
-              add({ name: name.trim(), url: url.trim(), auth, tools, status: "healthy" });
-              if (useApp.getState().settings["integrations.mcpReview"] !== false) toast.success(`${name} sent for admin review — its ${tools} tools switch on once approved`);
-              else toast.success(`${name} added — ${tools} tools available to Medha`);
-              reset();
-              onOpenChange(false);
-            }}
-          >
-            Add server
-          </Button>
-          </>
-          )}
+          ))}
         </div>
       </DialogContent>
     </Dialog>
@@ -566,46 +540,6 @@ interface Operation {
   path: string;
 }
 
-const METHODS = ["get", "post", "put", "patch", "delete"];
-
-function parseSpec(text: string): { title: string; ops: Operation[] } | null {
-  try {
-    const spec = JSON.parse(text) as { info?: { title?: string }; paths?: Record<string, Record<string, unknown>> };
-    if (!spec.paths) return null;
-    const ops = Object.entries(spec.paths).flatMap(([path, item]) => Object.keys(item ?? {}).filter((m) => METHODS.includes(m.toLowerCase())).map((m) => ({ method: m.toUpperCase(), path })));
-    return { title: spec.info?.title ?? "Imported API", ops };
-  } catch {
-    // YAML: walk `paths:` block by indentation
-    const lines = text.split(/\r?\n/);
-    const title = lines.map((l) => l.match(/^\s*title:\s*["']?(.+?)["']?\s*$/)).find(Boolean)?.[1] ?? "Imported API";
-    const ops: Operation[] = [];
-    let inPaths = false;
-    let current = "";
-    for (const l of lines) {
-      if (/^paths:\s*$/.test(l)) {
-        inPaths = true;
-        continue;
-      }
-      if (inPaths && /^\S/.test(l)) inPaths = false;
-      if (!inPaths) continue;
-      const p = l.match(/^ {2}(['"]?\/[^:]*['"]?):\s*$/);
-      if (p) current = p[1].replace(/['"]/g, "");
-      const m = l.match(/^ {4}(get|post|put|patch|delete):\s*$/i);
-      if (m && current) ops.push({ method: m[1].toUpperCase(), path: current });
-    }
-    return ops.length ? { title, ops } : null;
-  }
-}
-
-const sampleOps: Operation[] = [
-  { method: "GET", path: "/orders" },
-  { method: "GET", path: "/orders/{id}" },
-  { method: "POST", path: "/orders/{id}/cancel" },
-  { method: "GET", path: "/inventory/{sku}" },
-  { method: "PATCH", path: "/inventory/{sku}" },
-  { method: "GET", path: "/customers/{id}" },
-];
-
 export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const add = useApp((s) => s.addMcpServer);
   const [mode, setMode] = useState<"url" | "file">("url");
@@ -615,24 +549,42 @@ export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onO
   const [result, setResult] = useState<{ title: string; ops: Operation[] } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   // Live mode: the server parses the spec and stores it with the API's credentials.
-  const [specText, setSpecText] = useState("");
+  const request = useRef(0);
+  const [source, setSource] = useState<{ spec?: string; specUrl?: string; digest: string } | null>(null);
   const [baseUrl, setBaseUrl] = useState("");
   const [authType, setAuthType] = useState<string>("none");
   const [authName, setAuthName] = useState("");
   const [secret, setSecret] = useState("");
   const [error, setError] = useState("");
   const [importing, setImporting] = useState(false);
-  const livePreview = async (body: { spec?: string; specUrl?: string }) => {
+  const invalidate = () => {
+    request.current++;
+    setSource(null);
+    setResult(null);
+    setBaseUrl("");
+    setAuthName("");
+    setAuthType("none");
+    setSecret("");
+    setState("idle");
+  };
+  const livePreview = async (file?: File) => {
+    invalidate();
+    const id = request.current;
     setState("loading");
     setError("");
     try {
+      const body = file ? { spec: await file.text() } : { specUrl: url.trim() };
+      if (id !== request.current) return;
       const p = await previewSpec(body);
+      if (id !== request.current) return;
+      setSource({ ...body, digest: p.digest });
       setResult({ title: p.title, ops: p.operations.map((o) => ({ method: o.method, path: o.path })) as Operation[] });
       setBaseUrl(p.baseUrl ?? "");
       setAuthType(p.auth.type);
       setAuthName(p.auth.name ?? "");
       setState(p.operations.length ? "parsed" : "error");
     } catch (e) {
+      if (id !== request.current) return;
       setError((e as Error).message);
       setState("error");
     }
@@ -641,35 +593,13 @@ export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onO
   const reset = () => {
     setUrl("");
     setFileName("");
-    setState("idle");
-    setResult(null);
+    invalidate();
   };
 
-  const fetchUrl = async () => {
-    if (isLive()) return livePreview({ specUrl: url.trim() });
-    setState("loading");
-    await sleep(1100);
-    const host = url.replace(/^https?:\/\//, "").split("/")[0];
-    setResult({ title: `${host.split(".").slice(-2, -1)[0] ?? "Custom"} API`.replace(/^./, (c) => c.toUpperCase()), ops: sampleOps });
-    setState("parsed");
-  };
-
-  const onFile = async (f: File) => {
-    setFileName(f.name);
-    setState("loading");
-    const text = await f.text();
-    if (isLive()) {
-      setSpecText(text);
-      return livePreview({ spec: text });
-    }
-    const parsed = parseSpec(text);
-    if (parsed && parsed.ops.length) {
-      setResult(parsed);
-      setState("parsed");
-    } else {
-      setResult(null);
-      setState("error");
-    }
+  const fetchUrl = () => livePreview();
+  const onFile = (file: File) => {
+    setFileName(file.name);
+    return livePreview(file);
   };
 
   return (
@@ -687,7 +617,7 @@ export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onO
         <DialogDescription className="mt-1">
           Turn any internal REST API into tools Medha can call. Each operation becomes one action you can use in chat and in Workflow steps.
         </DialogDescription>
-        <div className="mt-5">
+        <fieldset disabled={importing} className="mt-5">
           <Segmented
             value={mode}
             onChange={(m) => {
@@ -699,11 +629,11 @@ export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onO
               { value: "file", label: "Upload file" },
             ]}
           />
-        </div>
+        </fieldset>
         <div className="mt-4">
           {mode === "url" ? (
             <div className="flex gap-2">
-              <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.example.com/openapi.json" />
+              <Input value={url} onChange={(e) => { invalidate(); setUrl(e.target.value); }} placeholder="https://api.example.com/openapi.json" />
               <Button variant="outline" onClick={fetchUrl} disabled={!validUrl(url) || state === "loading"}>
                 {state === "loading" ? <Loader2 className="animate-spin" /> : "Fetch"}
               </Button>
@@ -729,7 +659,7 @@ export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onO
           )}
         </div>
         {state === "error" && <p className="mt-3 rounded-xl bg-danger-soft px-3 py-2.5 text-[13px] text-danger">{error || "No operations found. Make sure the file is an OpenAPI 3 / Swagger 2 spec with a `paths` section."}</p>}
-        {isLive() && state === "parsed" && (
+        {(state === "parsed") && (
           <div className="mt-4 grid gap-3">
             <div className="grid gap-1.5">
               <Label htmlFor="api-base">Base URL</Label>
@@ -782,18 +712,17 @@ export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onO
           </div>
         )}
         <div className="mt-6 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" onClick={() => { reset(); onOpenChange(false); }}>
             Cancel
           </Button>
           <Button
             disabled={state !== "parsed" || !result || importing}
             onClick={async () => {
-              if (!result) return;
-              if (isLive()) {
+              if (!result || !source || importing) return;
+              {
                 setImporting(true);
                 try {
-                  const api = await importSpec({ ...(mode === "url" ? { specUrl: url.trim() } : { spec: specText }), baseUrl: baseUrl.trim() || undefined, authType, authName: authName.trim() || undefined, secret: secret || undefined });
-                  void loadCatalog(true);
+                  const api = await importSpec({ ...source, baseUrl: baseUrl.trim() || undefined, authType, authName: authName.trim() || undefined, secret: secret || undefined });
                   toast.success(`${api.name} imported — ${api.operations.length} actions available as api.${api.slug}.*`);
                   reset();
                   setSecret("");
@@ -805,11 +734,6 @@ export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onO
                 }
                 return;
               }
-              add({ name: `${result.title} (OpenAPI)`, url: mode === "url" ? url.trim() : `file://${fileName}`, auth: "bearer", tools: result.ops.length, status: "healthy" });
-              if (useApp.getState().settings["integrations.mcpReview"] !== false) toast.success(`${result.title} sent for admin review — ${result.ops.length} actions switch on once approved`);
-              else toast.success(`${result.title} imported — ${result.ops.length} actions available`);
-              reset();
-              onOpenChange(false);
             }}
           >
             Import {result ? `${result.ops.length} actions` : ""}
@@ -817,5 +741,28 @@ export function ImportOpenApiDialog({ open, onOpenChange }: { open: boolean; onO
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const URL_RE = /(https:\/\/[^\s]+[^\s.,)])/g;
+
+/** A provider's setup link in a connection's status, e.g. Google's "enable this API" page. */
+export function setupLink(detail: string | null | undefined) {
+  return /https:\/\/console\.(?:developers|cloud)\.google\.com\/[^\s]+[^\s.,)]/.exec(detail ?? "")?.[0] ?? null;
+}
+
+function LinkedText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(URL_RE).map((part, i) =>
+        i % 2 ? (
+          <a key={i} href={part} target="_blank" rel="noreferrer" className="break-all text-primary underline underline-offset-2">
+            {part.replace(/^https:\/\//, "").slice(0, 48)}…
+          </a>
+        ) : (
+          part
+        ),
+      )}
+    </>
   );
 }

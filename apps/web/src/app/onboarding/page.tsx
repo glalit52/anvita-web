@@ -1,16 +1,16 @@
 "use client";
 import { tourDone } from "@/components/shell/product-tour";
 import { useState } from "react";
+import { workspaceReturnPath } from "@/lib/return-path";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, Globe, Loader2, Lock, Sparkles } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { AppLogo } from "@/components/brand/app-logo";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
 import { isLive } from "@/lib/api";
 import { ConnectDialog } from "@/components/integrations/dialogs";
-import { appById } from "@/lib/mock/apps";
+import { appById } from "@/lib/apps";
 import { cn, sleep } from "@/lib/utils";
 import { useApp, useSetting } from "@/lib/store";
 
@@ -20,32 +20,28 @@ const homeChannels = [
   { id: "slack", label: "Slack", desc: "Add Medha to your Slack workspace" },
   { id: "whatsapp", label: "WhatsApp", desc: "Message Medha like a teammate" },
   { id: "teams", label: "Microsoft Teams", desc: "Chat and channels in Teams" },
-  { id: "web", label: "Web only", desc: "Use the Anvita app for now" },
+  { id: "web", label: "Web only", desc: "Use the Medha app for now" },
 ];
 const suggestedApps = ["gmail", "gdrive", "hubspot", "shopify", "tally", "metaads", "zendesk", "razorpay"];
 
-const LEARN_SOURCES = ["#general, #finance, #support (last 90 days)", "Google Drive › Policies & SOPs", "HubSpot pipeline stages and owners"];
-
-const steps = ["Workspace", "About you", "Home channel", "Connect apps", "Learn", "Ready"];
+const steps = ["Workspace", "About you", "Home channel", "Connect apps"];
 
 export default function OnboardingPage() {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [role, setRole] = useState(roles[0]);
-  const [picked, setPicked] = useState<string[]>(["Weekly business reports", "GST & accounting work"]);
+  const [picked, setPicked] = useState<string[]>([]);
   const [channel, setChannel] = useState("slack");
-  const [connected, setConnected] = useState<string[]>([]);
-  const [connecting, setConnecting] = useState<string | null>(null);
-  const [learn, setLearn] = useState<"idle" | "running" | "done">("idle");
-  const [company, setCompany] = useSetting("workspace.name", useApp.getState().workspaceInfo.name || "Kesar Foods");
-  const [region, setRegion] = useSetting("workspace.region", "India (Mumbai)");
+  // Fall back to the live workspace (named at sign-up) once it has loaded.
+  const workspaceName = useApp((s) => s.workspaceInfo.name);
+  const workspaceRegion = useApp((s) => s.workspaceInfo.region);
+  const [company, setCompany] = useSetting("workspace.name", workspaceName || "");
+  const [region, setRegion] = useSetting("workspace.region", workspaceRegion || "India (Mumbai)");
   const [, setHomeChannel] = useSetting("workspace.homeChannel", "slack");
   const [, setGoals] = useSetting("onboarding.goals", "");
-  const connectApp = useApp((s) => s.connectApp);
   const [dialogApp, setDialogApp] = useState<string | null>(null);
   const storeConnections = useApp((s) => s.connections);
   const updateProfile = useApp((s) => s.updateProfile);
-  const [sources, setSources] = useState<string[]>(LEARN_SOURCES);
 
   const next = () => {
     if (step === 1) {
@@ -56,27 +52,29 @@ export default function OnboardingPage() {
     setStep((s) => Math.min(s + 1, steps.length - 1));
   };
 
-  const runLearn = async () => {
-    setLearn("running");
-    await sleep(2600);
-    setLearn("done");
-  };
-
   return (
-    <div className="min-h-dvh bg-subtle">
-      <header className="flex items-center justify-between px-6 py-5">
+    <div className="relative min-h-dvh bg-background">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(55%_100%_at_50%_0%,rgba(0,102,255,0.10),transparent)]" />
+      <header className="relative flex items-center justify-between px-5 py-5 sm:px-8">
         <Logo />
-        <span className="text-[12.5px] text-muted-foreground">
+        <span className="rounded-full border border-border bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground shadow-sm">
           Step {step + 1} of {steps.length}
         </span>
       </header>
-      <div className="mx-auto max-w-2xl px-4 pb-16">
-        <Progress value={((step + 1) / steps.length) * 100} className="mb-8" />
-        <div className="rounded-3xl border border-border bg-card p-6 shadow-soft md:p-10">
+      <div className="relative mx-auto max-w-2xl px-4 pb-16">
+        <ol className="mb-6 grid grid-cols-4 gap-2" aria-label="Setup progress">
+          {steps.map((label, i) => (
+            <li key={label} className="grid gap-2">
+              <span className={`h-1.5 rounded-full transition-colors ${i <= step ? "bg-primary" : "bg-border"}`} />
+              <span className={`hidden text-[12px] font-medium sm:block ${i === step ? "text-foreground" : "text-muted-foreground"}`}>{label}</span>
+            </li>
+          ))}
+        </ol>
+        <div className="rounded-[22px] border border-border bg-card p-6 shadow-soft md:p-10">
           {step === 0 && (
             <div className="grid gap-5">
               <div>
-                <h1 className="text-[24px] font-semibold tracking-tight">Create your workspace</h1>
+                <h1 className="text-[24px] font-semibold tracking-tight">Workspace preferences</h1>
                 <p className="mt-1 text-muted-foreground">Everyone in your company shares one Medha — one memory, one set of Workers.</p>
               </div>
               <div className="grid gap-1.5">
@@ -91,7 +89,7 @@ export default function OnboardingPage() {
                   <option value="United States (Virginia)">🇺🇸 United States (Virginia)</option>
                 </Select>
                 <p className="flex items-center gap-1 text-[12px] text-muted-foreground">
-                  <Lock className="size-3" /> All data is stored and processed in this region. Can’t be changed later.
+                  <Lock className="size-3" /> Preferred region for your workspace.
                 </p>
               </div>
             </div>
@@ -151,16 +149,7 @@ export default function OnboardingPage() {
                 ))}
               </div>
               {channel === "whatsapp" && (
-                <div className="flex items-center gap-4 rounded-2xl border border-border bg-subtle p-4">
-                  <div className="grid size-24 shrink-0 grid-cols-6 gap-0.5 rounded-lg bg-white p-2">
-                    {Array.from({ length: 36 }).map((_, i) => (
-                      <span key={i} className={cn("rounded-[1px]", (i * 7 + (i % 5)) % 3 === 0 ? "bg-black" : "bg-transparent")} />
-                    ))}
-                  </div>
-                  <p className="text-[13px] text-muted-foreground">
-                    Scan to message <b className="text-foreground">Medha · +91 80 4718 0000</b> on WhatsApp. Your number is linked to this workspace after a one-time code.
-                  </p>
-                </div>
+                <p className="rounded-xl border border-border p-4 text-sm">After onboarding, open Integrations and connect WhatsApp Business with your Meta phone number ID and access token.</p>
               )}
             </div>
           )}
@@ -173,7 +162,7 @@ export default function OnboardingPage() {
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 {suggestedApps.map((a) => {
-                  const done = connected.includes(a) || storeConnections.some((c) => c.appId === a && c.status === "healthy");
+                  const done = storeConnections.some((c) => c.appId === a && c.status === "healthy");
                   return (
                     <div key={a} className="flex items-center gap-3 rounded-xl border border-border p-3">
                       <AppLogo appId={a} size={32} />
@@ -189,85 +178,17 @@ export default function OnboardingPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={connecting === a}
-                          onClick={async () => {
-                            // Live: the real connect flow (OAuth comes back here, API keys are verified).
-                            if (isLive()) return setDialogApp(a);
-                            setConnecting(a);
-                            await sleep(800);
-                            setConnected((c) => [...c, a]);
-                            connectApp(a, "workspace");
-                            setConnecting(null);
-                          }}
+                          onClick={() => setDialogApp(a)}
                         >
-                          {connecting === a ? <Loader2 className="animate-spin" /> : "Connect"}
+                          Connect
                         </Button>
                       )}
                     </div>
                   );
                 })}
               </div>
-              <p className="text-[12.5px] text-muted-foreground">{connected.length} connected · 3,000+ more in Integrations</p>
+              <p className="text-[12.5px] text-muted-foreground">{storeConnections.filter((c) => suggestedApps.includes(c.appId) && c.status === "healthy").length} connected</p>
               <ConnectDialog app={dialogApp ? (appById[dialogApp] ?? null) : null} onClose={() => setDialogApp(null)} returnTo="/onboarding" />
-            </div>
-          )}
-
-          {step === 4 && (
-            <div className="grid gap-5">
-              <div>
-                <h1 className="text-[24px] font-semibold tracking-tight">Let Medha learn how you work</h1>
-                <p className="mt-1 text-muted-foreground">Optional. Medha reads the sources you pick and builds workspace memory — glossary, people, processes. You can view or delete anything it learns.</p>
-              </div>
-              <div className="grid gap-2">
-                {["#general, #finance, #support (last 90 days)", "Google Drive › Policies & SOPs", "HubSpot pipeline stages and owners"].map((s) => (
-                  <label key={s} className="flex items-center gap-3 rounded-xl border border-border p-3 text-[13.5px]">
-                    <input type="checkbox" checked={sources.includes(s)} onChange={() => setSources(sources.includes(s) ? sources.filter((x) => x !== s) : [...sources, s])} className="size-4 accent-[var(--primary)]" /> {s}
-                  </label>
-                ))}
-              </div>
-              {learn === "idle" && (
-                <Button onClick={runLearn}>
-                  <Sparkles /> Start learning
-                </Button>
-              )}
-              {learn === "running" && (
-                <div className="flex items-center gap-2 rounded-xl bg-primary-soft p-4 text-[13.5px] text-primary-soft-foreground">
-                  <Loader2 className="size-4 animate-spin" /> Reading 2,140 messages and 18 documents…
-                </div>
-              )}
-              {learn === "done" && (
-                <div className="rounded-xl border border-success/30 bg-success-soft/50 p-4 text-[13.5px]">
-                  <p className="flex items-center gap-2 font-medium text-success">
-                    <Check className="size-4" /> Learned 46 facts, 12 people and 7 processes
-                  </p>
-                  <p className="mt-1 text-muted-foreground">e.g. “Refunds above ₹5,000 need Rahul’s approval” · “Fiscal year is April–March”</p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {step === 5 && (
-            <div className="grid gap-5">
-              <div>
-                <h1 className="text-[24px] font-semibold tracking-tight">Here are 5 things I can take off your plate 🎉</h1>
-                <p className="mt-1 text-muted-foreground">Based on what I learned. Pick one to try now — it usually takes under a minute.</p>
-              </div>
-              <div className="grid gap-2">
-                {[
-                  ["Weekly growth report from Meta, Google Ads and HubSpot", "~3 h/week"],
-                  ["Monthly GST reconciliation (Tally ↔ GSTR-2B)", "~4 h/month"],
-                  ["Answer “where is my order” in #support", "~6 h/week"],
-                  ["Chase overdue B2B invoices on WhatsApp", "₹18.4L overdue"],
-                  ["Daily RTO & delivery exceptions digest", "~2 h/week"],
-                ].map(([t, s], i) => (
-                  <button key={t} onClick={() => router.push(tourDone() ? "/home" : "/home?tour=1")} className="flex items-center gap-3 rounded-xl border border-border p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-primary-soft/30 cursor-pointer">
-                    <span className="flex size-7 items-center justify-center rounded-full bg-primary-soft text-[12px] font-semibold text-primary-soft-foreground">{i + 1}</span>
-                    <span className="flex-1 text-[13.5px] font-medium">{t}</span>
-                    <span className="text-[12px] text-success">{s}</span>
-                    <ArrowRight className="size-4 text-muted-foreground" />
-                  </button>
-                ))}
-              </div>
             </div>
           )}
 
@@ -282,13 +203,13 @@ export default function OnboardingPage() {
                     Skip
                   </Button>
                 )}
-                <Button onClick={next}>
+                <Button onClick={next} disabled={step === 0 && !String(company).trim()}>
                   Continue <ArrowRight />
                 </Button>
               </div>
             ) : (
-              <Button onClick={() => router.push(tourDone() ? "/home" : "/home?tour=1")}>
-                Go to Anvita <ArrowRight />
+              <Button onClick={() => router.push(workspaceReturnPath(new URLSearchParams(window.location.search).get("next")) ?? (tourDone() ? "/home" : "/home?tour=1"))}>
+                Go to Medha <ArrowRight />
               </Button>
             )}
           </div>

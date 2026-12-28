@@ -1,20 +1,21 @@
 "use client";
+import { WorkerIcon } from "@/components/ui/worker-icon";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { get, isLive } from "@/lib/api";
+import { useState } from "react";
+import { isLive } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Copy, ExternalLink, MoreHorizontal, Pause, Pin, PinOff, Play, Plus, Search, Sparkles, Trash2, Workflow } from "lucide-react";
 import { PageContainer } from "@/components/shell/app-shell";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
+import { CardGridSkeleton, LiveGate, useLiveStatus } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Segmented } from "@/components/ui/tabs";
 import { AppStack } from "@/components/brand/app-logo";
 import { InteractionBadge, WorkerStatusBadge } from "@/components/workers/meta";
-import { templates } from "@/lib/mock/workers";
 import { useApp } from "@/lib/store";
-import { TemplatesGrid } from "@/components/workers/templates-grid";
+import { TemplateCatalog, useTemplates } from "@/components/workers/templates-grid";
 import { Avatar } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown";
 import { confirm } from "@/components/ui/confirm";
@@ -83,13 +84,13 @@ function WorkerMenu({ w }: { w: Worker }) {
 export default function WorkersPage() {
   const router = useRouter();
   const [tab, setTab] = useState<"mine" | "templates">("mine");
-  const [templateCount, setTemplateCount] = useState(isLive() ? 0 : templates.length);
-  useEffect(() => {
-    if (isLive()) get<{ data: unknown[] }>("/templates").then((r) => setTemplateCount(r.data.length), () => {});
-  }, []);
+  const catalog = useTemplates();
+  const templateCount = catalog.list?.length;
   const [filter, setFilter] = useState<"all" | "live" | "draft">("all");
   const [q, setQ] = useState("");
   const workers = useApp((s) => s.workers);
+  const { ready } = useLiveStatus();
+  const n = (v: number) => (ready ? String(v) : "…");
   const counts = {
     all: workers.length,
     live: workers.filter((w) => w.status === "live" || w.status === "canary").length,
@@ -121,15 +122,15 @@ export default function WorkersPage() {
       />
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <Segmented value={tab} onChange={setTab} options={[{ value: "mine", label: `My Workers (${workers.length})` }, { value: "templates", label: templateCount ? `Templates (${templateCount})` : "Templates" }]} />
+        <Segmented value={tab} onChange={setTab} options={[{ value: "mine", label: `My Workers (${n(workers.length)})` }, { value: "templates", label: templateCount !== undefined ? `Templates (${templateCount})` : "Templates" }]} />
         {tab === "mine" && (
           <Segmented
             value={filter}
             onChange={setFilter}
             options={[
-              { value: "all", label: `All ${counts.all}` },
-              { value: "live", label: `Live ${counts.live}` },
-              { value: "draft", label: `Drafts & paused ${counts.draft}` },
+              { value: "all", label: `All ${n(counts.all)}` },
+              { value: "live", label: `Live ${n(counts.live)}` },
+              { value: "draft", label: `Drafts & paused ${n(counts.draft)}` },
             ]}
           />
         )}
@@ -142,7 +143,7 @@ export default function WorkersPage() {
       </div>
 
       {tab === "mine" ? (
-        <>
+        <LiveGate className="mt-6" fallback={<CardGridSkeleton className="mt-5 gap-4 md:grid-cols-2" />}>
           {list.length === 0 && workers.length > 0 && (
             <div className="mt-6">
               <EmptyState icon={<Search />} title="No Workers match" description="Try a different search or filter." />
@@ -164,9 +165,7 @@ export default function WorkersPage() {
                 className="group flex cursor-pointer flex-col rounded-2xl border border-border bg-card p-5 shadow-soft transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-pop"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <span className="flex size-11 items-center justify-center rounded-xl text-[22px]" style={{ background: w.color + "1f" }}>
-                    {w.emoji}
-                  </span>
+                  <WorkerIcon emoji={w.emoji} color={w.color} size={44} />
                   <div className="flex flex-wrap items-center justify-end gap-1.5">
                     {w.pinned && <Pin className="size-3.5 text-primary" aria-label="Pinned" />}
                     <WorkerStatusBadge status={w.status} />
@@ -208,9 +207,9 @@ export default function WorkersPage() {
               <p className="max-w-56 text-[12.5px]">From a template, a description, or one of your successful chats.</p>
             </Link>
           </div>
-        </>
+        </LiveGate>
       ) : (
-        <TemplatesGrid />
+        <TemplateCatalog {...catalog} />
       )}
     </PageContainer>
   );

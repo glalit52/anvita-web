@@ -11,5 +11,5 @@ export function useHydrated() {
     setHydrated(useApp.persist.hasHydrated());
     return useApp.persist.onFinishHydration(() => setHydrated(true));
   }, []);
-  return hydrated && (!isLive() || liveReady);
+  return hydrated && ((liveReady));
 }

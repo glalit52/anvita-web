@@ -1,9 +1,8 @@
 "use client";
-import { ChannelIcon } from "@/components/chat/channel-icon";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Check, Globe, Loader2, Pencil, Share2, Users, X } from "lucide-react";
+import { Check, Globe, PanelLeft, Pencil, Share2, Users, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Avatar } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
@@ -11,15 +10,20 @@ import { ThreadMenu, copyThreadLink } from "@/components/chat/thread-actions";
 import { useHydrated } from "@/components/workers/use-hydrated";
 import { useApp } from "@/lib/store";
 import { runAgent } from "@/lib/simulate";
-import { isLive } from "@/lib/api";
+import { toast } from "sonner";
+import { get, post, isLive } from "@/lib/api";
 import { loadThread } from "@/lib/backend";
 import { Message, useChatUI } from "@/components/chat/message";
 import { Composer } from "@/components/chat/composer";
 import { ArtifactPanel } from "@/components/chat/artifact-panel";
+import { PREVIEW_DEFAULT_RATIO, PREVIEW_MIN, clamp, toggleHistory, useChatLayout } from "@/components/chat/layout-store";
+import { ResizeHandle } from "@/components/chat/resize-handle";
+import { Tooltip } from "@/components/ui/tooltip";
 import { AppLogo } from "@/components/brand/app-logo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/misc";
+import { LoadError, ThreadSkeleton, useLiveStatus } from "@/components/ui/skeleton";
 
 export default function ThreadPage() {
   const { id } = useParams<{ id: string }>();
@@ -31,6 +35,43 @@ export default function ThreadPage() {
   const me = useApp((s) => s.profile.name);
   const members = useApp((s) => s.members);
   const hydrated = useHydrated();
+  // Preview pane width: the saved drag width, else a share of the chat area; never so wide the chat can't be read.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const savedPreview = useChatLayout((s) => s.previewWidth);
+  const setPreviewWidth = useChatLayout((s) => s.setPreviewWidth);
+  const [rowWidth, setRowWidth] = useState(0);
+  const previewFrom = useRef(0);
+  useEffect(() => {
+    const el = rowRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setRowWidth(e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [artifact]);
+  const previewMax = Math.max(PREVIEW_MIN, rowWidth - 380);
+  const previewWidth = clamp(hydrated && savedPreview ? savedPreview : Math.min(rowWidth * PREVIEW_DEFAULT_RATIO || 560, 760), PREVIEW_MIN, previewMax);
+  type ActiveRun = { id: string; workerId: string | null; pausedByUser: boolean };
+  const [activeRun, setActiveRun] = useState<ActiveRun | null>(null);
+  useEffect(() => {
+    setActiveRun(null);
+    if (!thread || thread.status === "done") return;
+    let active = true;
+    get<{ data: ActiveRun[] }>(`/runs?threadId=${encodeURIComponent(id)}&status=queued,running,waiting,waiting_auth,waiting_approval&limit=1`)
+      .then(result => { if (active) setActiveRun(result.data[0] ?? null); })
+      .catch(error => { if (active) toast.error(error.message); });
+    return () => { active = false; };
+  }, [id, thread?.status]);
+  async function controlRun(action: "pause" | "cancel") {
+    if (!activeRun) return;
+    setStopping(true);
+    try {
+      const result = await post<ActiveRun>(`/runs/${activeRun.id}/${action}`, action === "pause" ? { paused: !activeRun.pausedByUser } : {});
+      setActiveRun(action === "cancel" ? null : result);
+      await loadThread(id);
+    } catch (err) { toast.error((err as Error).message); }
+    finally { setStopping(false); }
+  }
+  const [stopping, setStopping] = useState(false);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState("");
   const lastMsg = thread?.messages.at(-1);
@@ -44,15 +85,25 @@ export default function ThreadPage() {
 
   // Live mode: the thread list has no messages; fetch this conversation's history.
   const liveReady = useApp((s) => s.liveReady);
+  const { error: loadError, retry } = useLiveStatus();
+  const [history, setHistory] = useState<{ id: string; status: "loaded" | "failed" } | null>(null);
   useEffect(() => {
-    if (isLive() && liveReady) void loadThread(id);
+    let active = true;
+    setHistory(null);
+    if (liveReady) void loadThread(id).then(
+      ok => { if (active) setHistory({ id, status: ok ? "loaded" : "failed" }); },
+      () => { if (active) setHistory({ id, status: "failed" }); },
+    );
+    return () => { active = false; };
   }, [id, liveReady]);
 
   if (!thread && !hydrated)
-    return (
-      <div className="flex h-full items-center justify-center text-muted-foreground">
-        <Loader2 className="size-5 animate-spin" />
+    return loadError ? (
+      <div className="p-10">
+        <LoadError message={loadError} onRetry={retry} />
       </div>
+    ) : (
+      <ThreadSkeleton />
     );
 
   if (!thread)
@@ -65,10 +116,15 @@ export default function ThreadPage() {
   const running = thread.status === "running";
 
   return (
-    <div className="flex h-full">
+    <div ref={rowRef} className="flex h-full">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center gap-3 border-b border-border px-4 py-2.5 md:px-6">
-          <ChannelIcon channel={thread.channel} size={20} />
+          <Tooltip content="Chat history" side="bottom">
+            <Button variant="ghost" size="icon-sm" aria-label="Toggle chat history" className="-ml-1.5" onClick={toggleHistory}>
+              <PanelLeft />
+            </Button>
+          </Tooltip>
+          {thread.channel === "web" ? <Globe className="size-4 text-muted-foreground" /> : <AppLogo appId={thread.channel} size={20} />}
           <div className="min-w-0 flex-1">
             {editing ? (
               <form
@@ -104,6 +160,13 @@ export default function ThreadPage() {
           </div>
           {thread.status === "waiting" && <Badge variant="saffron" className="hidden sm:inline-flex">Waiting on you</Badge>}
           {running && <Badge variant="info">Running</Badge>}
+          {activeRun && (running || thread.status === "waiting") && <>
+            {!activeRun.workerId && <Button size="sm" variant="outline" disabled={stopping} onClick={() => controlRun("pause")}>
+              {activeRun.pausedByUser ? "Resume" : "Pause"}
+            </Button>}
+            <Button size="sm" variant="outline" disabled={stopping} onClick={() => controlRun("cancel")}>Stop run</Button>
+          </>}
+          <Button variant="outline" size="sm" asChild><Link href={`/jobs?thread=${encodeURIComponent(thread.id)}`}>Track job</Link></Button>
           <Button variant="ghost" size="icon-sm" aria-label="Share" onClick={() => copyThreadLink(thread.id)}>
             <Share2 />
           </Button>
@@ -145,8 +208,23 @@ export default function ThreadPage() {
         </div>
         <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-thin">
           <div className="mx-auto flex max-w-3xl flex-col gap-7 px-4 py-6 md:px-6">
-            {thread.messages.length === 0 && (
-              <p className="py-20 text-center text-[13px] text-muted-foreground">This is an archived demo chat. Ask something below to continue.</p>
+            {/* Messages come with the thread fetch; until then show the transcript's shape. */}
+            {history?.id !== id && thread.messages.length === 0 && <ThreadSkeleton className="px-0 py-0" />}
+            {history?.id === id && history.status === "failed" && thread.messages.length === 0 && (
+              <LoadError
+                compact
+                message="The conversation history didn't load."
+                onRetry={() => {
+                  setHistory(null);
+                  void loadThread(id).then(
+                    (ok) => setHistory({ id, status: ok ? "loaded" : "failed" }),
+                    () => setHistory({ id, status: "failed" }),
+                  );
+                }}
+              />
+            )}
+            {history?.id === id && history.status === "loaded" && thread.messages.length === 0 && (
+              <p className="py-20 text-center text-[13px] text-muted-foreground">Send a message to continue this conversation.</p>
             )}
             {thread.messages.map((m) => (
               <Message key={m.id} message={m} threadId={thread.id} onSuggestion={(s) => runAgent(thread.id, s)} />
@@ -159,9 +237,28 @@ export default function ThreadPage() {
         </div>
       </div>
       {artifact && (
-        <div className="fixed inset-0 z-40 md:static md:z-auto md:w-[46%] md:max-w-[680px] md:shrink-0 md:border-l md:border-border">
-          <ArtifactPanel artifact={artifact} onClose={() => openArtifact(null)} />
-        </div>
+        <>
+          <ResizeHandle
+            className="hidden md:block"
+            label="Resize preview"
+            value={previewWidth}
+            min={PREVIEW_MIN}
+            max={previewMax}
+            onStart={() => (previewFrom.current = previewWidth)}
+            // The handle sits on the preview's left edge: dragging left widens it.
+            onResize={(dx) => setPreviewWidth(clamp(previewFrom.current - dx, PREVIEW_MIN, previewMax))}
+            onStep={(dx) => setPreviewWidth(clamp(previewWidth - dx, PREVIEW_MIN, previewMax))}
+            onReset={() => setPreviewWidth(null)}
+          />
+          <div style={{ "--preview-w": `${previewWidth}px` } as React.CSSProperties} className="fixed inset-0 z-40 md:static md:z-auto md:w-[var(--preview-w)] md:shrink-0 md:border-l md:border-border">
+            <ArtifactPanel
+              artifact={artifact}
+              onClose={() => openArtifact(null)}
+              expanded={previewWidth >= previewMax - 1}
+              onToggleExpand={() => setPreviewWidth(previewWidth >= previewMax - 1 ? null : previewMax)}
+            />
+          </div>
+        </>
       )}
     </div>
   );

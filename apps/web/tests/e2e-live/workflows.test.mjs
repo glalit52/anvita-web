@@ -189,3 +189,43 @@ test("workflows: a Wait step is configured in the Studio and parks the run", asy
   assert.match(r.trace.nodes.find((n) => n.id === "w1").detail, /Waiting until/);
   assert.deepEqual(errors, []);
 });
+
+test("worker runs: filter blocked executions by worker ID and download their summary", async (t) => {
+  const session = await signup();
+  const definition = {
+    from: "blank", name: "Review requests", interaction: "api",
+    nodes: [
+      { id: "t", kind: "trigger", title: "Request", x: 0, y: 0 },
+      { id: "a", kind: "approval", title: "Owner review", x: 0, y: 100, config: { approvers: "Role: Owner" } },
+      { id: "e", kind: "end", title: "Finish", x: 0, y: 200 },
+    ],
+    edges: [{ id: "ta", source: "t", target: "a" }, { id: "ae", source: "a", target: "e" }],
+  };
+  async function start() {
+    const worker = await apiCall(session, "POST", "/workers", definition);
+    assert.ok(worker.id);
+    const run = await apiCall(session, "POST", `/workers/${worker.id}/runs`, { test: true });
+    assert.ok(run.id);
+    return { worker, run };
+  }
+  const first = await start();
+  const second = await start();
+  const { page, go } = await open(t, session);
+  await go(`/workers/${first.worker.id}?tab=runs`);
+  await page.getByRole("button", { name: "Needs approval" }).click();
+  await page.getByRole("button", { name: first.run.id }).click();
+  assert.equal(await page.getByRole("button", { name: second.run.id }).count(), 0);
+  const dialog = page.getByRole("dialog");
+  assert.equal(await dialog.getByRole("link", { name: "Review approvals" }).getAttribute("href"), "/approvals");
+  const pending = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download run summary" }).click();
+  const download = await pending;
+  const summary = JSON.parse(readFileSync(await download.path(), "utf8"));
+  assert.equal(summary.workerId, first.worker.id);
+  assert.equal(summary.runId, first.run.id);
+  assert.equal(summary.status, "waiting_approval");
+  assert.ok(summary.steps.some(step => step.title === "Owner review"));
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Needs connection" }).click();
+  await page.getByText("No matching runs").waitFor();
+});

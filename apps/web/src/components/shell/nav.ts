@@ -1,5 +1,6 @@
 import type { TKey } from "@/lib/i18n";
 import {
+  BriefcaseBusiness,
   BookOpen,
   Brain,
   ChartColumn,
@@ -10,7 +11,6 @@ import {
   Plug,
   Settings,
   Store,
-  Target,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -26,7 +26,7 @@ export interface NavItem {
 export const mainNav: NavItem[] = [
   { href: "/home", tkey: "nav.home", label: "Home", icon: House },
   { href: "/chat", tkey: "nav.ask", label: "Ask Medha", icon: MessageSquare },
-  { href: "/jobs", tkey: "nav.jobs", label: "Jobs", icon: Target },
+  { href: "/jobs", tkey: "nav.jobs", label: "Jobs", icon: BriefcaseBusiness },
   { href: "/workers", tkey: "nav.workers", label: "AI Workers", icon: Workflow },
   { href: "/approvals", tkey: "nav.approvals", label: "Approvals", icon: CheckCheck, badge: "approvals" },
   { href: "/inbox", tkey: "nav.inbox", label: "Handoff inbox", icon: Headset, badge: "inbox" },

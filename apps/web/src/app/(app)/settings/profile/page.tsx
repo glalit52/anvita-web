@@ -10,20 +10,21 @@ import { Avatar } from "@/components/ui/avatar";
 import { confirm } from "@/components/ui/confirm";
 import { SectionHeader, SettingRow } from "@/components/settings-section";
 import { TwoStepCard } from "@/components/settings/two-step";
+import { ChangePasswordCard } from "@/components/settings/change-password";
+import { DeleteAccountCard } from "@/components/settings/delete-account";
 import { NotifyChannels } from "@/components/settings/notify-channels";
 import { isLive } from "@/lib/api";
 import { Suspense } from "react";
 import { Field } from "@/components/settings/field";
-import { useJobs } from "@/lib/jobs";
-import { useCompliance } from "@/lib/compliance";
 import { useApp } from "@/lib/store";
 import type { Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { LoadError, Loading, Skeleton, useLiveStatus } from "@/components/ui/skeleton";
 
 export default function ProfilePage() {
   const profile = useApp((s) => s.profile);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const updateProfile = useApp((s) => s.updateProfile);
-  const resetDemo = useApp((s) => s.resetDemo);
   const [name, setName] = useState(profile.name);
   const [title, setTitle] = useState(profile.title);
 
@@ -41,6 +42,29 @@ export default function ProfilePage() {
   return (
     <>
       <SectionHeader title="Profile" description="How you appear to teammates and how Medha reaches you." />
+      {!ready ? (
+        loadError ? (
+          <LoadError message={loadError} onRetry={retry} />
+        ) : (
+          <Card className="p-5">
+            <Loading className="flex items-center gap-4" label="Loading your profile…">
+              <Skeleton className="size-14 rounded-full" />
+              <div className="flex-1">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="mt-2 h-3.5 w-56 max-w-full" />
+              </div>
+            </Loading>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2" aria-hidden>
+              {[0, 1, 2].map((i) => (
+                <div key={i}>
+                  <Skeleton className="h-3 w-20" />
+                  <Skeleton className="mt-2 h-9 w-full rounded-lg" />
+                </div>
+              ))}
+            </div>
+          </Card>
+        )
+      ) : (
       <Card className="p-5">
         <div className="flex items-center gap-4">
           <Avatar name={name || profile.name} size={56} />
@@ -79,6 +103,7 @@ export default function ProfilePage() {
           </div>
         </form>
       </Card>
+      )}
 
       <h3 className="mb-3 mt-8 text-[15px] font-semibold">Preferences</h3>
       <Card>
@@ -122,36 +147,19 @@ export default function ProfilePage() {
         </SettingRow>
       </Card>
 
-      {isLive() && <NotifyChannels />}
+      {(<NotifyChannels />)}
 
-      {isLive() && (
+      <ChangePasswordCard />
+
+      {((
         <Suspense>
           <TwoStepCard />
         </Suspense>
-      )}
+      ))}
 
-      {!isLive() && (
-      <>
-      <h3 className="mb-3 mt-8 text-[15px] font-semibold text-danger">Demo data</h3>
-      <Card className="border-danger/40">
-        <SettingRow title="Reset demo workspace" description="Restore all chats, Workers, approvals, settings and connections to the original sample data. Everything you created in this browser is removed.">
-          <Button
-            variant="danger"
-            onClick={async () => {
-              if (await confirm({ title: "Reset all demo data?", description: "This removes everything you created or changed in this browser.", confirmLabel: "Reset", danger: true })) {
-                resetDemo();
-                useJobs.getState().reset();
-                useCompliance.getState().reset();
-                toast.success("Demo data restored");
-              }
-            }}
-          >
-            <RotateCcw /> Reset
-          </Button>
-        </SettingRow>
-      </Card>
-      </>
-      )}
+      <DeleteAccountCard />
+
+
     </>
   );
 }

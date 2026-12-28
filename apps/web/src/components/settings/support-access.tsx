@@ -14,17 +14,20 @@ interface Grant { id: string; staffName: string; reason: string; hours: number; 
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—");
 
-/** Whether and how Anvita support may look inside this workspace (always read-only, always audited). */
+/** Whether and how Medha support may look inside this workspace (always read-only, always audited). */
 export function SupportAccess() {
   const settings = useApp((s) => s.settings);
   const role = useApp((s) => s.workspaceInfo.role);
   const [policy, setPolicy] = useState(String(settings["support.access"] ?? "ask"));
+  const [savingPolicy, setSavingPolicy] = useState(false);
   const [grants, setGrants] = useState<Grant[] | null>(null);
   const reload = () => get<{ data: Grant[] }>("/workspace/support-access").then((r) => setGrants(r.data), () => setGrants([]));
   useEffect(() => void reload(), []);
 
   const savePolicy = async (v: string) => {
+    if (savingPolicy) return;
     const prev = policy;
+    setSavingPolicy(true);
     setPolicy(v);
     try {
       const next = await patch<Record<string, string | number | boolean>>("/workspace/settings", { "support.access": v });
@@ -33,6 +36,8 @@ export function SupportAccess() {
     } catch (e) {
       setPolicy(prev);
       toast.error((e as Error).message);
+    } finally {
+      setSavingPolicy(false);
     }
   };
   const act = async (g: Grant, action: "approve" | "deny" | "revoke") => {
@@ -51,8 +56,8 @@ export function SupportAccess() {
         <LifeBuoy className="size-4 text-muted-foreground" />
         <p className="text-[14px] font-semibold">Support access</p>
       </div>
-      <SettingRow title="When Anvita support needs to look inside this workspace" description="Support sessions are read-only, expire on their own and are recorded in your audit log.">
-        <Select aria-label="Support access policy" value={policy} onChange={(e) => void savePolicy(e.target.value)} className="w-56">
+      <SettingRow title="When Medha support needs to look inside this workspace" description="Support sessions are read-only, expire on their own and are recorded in your audit log.">
+        <Select aria-label="Support access policy" disabled={savingPolicy} value={policy} onChange={(e) => void savePolicy(e.target.value)} className="w-56">
           <option value="ask">Ask an owner every time</option>
           <option value="always">Allow without asking</option>
           <option value="never">Never allow</option>

@@ -82,7 +82,7 @@ export interface Artifact {
 
 export type ChatBlock =
   | { type: "text"; text: string }
-  | { type: "plan"; steps: string[]; estimate: number; actual?: number; model?: string }
+  | { type: "plan"; steps: string[]; estimate: number; actual?: number }
   | { type: "steps"; steps: RunStep[] }
   | { type: "connect"; appId: string; status: "pending" | "connected" }
   | { type: "approval"; approvalId: string }
@@ -91,6 +91,16 @@ export type ChatBlock =
   | { type: "sources"; sources: { title: string; appId: string }[] }
   | { type: "suggestions"; items: string[] };
 
+export type FeedbackRating = "up" | "down";
+export type FeedbackReason = "inaccurate" | "not_helpful" | "incomplete" | "wrong_tool" | "too_slow" | "other";
+
+/** The signed-in person's own rating of an answer. */
+export interface MessageFeedback {
+  rating: FeedbackRating;
+  reason: FeedbackReason | null;
+  comment: string | null;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -98,12 +108,13 @@ export interface ChatMessage {
   time: string;
   blocks: ChatBlock[];
   streaming?: boolean;
+  feedback?: MessageFeedback;
 }
 
 export interface Thread {
   id: string;
   title: string;
-  channel: "web" | "slack" | "whatsapp" | "teams" | "email";
+  channel: "web" | "slack" | "whatsapp" | "teams";
   channelLabel?: string;
   updatedAt: string;
   pinned?: boolean;
@@ -115,6 +126,7 @@ export interface Thread {
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "expired";
 
 export interface Approval {
+  decisionNote?: string | null;
   id: string;
   title: string;
   action: string;
@@ -169,6 +181,8 @@ export interface WorkerEdge {
 export type InteractionType = "chat" | "queue" | "voice" | "api" | "document" | "scheduled";
 
 export interface Worker {
+  baselineVersion?: number | null;
+  rolloutPercent?: number;
   id: string;
   name: string;
   description: string;
@@ -225,7 +239,7 @@ export interface KnowledgeBase {
   id: string;
   name: string;
   description: string;
-  sources: { appId: string; label: string; docs: number; status: "synced" | "syncing" | "error"; lastSync: string }[];
+  sources: { appId: string; label: string; docs: number; status: "synced" | "syncing" | "error"; lastSync: string; stale?: boolean }[];
   docs: number;
   chunks: number;
   usedBy: string[];
@@ -275,6 +289,8 @@ export interface AuditEvent {
 }
 
 export interface InboxConversation {
+  assignee?: string | null;
+  waitingSince?: string;
   id: string;
   customer: string;
   phone: string;
@@ -334,10 +350,6 @@ export interface McpServer {
   status: "healthy" | "error";
   toolNames?: string[];
   lastError?: string | null;
-  /** Admin review gate: pending servers' tools aren't offered to Medha or Workers until approved. */
-  review?: "pending" | "approved" | "rejected";
-  requestedBy?: string;
-  reviewedBy?: string;
 }
 
 export interface Profile {

@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { confirm } from "@/components/ui/confirm";
 import { SettingRow } from "@/components/settings-section";
 import { del, get, post, put } from "@/lib/api";
+import { FormSkeleton, LoadError } from "@/components/ui/skeleton";
 
 interface SsoSettings {
   enabled: boolean;
@@ -59,9 +60,12 @@ export function EnterpriseSso() {
     setS(x);
     setForm((f) => ({ ...f, entryPoint: x.entryPoint ?? "", idpIssuer: x.idpIssuer ?? "", domains: x.domains.join(", "), defaultRole: x.defaultRole, allowJit: x.allowJit, idpCert: "" }));
   };
-  useEffect(() => {
-    get<SsoSettings>("/workspace/sso").then(apply, (e) => toast.error((e as Error).message));
-  }, []);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const fetchSso = () => {
+    setLoadError(null);
+    get<SsoSettings>("/workspace/sso").then(apply, (e) => setLoadError((e as Error).message));
+  };
+  useEffect(fetchSso, []);
 
   const save = async (patch: Record<string, unknown>, ok: string) => {
     setBusy(true);
@@ -76,9 +80,11 @@ export function EnterpriseSso() {
   };
 
   if (!s)
-    return (
-      <Card className="flex items-center gap-2 p-5 text-[13px] text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> Loading single sign-on settings…
+    return loadError ? (
+      <LoadError compact message={loadError} onRetry={fetchSso} />
+    ) : (
+      <Card className="p-5">
+        <FormSkeleton rows={3} />
       </Card>
     );
 

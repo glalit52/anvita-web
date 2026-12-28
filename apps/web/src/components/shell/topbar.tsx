@@ -12,6 +12,7 @@ import { Progress } from "@/components/ui/progress";
 import { useApp } from "@/lib/store";
 import { formatCredits } from "@/lib/utils";
 import { AppLogo } from "@/components/brand/app-logo";
+import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 
 export function Topbar({ onMenu }: { onMenu: () => void }) {
   const workspace = useApp((s) => s.workspaceInfo);
@@ -25,10 +26,11 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
   const updateProfile = useApp((s) => s.updateProfile);
   const t = useT();
   const unread = notifications.filter((n) => !n.read).length;
-  const pct = (creditsUsed / creditsTotal) * 100;
+  const pct = creditsTotal ? (creditsUsed / creditsTotal) * 100 : 0;
+  const ready = useApp((s) => s.liveReady);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background/85 px-3 backdrop-blur md:px-5">
+    <header className="z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/80 px-3 backdrop-blur-md md:px-5">
       <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={onMenu} aria-label="Open menu">
         <Menu />
       </Button>
@@ -50,7 +52,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
           <PopoverTrigger asChild>
             <button className="hidden h-9 items-center gap-2 rounded-lg px-2.5 text-[13px] hover:bg-muted md:flex cursor-pointer">
               <Coins className="size-4 text-saffron" />
-              <span className="tabular-nums font-medium">{formatCredits(creditsTotal - creditsUsed)}</span>
+              {ready ? <span className="tabular-nums font-medium">{formatCredits(Math.max(0, creditsTotal - creditsUsed))}</span> : <Skeleton className="h-3.5 w-10" />}
               <span className="text-muted-foreground">{t("top.credits")}</span>
             </button>
           </PopoverTrigger>
@@ -97,6 +99,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
               </button>
             </div>
             <div className="max-h-96 overflow-y-auto p-1.5">
+              {!ready && <ListSkeleton rows={3} dense label="Loading notifications…" />}
               {notifications.slice(0, 6).map((n) => (
                 <Link key={n.id} href={n.href} onClick={() => markRead(n.id)} className="flex gap-3 rounded-lg p-2.5 hover:bg-muted">
                   <AppLogo appId={n.appId} size={28} />
@@ -117,7 +120,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button className="ml-1 rounded-full cursor-pointer" aria-label="Account menu">
-              <Avatar name={profile.name} size={30} />
+              {profile.name ? <Avatar name={profile.name} size={30} /> : <Skeleton className="size-[30px] rounded-full" />}
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-60">
@@ -159,9 +162,10 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
             </div>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-              <Link href="/login?signout=1">
+              {/* Full page load, so nothing from the signed-in session stays in the client router. */}
+              <a href="/login?signout=1">
                 <LogOut /> Sign out
-              </Link>
+              </a>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

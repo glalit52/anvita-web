@@ -14,9 +14,9 @@ import { SectionHeader } from "@/components/settings-section";
 import { Field } from "@/components/settings/field";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { ListSkeleton, SkeletonRows, useLiveStatus } from "@/components/ui/skeleton";
 
-/** The API this app talks to (live mode), or the hosted default shown in the demo. */
-const apiBase = () => (API_URL || "https://api.anvita.ai").replace(/\/$/, "");
+const apiBase = () => (API_URL || (typeof window === "undefined" ? "" : window.location.origin)).replace(/\/$/, "");
 
 const curl = (base: string) => `curl ${base}/v1/workers/<worker id>/runs \\
   -H "Authorization: Bearer $ANVITA_API_KEY" \\
@@ -57,7 +57,7 @@ function copy(text: string, what = "Copied") {
 function CodeBlock({ code }: { code: string }) {
   return (
     <div className="relative">
-      <pre className="overflow-x-auto rounded-xl bg-[#0f1020] p-4 font-mono text-[12px] leading-relaxed text-[#d6d7f5]">{code}</pre>
+      <pre className="overflow-x-auto rounded-xl bg-[#0a0d14] p-4 font-mono text-[12px] leading-relaxed text-slate-200">{code}</pre>
       <button onClick={() => copy(code)} className="absolute right-2 top-2 rounded-md p-1.5 text-[#9a9bd0] hover:bg-white/10 cursor-pointer" aria-label="Copy code">
         <Copy className="size-3.5" />
       </button>
@@ -143,7 +143,7 @@ function WebhookDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogTitle>Add webhook endpoint</DialogTitle>
-        <DialogDescription className="mt-1">Anvita POSTs signed JSON (HMAC-SHA256 in the X-Anvita-Signature header).</DialogDescription>
+        <DialogDescription className="mt-1">Medha POSTs signed JSON (HMAC-SHA256 in the Anvita-Signature header).</DialogDescription>
         <form
           className="mt-5 grid gap-4"
           onSubmit={(e) => {
@@ -184,6 +184,7 @@ function WebhookDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
 
 export default function DevelopersPage() {
   const keys = useApp((s) => s.apiKeys);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const revoke = useApp((s) => s.revokeApiKey);
   const webhooks = useApp((s) => s.webhooks);
   const removeWebhook = useApp((s) => s.removeWebhook);
@@ -214,6 +215,14 @@ export default function DevelopersPage() {
             </tr>
           </THead>
           <tbody>
+            {!ready && <SkeletonRows cols={6} rows={3} error={loadError} onRetry={retry} />}
+            {ready && keys.length === 0 && (
+              <tr>
+                <TD colSpan={6} className="py-8 text-center text-muted-foreground">
+                  No API keys yet. Create one to call Medha from code or an MCP client.
+                </TD>
+              </tr>
+            )}
             {keys.map((k) => (
               <TR key={k.id} className={cn(k.revoked && "opacity-55")}>
                 <TD className="font-medium">{k.name}</TD>
@@ -314,7 +323,8 @@ export default function DevelopersPage() {
           </Button>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
-          {webhooks.length === 0 && <p className="text-[13px] text-muted-foreground">No endpoints yet.</p>}
+          {!ready && !loadError && <ListSkeleton rows={2} avatar={false} label="Loading webhook endpoints…" />}
+          {ready && webhooks.length === 0 && <p className="text-[13px] text-muted-foreground">No endpoints yet.</p>}
           {webhooks.map((w) => (
             <div key={w.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3">
               <div className="min-w-0 flex-1">

@@ -1,50 +1,65 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { isLive, post } from "@/lib/api";
 import { load } from "@/lib/backend";
 import { removeCustomApi, useCustomApis } from "@/lib/custom-apis";
 import { toast } from "sonner";
-import { Check, ChevronRight, Code2, Plug, Plus, RefreshCw, Search, Server, Trash2, TriangleAlert } from "lucide-react";
+import { Check, ChevronRight, CircleCheck, Code2, Plug, Plus, RefreshCw, Search, Server, Settings2, Trash2, TriangleAlert } from "lucide-react";
 import { PageContainer } from "@/components/shell/app-shell";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
-import { IntegrationSecurityPanel } from "@/components/integrations/security-panel";
+import { BUILT_IN_APPS } from "@/components/home/get-started";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { confirm } from "@/components/ui/confirm";
 import { AppLogo } from "@/components/brand/app-logo";
-import { AddMcpDialog, ConnectDialog, ImportOpenApiDialog, ManageConnectionDrawer } from "@/components/integrations/dialogs";
-import { apps, appById } from "@/lib/mock/apps";
+import { AddMcpDialog, ConnectDialog, ImportOpenApiDialog, ManageConnectionDrawer, setupLink } from "@/components/integrations/dialogs";
+import { apps, appById } from "@/lib/apps";
 import { useApp } from "@/lib/store";
 import type { AppDef } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ListSkeleton, LoadError, Skeleton, useLiveStatus } from "@/components/ui/skeleton";
 
 const categories = ["All", "Communication", "Productivity", "CRM & Sales", "Support", "Commerce", "Finance", "Marketing", "Engineering", "HR", "Data"];
 
 export default function IntegrationsPage() {
   const connections = useApp((s) => s.connections);
+  const auth = useApp(s => s.appAuth);
+  const { ready, error: loadError, retry } = useLiveStatus();
+  const [method, setMethod] = useState("all");
   const mcpServers = useApp((s) => s.mcpServers);
   const removeMcp = useApp((s) => s.removeMcpServer);
-  const reviewMcp = useApp((s) => s.reviewMcpServer);
-  const role = useApp((s) => s.workspaceInfo.role);
-  const canReview = !isLive() || role === "owner" || role === "admin";
   const [cat, setCat] = useState("All");
   const [q, setQ] = useState("");
   const [connecting, setConnecting] = useState<AppDef | null>(null);
   const [managing, setManaging] = useState<string | null>(null);
   const [mcpOpen, setMcpOpen] = useState(false);
   const [openApiOpen, setOpenApiOpen] = useState(false);
+  useEffect(() => {
+    if (!ready) return;
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get("connector");
+    const app = apps.find(entry => entry.id === id);
+    if (!app) return;
+    if (connections.some(c => c.appId === id)) setManaging(app.id);
+    else setConnecting(app);
+    url.searchParams.delete("connector");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, [ready, connections]);
   const customApis = useCustomApis();
   const connectedIds = new Set(connections.map((c) => c.appId));
-  const catalog = apps.filter((a) => (cat === "All" || a.category === cat) && (a.name.toLowerCase().includes(q.toLowerCase()) || a.description.toLowerCase().includes(q.toLowerCase())));
+  const catalog = apps.filter((a) => (method === "all" || (method === "oauth" ? auth[a.id]?.oauthConfigured : !!auth[a.id]?.apiKey)) && (cat === "All" || a.category === cat) && (a.name.toLowerCase().includes(q.toLowerCase()) || a.description.toLowerCase().includes(q.toLowerCase())));
   const issues = connections.filter((c) => c.status !== "healthy").length;
+  const healthy = connections.length - issues;
+  const businessApps = connections.filter((c) => !BUILT_IN_APPS.includes(c.appId)).length;
+  const live = isLive();
 
   return (
     <PageContainer>
       <PageHeader
         title="Integrations"
-        description="3,000+ apps via native connectors, aggregators and MCP. Credentials are encrypted and never shown to the model."
+        description="Connect your business apps and manage access for Medha workers. Extend the directory with MCP servers and OpenAPI services."
         actions={
           <>
             <Button variant="outline" onClick={() => setMcpOpen(true)}>
@@ -57,17 +72,40 @@ export default function IntegrationsPage() {
         }
       />
 
-      <IntegrationSecurityPanel onReconnect={(appId) => setManaging(appId)} />
+      <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
+        {[
+          { label: businessApps === 1 ? "Business app connected" : "Business apps connected", value: businessApps, icon: Plug, tone: "text-primary bg-primary-soft" },
+          { label: "Healthy", value: healthy, icon: CircleCheck, tone: "text-success bg-success-soft" },
+          { label: "Need attention", value: issues, icon: TriangleAlert, tone: issues ? "text-danger bg-danger-soft" : "text-muted-foreground bg-muted" },
+        ].map(({ label, value, icon: Icon, tone }) => (
+          <div key={label} className="flex flex-col items-start gap-2 rounded-xl border border-border bg-card px-3 py-3 shadow-sm sm:flex-row sm:items-center sm:gap-3 sm:px-4">
+            <span className={cn("flex size-9 items-center justify-center rounded-lg", tone)}><Icon className="size-[18px]" /></span>
+            <div>
+              {ready ? <p className="text-[22px] font-semibold leading-none tabular-nums">{value}</p> : <Skeleton className="h-[22px] w-8" />}
+              <p className="mt-1 text-[11.5px] leading-tight text-muted-foreground sm:text-[12px]">{label}</p>
+            </div>
+          </div>
+        ))}
+      </div>
 
       <div className="mt-8 flex items-center gap-2">
-        <h2 className="text-[15px] font-semibold">Connected ({connections.length})</h2>
-        {issues > 0 && (
-          <Badge variant="danger">
-            <TriangleAlert /> {issues} need attention
-          </Badge>
+        <h2 className="text-[15px] font-semibold">Connected</h2>
+        {live && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-medium text-success" title="Status updates arrive in real time">
+            <span className="relative flex size-1.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" /><span className="relative inline-flex size-1.5 rounded-full bg-success" /></span>
+            Live
+          </span>
         )}
       </div>
-      {connections.length === 0 ? (
+      {!ready ? (
+        loadError ? (
+          <LoadError className="mt-3" message={loadError} onRetry={retry} />
+        ) : (
+          <Card className="mt-3 overflow-hidden p-2">
+            <ListSkeleton rows={4} dense label="Loading connected apps…" />
+          </Card>
+        )
+      ) : connections.length === 0 ? (
         <div className="mt-3">
           <EmptyState icon={<Plug />} title="No apps connected" description="Connect the tools your team uses so Medha can read data and take action." />
         </div>
@@ -83,16 +121,16 @@ export default function IntegrationsPage() {
                   tabIndex={0}
                   onClick={() => setManaging(c.appId)}
                   onKeyDown={(e) => e.key === "Enter" && setManaging(c.appId)}
-                  className={cn("flex cursor-pointer items-center gap-3 border-b border-border px-4 py-3 transition-colors hover:bg-subtle", i % 2 === 0 && "md:border-r")}
+                  className={cn("flex cursor-pointer items-center gap-3 border-b border-border px-4 py-3.5 transition-colors hover:bg-subtle", i % 2 === 0 && "md:border-r")}
                 >
-                  <AppLogo appId={c.appId} size={32} />
+                  <AppLogo appId={c.appId} size={36} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <p className="truncate text-[13.5px] font-medium">{app?.name ?? c.appId}</p>
                       <Badge variant="outline" className="capitalize">
                         {c.scope}
                       </Badge>
-                      {c.mode === "demo" && !["web", "sandbox"].includes(c.appId) && <Badge variant="default">Sample data</Badge>}
+                      {c.mode === "demo" && !["web", "sandbox"].includes(c.appId) && <Badge variant="default">Reconnect required</Badge>}
                       {c.mode === "live" && c.account && <span className="truncate text-[11.5px] text-muted-foreground">{c.account}</span>}
                     </div>
                     <p className="truncate text-[12px] text-muted-foreground">
@@ -100,7 +138,11 @@ export default function IntegrationsPage() {
                       {c.sharedWith?.length ? ` · shared with ${c.sharedWith.join(", ")}` : ""}
                     </p>
                   </div>
-                  {c.status === "healthy" ? (
+                  {c.status !== "healthy" && setupLink(c.statusDetail) ? (
+                    <Badge variant="warning">
+                      <Settings2 /> Setup needed
+                    </Badge>
+                  ) : c.status === "healthy" ? (
                     <Badge variant="success">
                       <Check /> Healthy
                     </Badge>
@@ -129,13 +171,14 @@ export default function IntegrationsPage() {
       )}
 
       <div className="mt-10 flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-semibold">MCP servers & custom APIs ({mcpServers.length + customApis.length})</h2>
+        <h2 className="text-[15px] font-semibold">MCP servers & custom APIs{ready ? ` (${mcpServers.length + customApis.length})` : ""}</h2>
         <Button size="sm" variant="ghost" onClick={() => setMcpOpen(true)}>
           <Plus /> Add
         </Button>
       </div>
       <Card className="mt-3 divide-y divide-border">
-        {mcpServers.length === 0 && customApis.length === 0 && <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">No MCP servers or imported APIs yet.</p>}
+        {!ready && !loadError && <ListSkeleton rows={2} dense label="Loading MCP servers and custom APIs…" />}
+        {ready && mcpServers.length === 0 && customApis.length === 0 && <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">No MCP servers or imported APIs yet.</p>}
         {customApis.map((api) => (
           <div key={api.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
             <span className="flex size-8 items-center justify-center rounded-lg bg-info-soft text-info">
@@ -186,30 +229,12 @@ export default function IntegrationsPage() {
                 </div>
                 <p className="truncate font-mono text-[11.5px] text-muted-foreground">{m.url}</p>
                 {m.status !== "healthy" && m.lastError && <p className="truncate text-[11.5px] text-danger">{m.lastError}</p>}
-                {m.review === "pending" && <p className="text-[11.5px] text-warning">Requested by {m.requestedBy ?? "a member"} · tools are off until an admin approves</p>}
-                {m.review === "rejected" && <p className="text-[11.5px] text-danger">Rejected by {m.reviewedBy ?? "an admin"} · tools stay off</p>}
               </div>
               <span className="text-[12px] text-muted-foreground">
                 {m.tools} tools · {m.auth === "none" ? "no auth" : m.auth}
               </span>
-              {m.review === "pending" ? (
-                <Badge variant="warning">Pending review</Badge>
-              ) : m.review === "rejected" ? (
-                <Badge variant="danger">Rejected</Badge>
-              ) : (
-                <Badge variant={m.status === "healthy" ? "success" : "danger"}>{m.status === "healthy" ? "Healthy" : "Error"}</Badge>
-              )}
-              {m.review === "pending" && canReview && (
-                <>
-                  <Button size="sm" variant="outline" aria-label={`Approve ${m.name}`} onClick={() => { reviewMcp(m.id, "approved"); toast.success(`${m.name} approved — ${m.tools} tools now available`); }}>
-                    Approve
-                  </Button>
-                  <Button size="sm" variant="ghost" aria-label={`Reject ${m.name}`} onClick={() => { reviewMcp(m.id, "rejected"); toast(`${m.name} rejected`); }}>
-                    Reject
-                  </Button>
-                </>
-              )}
-              {isLive() && (
+              <Badge variant={m.status === "healthy" ? "success" : "danger"}>{m.status === "healthy" ? "Healthy" : "Error"}</Badge>
+              {((
                 <Button
                   size="icon-sm"
                   variant="ghost"
@@ -227,7 +252,7 @@ export default function IntegrationsPage() {
                 >
                   <RefreshCw />
                 </Button>
-              )}
+              ))}
               <Button
                 size="icon-sm"
                 variant="ghost"
@@ -249,9 +274,14 @@ export default function IntegrationsPage() {
 
       <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold">App directory</h2>
+        <label className="ml-auto flex items-center gap-2 text-sm">Setup method
+          <select className="h-9 rounded-lg border border-input bg-card px-2.5 text-[13px]" value={method} onChange={e => setMethod(e.target.value)}>
+            <option value="all">All methods</option><option value="oauth">Configured OAuth</option><option value="key">Credentials</option>
+          </select>
+        </label>
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search 3,000+ apps" className="pl-8" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search apps" placeholder="Search apps" className="pl-8" />
         </div>
       </div>
       <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
@@ -270,19 +300,24 @@ export default function IntegrationsPage() {
         {catalog.map((a) => {
           const connected = connectedIds.has(a.id);
           return (
-            <div key={a.id} className="flex flex-col rounded-xl border border-border bg-card p-4 transition-shadow hover:shadow-soft">
+            <div key={a.id} className={cn("group flex flex-col rounded-2xl border bg-card p-4 transition-all hover:-translate-y-0.5 hover:shadow-soft", connected ? "border-success/30" : "border-border hover:border-primary/30")}>
               <div className="flex items-start justify-between">
-                <AppLogo appId={a.id} size={36} />
+                <span className="relative">
+                  <AppLogo appId={a.id} size={42} />
+                  {connected && <span className="absolute -bottom-1 -right-1 flex size-4 items-center justify-center rounded-full bg-success text-white ring-2 ring-card"><Check className="size-2.5" strokeWidth={3} /></span>}
+                </span>
                 <Badge variant={a.provider === "native" ? "primary" : a.provider === "mcp" ? "info" : "default"}>{a.provider === "native" ? "Native" : a.provider === "mcp" ? "MCP" : "Via Composio"}</Badge>
               </div>
-              <p className="mt-3 text-[14px] font-medium">{a.name}</p>
+              <p className="mt-3 text-[14px] font-semibold">{a.name}</p>
               <p className="mt-0.5 flex-1 text-[12.5px] text-muted-foreground">{a.description}</p>
-              {connected ? (
+              {!ready ? (
+                <Skeleton className="mt-3 h-8 w-full rounded-lg" />
+              ) : connected ? (
                 <Button size="sm" variant="secondary" className="mt-3" onClick={() => setManaging(a.id)}>
                   <Check /> Connected · Manage
                 </Button>
               ) : (
-                <Button size="sm" variant="outline" className="mt-3" onClick={() => setConnecting(a)}>
+                <Button size="sm" variant="outline" className="mt-3 group-hover:border-primary/40 group-hover:text-primary" onClick={() => setConnecting(a)}>
                   <Plus /> Connect
                 </Button>
               )}

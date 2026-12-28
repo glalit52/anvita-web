@@ -48,7 +48,7 @@ test("connect dialog shows a setup guide; developers page links the live API ref
   const [docs] = await Promise.all([page.context().waitForEvent("page"), ref.getByRole("button", { name: "Open API reference" }).click()]);
   await docs.waitForLoadState();
   assert.equal(new URL(docs.url()).pathname.replace(/\/$/, ""), "/docs");
-  await docs.getByText("Anvita API").first().waitFor({ timeout: 15000 });
+  await docs.getByText("Medha API").first().waitFor({ timeout: 15000 });
   assert.match(await page.locator("pre", { hasText: "mcpServers" }).textContent(), new RegExp(`${API}/v1/mcp`));
 
   // The MCP endpoint the snippet points at answers with a key.

@@ -1,5 +1,9 @@
 "use client";
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { get } from "@/lib/api";
+import type { Approval } from "@/lib/types";
 import { toast } from "sonner";
 import { Check, CheckCheck, Search, Smartphone, X } from "lucide-react";
 import { PageContainer } from "@/components/shell/app-shell";
@@ -11,16 +15,49 @@ import { Select } from "@/components/ui/input";
 import { confirm } from "@/components/ui/confirm";
 import { ApprovalCard } from "@/components/approvals/approval-card";
 import { useApp } from "@/lib/store";
-import { appById } from "@/lib/mock/apps";
+import { appById } from "@/lib/apps";
+import { ListSkeleton, LiveGate, useLiveStatus } from "@/components/ui/skeleton";
+
+function LinkedApproval({ id }: { id: string }) {
+  const found = useApp((s) => s.approvals.some((a) => a.id === id));
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (found) return;
+    let active = true;
+    get<Approval>(`/approvals/${encodeURIComponent(id)}`).then((approval) => {
+      if (active) useApp.setState((s) => s.approvals.some((a) => a.id === id) ? {} : { approvals: [approval, ...s.approvals] });
+    }).catch((err) => {
+      if (active) setError(err instanceof Error ? err.message : "Could not load this request.");
+    });
+    return () => { active = false; };
+  }, [id, found]);
+  return <PageContainer className="max-w-4xl">
+    <Link href="/approvals" className="text-sm text-primary">All approvals</Link>
+    <h1 className="my-4 text-2xl font-semibold">Approval request</h1>
+    {found ? <ApprovalCard approvalId={id} /> : <p role="status">{error || "Loading request…"}</p>}
+  </PageContainer>;
+}
+
+function ApprovalRoute() {
+  const id = useSearchParams().get("id");
+  return id ? <LinkedApproval key={id} id={id} /> : <ApprovalQueue />;
+}
 
 export default function ApprovalsPage() {
+  return <Suspense><ApprovalRoute /></Suspense>;
+}
+
+function ApprovalQueue() {
   const approvals = useApp((s) => s.approvals);
+  const { ready } = useLiveStatus();
   const decide = useApp((s) => s.decideApproval);
   const [tab, setTab] = useState<"pending" | "decided">("pending");
   const [risk, setRisk] = useState("all");
   const [app, setApp] = useState("all");
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
+
+  const [submitting, setSubmitting] = useState(false);
 
   const pending = approvals.filter((a) => a.status === "pending");
   const decided = approvals.filter((a) => a.status !== "pending");
@@ -35,11 +72,19 @@ export default function ApprovalsPage() {
 
   const bulk = async (d: "approved" | "rejected") => {
     const n = visibleSelected.length;
-    if (!n) return;
+    if (!n || submitting) return;
     if (!(await confirm({ title: `${d === "approved" ? "Approve" : "Reject"} ${n} request${n > 1 ? "s" : ""}?`, description: d === "approved" ? "Each action runs immediately and is logged in the audit trail." : "Requesters are notified; the actions won't run.", confirmLabel: d === "approved" ? `Approve ${n}` : `Reject ${n}`, danger: d === "rejected" }))) return;
-    visibleSelected.forEach((id) => decide(id, d));
-    setSelected([]);
-    toast.success(`${n} request${n > 1 ? "s" : ""} ${d}`);
+    setSubmitting(true);
+    try {
+      const results = await Promise.allSettled(visibleSelected.map((id) => decide(id, d)));
+      const failed = visibleSelected.filter((_, i) => results[i].status === "rejected");
+      const saved = n - failed.length;
+      setSelected(failed);
+      if (saved) toast.success(`${saved} request${saved === 1 ? "" : "s"} ${d}`);
+      if (failed.length) toast.error(`Could not save ${failed.length} decision${failed.length === 1 ? "" : "s"}. Review the remaining requests.`);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -61,8 +106,8 @@ export default function ApprovalsPage() {
             setSelected([]);
           }}
           options={[
-            { value: "pending", label: `Waiting on you (${pending.length})` },
-            { value: "decided", label: `Decided (${decided.length})` },
+            { value: "pending", label: ready ? `Waiting on you (${pending.length})` : "Waiting on you" },
+            { value: "decided", label: ready ? `Decided (${decided.length})` : "Decided" },
           ]}
         />
         <Select value={risk} onChange={(e) => setRisk(e.target.value)} className="h-8 w-32 text-[12.5px]" aria-label="Filter by risk">
@@ -92,16 +137,17 @@ export default function ApprovalsPage() {
             {visibleSelected.length ? `${visibleSelected.length} selected` : "Select all"}
           </label>
           <div className="ml-auto flex gap-2">
-            <Button size="sm" variant="success" disabled={!visibleSelected.length} onClick={() => bulk("approved")}>
+            <Button size="sm" variant="success" disabled={submitting || !visibleSelected.length} onClick={() => bulk("approved")}>
               <Check /> Approve selected
             </Button>
-            <Button size="sm" variant="outline" disabled={!visibleSelected.length} onClick={() => bulk("rejected")}>
+            <Button size="sm" variant="outline" disabled={submitting || !visibleSelected.length} onClick={() => bulk("rejected")}>
               <X /> Reject selected
             </Button>
           </div>
         </div>
       )}
 
+      <LiveGate className="mt-4" fallback={<ListSkeleton className="mt-4" rows={4} label="Loading approvals…" />}>
       <div className="mt-4 flex flex-col gap-4">
         {list.length === 0 && (
           <EmptyState
@@ -119,6 +165,7 @@ export default function ApprovalsPage() {
           />
         ))}
       </div>
+      </LiveGate>
     </PageContainer>
   );
 }

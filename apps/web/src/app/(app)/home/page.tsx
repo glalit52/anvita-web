@@ -1,7 +1,8 @@
 "use client";
+import { WorkerIcon } from "@/components/ui/worker-icon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Clock, Headset, Lightbulb, Sparkles, TriangleAlert, Workflow, Zap } from "lucide-react";
+import { Activity, ArrowRight, CheckCheck, Headset, Lightbulb, Plug, Sparkles, Store, Target, TriangleAlert, Workflow } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip as RTooltip, XAxis } from "recharts";
 import { PageContainer } from "@/components/shell/app-shell";
 import { Composer } from "@/components/chat/composer";
@@ -9,28 +10,24 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Stat, StatusDot } from "@/components/ui/misc";
+import { BUILT_IN_APPS, GetStarted } from "@/components/home/get-started";
 import { AppLogo, AppStack } from "@/components/brand/app-logo";
 import { useApp } from "@/lib/store";
 import { runAgent } from "@/lib/simulate";
 import { useT, type TKey } from "@/lib/i18n";
 import { toast } from "sonner";
-import { usageDaily } from "@/lib/mock/workspace";
+import { appById } from "@/lib/apps";
 import { useEffect, useState } from "react";
 import { get, isLive } from "@/lib/api";
 import { formatCredits } from "@/lib/utils";
 import { useSuggestions } from "@/lib/suggestions";
+import { ListSkeleton, LoadError, Skeleton, StatTilesSkeleton, useLiveStatus } from "@/components/ui/skeleton";
 
 const quickPrompts = [
   "Compare last week's ad spend with HubSpot deals and make a PDF",
   "Why did RTO go up in Tamil Nadu this month? Make a chart",
   "Reconcile September GST purchase register and list mismatches",
   "Research our top 5 competitors' Diwali pricing into a sheet",
-];
-
-const suggestions = [
-  { id: 1, title: "Auto-reply to “where is my order” in #support", evidence: "Rahul answered this 46 times last week using Shopify + Delhivery", apps: ["slack", "shopify", "delhivery"], saving: "~6 h/week" },
-  { id: 2, title: "Monthly GST reconciliation on the 14th", evidence: "You asked for this in Sep and Aug with the same steps", apps: ["tally", "gdrive"], saving: "~4 h/month" },
-  { id: 3, title: "Chase overdue B2B invoices on WhatsApp", evidence: "₹18.4L overdue > 30 days across 22 corporate clients in Tally", apps: ["tally", "whatsapp", "razorpay"], saving: "₹ cash-flow" },
 ];
 
 function greetingKey(): TKey {
@@ -57,10 +54,15 @@ export default function HomePage() {
   const loadSuggestions = useSuggestions((s) => s.load);
   const decide = useSuggestions((s) => s.decide);
   useEffect(() => void loadSuggestions(), [loadSuggestions]);
-  // Live: what the API noticed in this workspace's chats. Demo: sample suggestions.
-  const visibleSuggestions = live
-    ? (liveSuggestions ?? []).map((s) => ({ id: s.id, title: s.title, evidence: s.evidence, apps: s.apps, saving: `${s.occurrences}× asked`, prompt: s.prompt }))
-    : suggestions.filter((s) => !dismissed.includes(s.id)).map((s) => ({ ...s, id: String(s.id), prompt: "" }));
+  const visibleSuggestions = (liveSuggestions ?? []).map((s) => ({ id: s.id, title: s.title, evidence: s.evidence, apps: s.apps, saving: `${s.occurrences}× asked`, prompt: s.prompt }));
+  const connections = useApp((s) => s.connections);
+  const credits = useApp((s) => s.creditsUsed);
+  const creditsTotal = useApp((s) => s.creditsTotal);
+  const unhealthy = connections.filter((c) => c.status !== "healthy" && !BUILT_IN_APPS.includes(c.appId));
+  const totalRuns = (usage ?? []).reduce((n, d) => n + d.runs, 0);
+  const finished = runs.filter((r) => r.status === "succeeded" || r.status === "failed");
+  const successRate = finished.length ? Math.round((finished.filter((r) => r.status === "succeeded").length / finished.length) * 100) : null;
+  const { ready, error: loadError, retry } = useLiveStatus();
   const openHandoffs = inbox.filter((c) => !inboxState[c.id]?.resolved);
 
   const ask = (text: string) => {
@@ -90,12 +92,20 @@ export default function HomePage() {
         </div>
       </section>
 
+      {ready && <GetStarted />}
+
+      {loadError && <LoadError className="mt-6" message={loadError} onRetry={retry} compact />}
+
+      {!ready ? (
+        <StatTilesSkeleton className="mt-6" />
+      ) : (
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Hours saved · 30 days" value="970 h" delta={{ value: "+18%", positive: true }} hint="≈ 6 full-time teammates" />
-        <Stat label="Tasks completed" value="20,982" delta={{ value: "+11%", positive: true }} hint="Agent 1,340 · Workers 19,642" />
-        <Stat label="Automation rate" value="83%" delta={{ value: "+2.1 pts", positive: true }} hint="Resolved without a human" />
-        <Stat label="Credits used" value={formatCredits(128450)} hint="64% of monthly plan · ₹0.42 per task" />
+        <Stat label="Runs · 30 days" value={usage?.length ? totalRuns : "—"} hint={usage?.length ? (!totalRuns ? "No runs yet" : successRate === null ? "Ask Medha and Worker runs" : `${successRate}% of Worker runs succeeded`) : undefined} />
+        <Stat label="Pending approvals" value={ready ? approvals.length : "—"} hint={ready ? (approvals.length ? "Waiting on your team" : "Nothing waiting") : undefined} />
+        <Stat label="Open handoffs" value={ready ? openHandoffs.length : "—"} hint={ready ? (openHandoffs.length ? "Customers waiting for a person" : "No one waiting") : undefined} />
+        <Stat label="Credits used" value={ready ? formatCredits(credits) : "—"} hint={ready && creditsTotal ? `of ${formatCredits(creditsTotal)} this cycle` : undefined} />
       </div>
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -111,6 +121,16 @@ export default function HomePage() {
             </Button>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
+            {!ready && <ListSkeleton rows={3} />}
+            {ready && !approvals.length && !openHandoffs.length && !unhealthy.length && (
+              <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-6 py-10 text-center">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-success-soft text-success">
+                  <CheckCheck className="size-5" />
+                </span>
+                <p className="text-[14px] font-medium">Nothing needs you right now</p>
+                <p className="max-w-sm text-[12.5px] text-muted-foreground">Approvals before Medha sends, pays or changes records, customer handoffs and app problems show up here.</p>
+              </div>
+            )}
             {approvals.slice(0, 3).map((a) => (
               <Link key={a.id} href="/approvals" className="flex items-center gap-3 rounded-xl border border-border p-3 transition-colors hover:bg-subtle">
                 <AppLogo appId={a.appId} size={32} />
@@ -140,16 +160,18 @@ export default function HomePage() {
                 <Badge variant="info">Take over</Badge>
               </Link>
             ))}
-            <Link href="/integrations" className="flex items-center gap-3 rounded-xl border border-danger/30 bg-danger-soft/40 p-3 transition-colors hover:bg-danger-soft">
-              <span className="flex size-8 items-center justify-center rounded-lg bg-danger-soft text-danger">
-                <TriangleAlert className="size-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13.5px] font-medium">Delhivery integration is failing</p>
-                <p className="truncate text-[12px] text-muted-foreground">Customer Support can’t fetch tracking — falling back to Shopify status</p>
-              </div>
-              <Badge variant="danger">Fix</Badge>
-            </Link>
+            {unhealthy.map((c) => (
+              <Link key={c.appId} href="/integrations" className="flex items-center gap-3 rounded-xl border border-border p-3 transition-colors hover:bg-subtle">
+                <span className="flex size-8 items-center justify-center rounded-lg bg-danger-soft text-danger">
+                  <TriangleAlert className="size-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13.5px] font-medium">{appById[c.appId]?.name ?? c.appId} needs to be reconnected</p>
+                  <p className="truncate text-[12px] text-muted-foreground">{c.statusDetail || "Workers that use it will pause until it's fixed"}</p>
+                </div>
+                <Badge variant="danger">{c.status}</Badge>
+              </Link>
+            ))}
           </CardContent>
         </Card>
 
@@ -159,9 +181,17 @@ export default function HomePage() {
             <p className="text-[12.5px] text-muted-foreground">Runs per day, last 30 days</p>
           </CardHeader>
           <CardContent>
-            <div className="h-40">
+            <div className="relative h-40">
+              {!usage && <Skeleton className="absolute inset-0 z-10 rounded-lg" />}
+              {usage && usage.length > 0 && !totalRuns && (
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 text-center">
+                  <Activity className="size-5 text-muted-foreground" />
+                  <p className="text-[13px] font-medium">No runs yet</p>
+                  <p className="max-w-[16rem] text-[12px] text-muted-foreground">Daily Worker runs appear here once your first Worker goes live.</p>
+                </div>
+              )}
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={usage} margin={{ left: 0, right: 0, top: 4, bottom: 0 }}>
+                <AreaChart data={usage ?? []} margin={{ left: 0, right: 0, top: 4, bottom: 0 }}>
                   <defs>
                     <linearGradient id="runsFill" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.35} />
@@ -176,13 +206,13 @@ export default function HomePage() {
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
               {[
-                { icon: Zap, label: "Avg. task", value: "38 s" },
-                { icon: Clock, label: "Approval wait", value: "11 min" },
                 { icon: Workflow, label: "Live Workers", value: String(workers.filter((w) => w.status === "live" || w.status === "canary").length) },
+                { icon: Plug, label: "Connected apps", value: String(connections.filter((c) => !BUILT_IN_APPS.includes(c.appId)).length) },
+                { icon: Target, label: "Success rate", value: successRate === null ? "—" : `${successRate}%` },
               ].map(({ icon: Icon, label, value }) => (
                 <div key={label} className="rounded-xl bg-muted/60 py-2">
                   <Icon className="mx-auto size-4 text-muted-foreground" />
-                  <p className="mt-1 text-[14px] font-semibold">{value}</p>
+                  {ready ? <p className="mt-1 text-[14px] font-semibold">{value}</p> : <Skeleton className="mx-auto mt-1.5 h-4 w-8" />}
                   <p className="text-[11px] text-muted-foreground">{label}</p>
                 </div>
               ))}
@@ -198,7 +228,19 @@ export default function HomePage() {
           {visibleSuggestions.length > 0 && <Badge variant="saffron">{visibleSuggestions.length} new</Badge>}
         </div>
         <div className="grid gap-3 md:grid-cols-3">
-          {visibleSuggestions.length === 0 && <p className="text-[13px] text-muted-foreground md:col-span-3">You're all caught up — Medha will suggest more automations as it notices repeated work.</p>}
+          {liveSuggestions === null &&
+            [0, 1, 2].map((i) => (
+              <Card key={i} className="flex flex-col gap-3 p-4" aria-hidden>
+                <div className="flex justify-between">
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                  <Skeleton className="h-5 w-14 rounded-full" />
+                </div>
+                <Skeleton className="h-4 w-4/5" />
+                <Skeleton className="h-3 w-full" />
+                <Skeleton className="mt-2 h-8 w-full rounded-lg" />
+              </Card>
+            ))}
+          {liveSuggestions !== null && visibleSuggestions.length === 0 && <p className="text-[13px] text-muted-foreground md:col-span-3">You're all caught up — Medha will suggest more automations as it notices repeated work.</p>}
           {visibleSuggestions.map((s) => (
             <Card key={s.id} className="flex flex-col p-4">
               <div className="flex items-center justify-between">
@@ -208,7 +250,7 @@ export default function HomePage() {
               <p className="mt-3 text-[14px] font-medium leading-snug">{s.title}</p>
               <p className="mt-1 flex-1 text-[12.5px] text-muted-foreground">{s.evidence}</p>
               <div className="mt-4 flex gap-2">
-                {live ? (
+                {(
                   <Button
                     size="sm"
                     className="flex-1"
@@ -219,19 +261,12 @@ export default function HomePage() {
                   >
                     <Sparkles /> {t("home.automate")}
                   </Button>
-                ) : (
-                  <Button asChild size="sm" className="flex-1">
-                    <Link href={`/workers/new?from=suggestion&s=${s.id}`}>
-                      <Sparkles /> {t("home.automate")}
-                    </Link>
-                  </Button>
                 )}
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={() => {
-                    if (live) void decide(s.id, "dismiss").catch((e: Error) => toast.error(e.message));
-                    else dismiss(Number(s.id));
+                    void decide(s.id, "dismiss").catch((e: Error) => toast.error(e.message));
                     toast("Suggestion dismissed — Medha won't suggest it again");
                   }}
                 >
@@ -254,11 +289,31 @@ export default function HomePage() {
             </Button>
           </CardHeader>
           <CardContent className="flex flex-col divide-y divide-border">
+            {!ready && <ListSkeleton rows={4} dense />}
+            {ready && !workers.length && (
+              <div className="flex flex-col items-center gap-2 py-6 text-center">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                  <Workflow className="size-5" />
+                </span>
+                <p className="text-[14px] font-medium">No AI Workers yet</p>
+                <p className="max-w-sm text-[12.5px] text-muted-foreground">Workers run a job on their own — on a schedule, a trigger or a channel — and ask before anything risky.</p>
+                <div className="mt-1 flex flex-wrap justify-center gap-2">
+                  <Button asChild size="sm">
+                    <Link href="/workers/new">
+                      <Sparkles /> Create a Worker
+                    </Link>
+                  </Button>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href="/marketplace">
+                      <Store /> Browse Marketplace
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            )}
             {workers.slice(0, 5).map((w) => (
               <Link key={w.id} href={`/workers/${w.id}`} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                <span className="flex size-9 items-center justify-center rounded-xl text-lg" style={{ background: w.color + "1f" }}>
-                  {w.emoji}
-                </span>
+                <WorkerIcon emoji={w.emoji} color={w.color} size={36} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13.5px] font-medium">{w.name}</p>
                   <p className="truncate text-[12px] text-muted-foreground">
@@ -282,6 +337,16 @@ export default function HomePage() {
             </Badge>
           </CardHeader>
           <CardContent className="flex flex-col gap-1">
+            {!ready && <ListSkeleton rows={5} dense avatar={false} />}
+            {ready && !runs.length && (
+              <div className="flex flex-col items-center gap-2 py-6 text-center">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                  <Activity className="size-5" />
+                </span>
+                <p className="text-[14px] font-medium">No Worker runs yet</p>
+                <p className="max-w-sm text-[12.5px] text-muted-foreground">Every run shows up here the moment it starts, with its status as it changes.</p>
+              </div>
+            )}
             {runs.slice(0, 6).map((r) => (
               <div key={r.id} className="flex items-center gap-3 rounded-lg px-1 py-1.5 text-[13px]">
                 <span className="w-16 shrink-0 font-mono text-[11.5px] text-muted-foreground">{r.startedAt}</span>
@@ -300,11 +365,11 @@ export default function HomePage() {
   );
 }
 
-/** Runs per day for the last 30 days: live from analytics, or the demo series. */
 function useDailyRuns() {
-  const [data, setData] = useState<{ day: string; runs: number }[]>(isLive() ? [] : usageDaily);
+  // null until loaded; [] when the request failed (the chart then shows its zero state).
+  const [data, setData] = useState<{ day: string; runs: number }[] | null>(null);
   useEffect(() => {
-    if (!isLive()) return;
+
     get<{ byDay: { day: string; runs: number }[] }>("/analytics/overview?days=30")
       .then((r) => {
         const byDay = new Map(r.byDay.map((d) => [d.day, d.runs]));
@@ -316,7 +381,7 @@ function useDailyRuns() {
           }),
         );
       })
-      .catch(() => {});
+      .catch(() => setData([]));
   }, []);
   return data;
 }

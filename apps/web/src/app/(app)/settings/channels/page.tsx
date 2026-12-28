@@ -11,10 +11,10 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { confirm } from "@/components/ui/confirm";
 import { SectionHeader } from "@/components/settings-section";
 import { Field } from "@/components/settings/field";
-import { MedhaEmailCard } from "@/components/settings/medha-email";
 import { del, get, isLive, patch, post } from "@/lib/api";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { ListSkeleton, LoadError } from "@/components/ui/skeleton";
 
 type Kind = "widget" | "email" | "voice" | "teams";
 interface Endpoint {
@@ -190,22 +190,25 @@ export default function ChannelsPage() {
   const [voiceProviders, setVoiceProviders] = useState<{ id: string; label: string }[]>([{ id: "twilio", label: "Twilio" }]);
   const [adding, setAdding] = useState<Kind | null>(null);
   const live = isLive();
-  const reload = () => get<{ data: Endpoint[]; voiceProviders: { id: string; label: string }[] }>("/channel-endpoints").then((r) => (setRows(r.data), setVoiceProviders(r.voiceProviders)), () => setRows([]));
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const reload = () =>
+    get<{ data: Endpoint[]; voiceProviders: { id: string; label: string }[] }>("/channel-endpoints").then(
+      (r) => (setRows(r.data), setVoiceProviders(r.voiceProviders), setLoadError(null)),
+      (e: Error) => (setLoadError(e.message), setRows((r) => r ?? [])),
+    );
   useEffect(() => {
-    if (live) void reload();
-    else setRows([]);
+    void reload();
   }, [live]);
   const workerName = (id: string | null) => (id ? workers.find((w) => w.id === id)?.name ?? "Worker" : "Medha");
 
   return (
     <>
-      <SectionHeader title="Channels" description="Where customers and teammates reach Medha and your Workers — besides Slack and WhatsApp, which you connect in Integrations." />
-      <MedhaEmailCard />
+      <SectionHeader title="Channels" description="Where customers and teammates reach your Workers — besides Slack and WhatsApp, which you connect in Integrations." />
       <div className="grid gap-3 sm:grid-cols-2">
         {KINDS.map((k) => (
           <button
             key={k.kind}
-            onClick={() => (live ? setAdding(k.kind) : toast("Channels are available when Anvita is connected to its API"))}
+            onClick={() => ((setAdding(k.kind)))}
             className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-left transition-colors hover:bg-subtle cursor-pointer"
           >
             <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
@@ -222,8 +225,22 @@ export default function ChannelsPage() {
       </div>
 
       <h3 className="mb-3 mt-8 text-[15px] font-semibold">Your channels</h3>
-      {rows === null && <Card className="p-5 text-[13px] text-muted-foreground">Loading…</Card>}
-      {rows?.length === 0 && <Card className="p-5 text-[13px] text-muted-foreground">No channels yet. Add one above.</Card>}
+      {rows === null && (
+        <Card className="p-2">
+          <ListSkeleton rows={3} dense label="Loading channels…" />
+        </Card>
+      )}
+      {loadError && rows?.length === 0 && (
+        <LoadError
+          message={loadError}
+          onRetry={() => {
+            setRows(null);
+            setLoadError(null);
+            void reload();
+          }}
+        />
+      )}
+      {!loadError && rows?.length === 0 && <Card className="p-5 text-[13px] text-muted-foreground">No channels yet. Add one above.</Card>}
       <div className="grid gap-3">
         {rows?.map((e) => {
           const m = meta(e.kind);

@@ -1,17 +1,42 @@
-import type { Metadata } from "next";
-import { GeistSans } from "geist/font/sans";
+import type { Metadata, Viewport } from "next";
+import { Inter, Poppins } from "next/font/google";
 import { GeistMono } from "geist/font/mono";
 import { Providers } from "@/components/providers";
+import { brand, siteOrigin } from "@/lib/site";
 import "./globals.css";
 
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const poppins = Poppins({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-poppins", display: "swap" });
+
 export const metadata: Metadata = {
-  title: { default: "Anvita — your AI coworker", template: "%s · Anvita" },
-  description: "Medha does the work in Slack, WhatsApp and Teams — and turns it into AI Workers your company can trust.",
+  metadataBase: siteOrigin ? new URL(siteOrigin) : undefined,
+  applicationName: brand.name,
+  title: { default: brand.fullName, template: `%s · ${brand.name}` },
+  description: brand.description,
+  keywords: ["Medha", "Anvita", "AI workers", "AI agents", "enterprise workflow automation", "employee operations", "customer operations", "approvals", "AI coworker"],
+  authors: [{ name: brand.publisher, url: brand.publisherUrl }],
+  creator: brand.publisher,
+  publisher: brand.publisher,
+  category: "business",
+  icons: {
+    icon: [{ url: "/medha.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  appleWebApp: { title: brand.name, statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false, email: false, address: false },
+  robots: { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fafafc" },
+    { media: "(prefers-color-scheme: dark)", color: brand.backgroundColor },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${poppins.variable} ${GeistMono.variable}`}>
       <body>
         <Providers>{children}</Providers>
       </body>

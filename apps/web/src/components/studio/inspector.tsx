@@ -6,7 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AppLogo } from "@/components/brand/app-logo";
-import { apps } from "@/lib/mock/apps";
+import { apps } from "@/lib/apps";
 import { isLive } from "@/lib/api";
 import { useApp } from "@/lib/store";
 import type { CatalogAction, Issue, WorkflowCatalog } from "@/lib/workflow";
@@ -295,9 +295,9 @@ export function Inspector({ node, onChange, onDelete, issues = [], catalog = nul
             <Field label="Instructions" hint={EXPR_HINT}>
               <Textarea rows={6} value={str("instructions", "Describe what this step should do, the tone, and what to output.")} onChange={(e) => set("instructions", e.target.value)} />
             </Field>
-            <Field label="Model" hint="AnvitaFusion picks the cheapest model that passes your tests.">
+            <Field label="Model" hint="Automatic routing picks the cheapest model that passes your tests.">
               <Select value={str("model", "Balanced (Sonnet)")} onChange={(e) => set("model", e.target.value)}>
-                <option>Auto (AnvitaFusion)</option>
+                <option value="Auto (AnvitaFusion)">Automatic routing</option>
                 <option>Fast (Haiku)</option>
                 <option>Balanced (Sonnet)</option>
                 <option>Precise (Opus)</option>
@@ -343,7 +343,7 @@ export function Inspector({ node, onChange, onDelete, issues = [], catalog = nul
               </Select>
             </Field>
             <Field label="Output schema" hint="JSON template or field names. Validated on every run; retries on mismatch. Leave empty for a text answer.">
-              <Textarea rows={4} className="font-mono text-[12px]" value={str("output", live ? "" : DEFAULT_SCHEMA)} onChange={(e) => set("output", e.target.value || undefined)} placeholder='{"field": "a | b", "optional": "string?"}' />
+              <Textarea rows={4} className="font-mono text-[12px]" value={str("output", (""))} onChange={(e) => set("output", e.target.value || undefined)} placeholder='{"field": "a | b", "optional": "string?"}' />
             </Field>
             {node.kind === "agent" && (
               <div className="flex items-center justify-between rounded-lg border border-border p-3">
@@ -412,8 +412,8 @@ export function Inspector({ node, onChange, onDelete, issues = [], catalog = nul
                 <option value="javascript">JavaScript (Node 22)</option>
               </Select>
             </Field>
-            <Field label={str("file", str("language", "python") === "javascript" ? "step.js" : "step.py")} hint={live ? <>{CODE_HINT} Leave empty and AI writes the code at run time.</> : "Runs in your workspace sandbox. No AI cost."}>
-              <Textarea rows={14} spellCheck={false} className="bg-[#0f1020] font-mono text-[11.5px] leading-relaxed text-[#d6d7f5]" value={str("code", live ? "" : sampleCode)} onChange={(e) => set("code", e.target.value)} aria-label="Code" />
+            <Field label={str("file", str("language", "python") === "javascript" ? "step.js" : "step.py")} hint={(<>{CODE_HINT} Leave empty and AI writes the code at run time.</>)}>
+              <Textarea rows={14} spellCheck={false} className="bg-[#0a0d14] font-mono text-[11.5px] leading-relaxed text-slate-200" value={str("code", (""))} onChange={(e) => set("code", e.target.value)} aria-label="Code" />
             </Field>
           </>
         )}
@@ -435,6 +435,13 @@ export function Inspector({ node, onChange, onDelete, issues = [], catalog = nul
               <>
                 <Field label="Condition" hint="Only ask when this is true, e.g. amount > 5000. “always” asks every time.">
                   <Input value={str("condition", "always")} onChange={(e) => set("condition", e.target.value)} className="font-mono text-[12.5px]" />
+                </Field>
+                <Field label="Second review" hint="Requires a different person after the first approval.">
+                  <Select value={str("secondApprover", "")} onChange={event => set("secondApprover", event.target.value || undefined)}>
+                    <option value="">Single review</option>
+                    <option value="Role: Admin">Admin or owner</option>
+                    <option value="Role: Owner">Owner</option>
+                  </Select>
                 </Field>
                 <Field label="What the approver sees" hint={EXPR_HINT}>
                   <Textarea rows={3} value={str("message", "")} onChange={(e) => set("message", e.target.value || undefined)} placeholder="Refund {{ inr(steps.a3.amount) }} to {{ trigger.author }}?" />
@@ -507,7 +514,7 @@ export function Inspector({ node, onChange, onDelete, issues = [], catalog = nul
                 <option value="">Choose a Worker…</option>
                 {workers.map((w) => (
                   <option key={w.id} value={w.id}>
-                    {w.emoji} {w.name}
+                    {w.name}
                   </option>
                 ))}
               </Select>

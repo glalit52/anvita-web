@@ -1,8 +1,11 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { AppWindow, FileSpreadsheet, FileText, LayoutDashboard, Mail, Search } from "lucide-react";
+import { AppWindow, FileSpreadsheet, FileText, LayoutDashboard, Mail, PanelLeft, Search } from "lucide-react";
+import { toggleHistory } from "@/components/chat/layout-store";
+import { Button } from "@/components/ui/button";
 import { Composer, type ComposerExtras } from "@/components/chat/composer";
 import { LogoMark } from "@/components/brand/logo";
+import { BUILT_IN_APPS } from "@/components/home/get-started";
 import { useApp } from "@/lib/store";
 import { runAgent } from "@/lib/simulate";
 
@@ -18,20 +21,25 @@ const capabilities = [
 export default function NewChatPage() {
   const router = useRouter();
   const createThread = useApp((s) => s.createThread);
-  const connected = useApp((s) => s.connections.filter((c) => c.status === "healthy").length);
+  const connected = useApp((s) => s.connections.filter((c) => c.status === "healthy" && !BUILT_IN_APPS.includes(c.appId)).length);
   const ask = (text: string, extras?: ComposerExtras) => {
     const id = createThread(text.length > 48 ? text.slice(0, 46) + "…" : text);
     runAgent(id, text, extras);
     router.push(`/chat/${id}`);
   };
   return (
-    <div className="flex h-full flex-col items-center justify-center px-4 py-10">
+    <div className="relative flex h-full flex-col items-center justify-center overflow-y-auto px-4 py-10">
+      <Button variant="ghost" size="icon-sm" aria-label="Toggle chat history" title="Chat history" className="absolute left-3 top-3" onClick={toggleHistory}>
+        <PanelLeft />
+      </Button>
       <div className="w-full max-w-2xl">
         <div className="flex flex-col items-center text-center">
           <LogoMark size={44} />
           <h1 className="mt-4 text-2xl font-semibold tracking-tight">What can I do for you?</h1>
           <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
-            I can use your {connected} connected apps, run code on my own computer and deliver finished files, dashboards and apps.
+            {connected
+              ? `I can work across your ${connected} connected ${connected === 1 ? "app" : "apps"} and the web, and deliver finished reports, spreadsheets, dashboards and drafts.`
+              : "I can research the web and deliver finished reports, spreadsheets, dashboards and drafts. Connect your business apps to let me work with your own data."}
           </p>
         </div>
         <Composer className="mt-6" size="lg" onSubmit={ask} autoFocus />

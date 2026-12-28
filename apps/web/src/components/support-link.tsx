@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { getSession, hardNavigate } from "@/lib/api";
 import { isProtectedPath } from "@/lib/session-hint";
-import { openSupportLink, settleSupportLink, supportLinkToOpen, takeSupportNotice } from "@/lib/support-link";
+import { checkSupportLink, settleSupportLink, signedInAccount, supportLinkToOpen, takeSupportNotice } from "@/lib/support-link";
 
 let started = false;
 
@@ -14,9 +14,17 @@ let started = false;
  * Opens a read-only support session from an Anvita console link (see lib/support-link.ts), on
  * whichever page the link landed: /home, or /login when nobody was signed in. Also shows the
  * message left by a support session that just ended.
+ *
+ * When someone is already signed in with their own account, they're asked first: a support link
+ * sets their account aside, and only Anvita staff should be opening one.
  */
 export function SupportLinkHandler() {
-  const [state, setState] = useState<null | { phase: "opening" } | { phase: "failed"; title: string; message: string }>(null);
+  const [state, setState] = useState<
+    | null
+    | { phase: "opening" }
+    | { phase: "confirm"; workspaceName: string; account: string; start: () => void }
+    | { phase: "failed"; title: string; message: string }
+  >(null);
 
   useEffect(() => {
     const notice = takeSupportNotice();
@@ -26,16 +34,31 @@ export function SupportLinkHandler() {
     if (!link || started) return;
     started = true;
     setState({ phase: "opening" });
-    void openSupportLink(link).then((r) => {
-      if (r.ok) {
-        // A full load, so nothing from the previous session stays in memory.
-        hardNavigate("/home");
+    void Promise.all([checkSupportLink(link), signedInAccount()]).then(([r, account]) => {
+      if (!r.ok) {
+        settleSupportLink();
+        setState({ phase: "failed", title: r.title, message: r.message });
         return;
       }
-      settleSupportLink();
-      setState({ phase: "failed", title: r.title, message: r.message });
+      if (account !== null) {
+        setState({ phase: "confirm", workspaceName: r.workspaceName, account, start: r.start });
+        return;
+      }
+      open(r.start);
     });
   }, []);
+
+  const open = (start: () => void) => {
+    start();
+    // A full load, so nothing from the previous session stays in memory.
+    hardNavigate("/home");
+  };
+
+  const decline = () => {
+    settleSupportLink();
+    setState(null);
+    toast.message("Support session not opened", { description: "You're still signed in with your own account." });
+  };
 
   const dismiss = () => {
     setState(null);
@@ -56,6 +79,26 @@ export function SupportLinkHandler() {
           <Loader2 className="size-5 animate-spin text-muted-foreground" />
         </div>
       </div>
+    );
+  if (state.phase === "confirm")
+    return (
+      <Dialog open onOpenChange={(o) => !o && decline()}>
+        <DialogContent className="max-w-md" data-testid="support-link-confirm">
+          <span className="flex size-11 items-center justify-center rounded-xl bg-saffron-soft text-saffron">
+            <Eye className="size-5" />
+          </span>
+          <DialogTitle className="mt-4">Open a support session for {state.workspaceName}?</DialogTitle>
+          <DialogDescription className="mt-2">
+            {state.account ? <>You&apos;re signed in as <span className="font-medium text-foreground">{state.account}</span>. </> : <>You&apos;re signed in to Medha. </>}
+            This link opens {state.workspaceName} read-only for Anvita support. Your account is set aside and comes back when the support session ends.
+          </DialogDescription>
+          <p className="mt-2 text-[12.5px] text-muted-foreground">Only continue if you work at Anvita and opened this link from the Anvita console.</p>
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button variant="outline" onClick={decline}>Stay signed in</Button>
+            <Button onClick={() => open(state.start)}>Open support session</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     );
   return (
     <Dialog open onOpenChange={(o) => !o && dismiss()}>

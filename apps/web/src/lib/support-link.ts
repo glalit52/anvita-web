@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { API_URL, endSupportSession, hardNavigate, startSupportSession, supportSession, tokenExpiry, type SupportSessionInfo } from "./api";
+import { API_URL, endSupportSession, getSession, hardNavigate, startSupportSession, supportSession, tokenExpiry, type SupportSessionInfo } from "./api";
 
 /**
  * Support links from the Anvita console:
@@ -70,10 +70,12 @@ export function settleSupportLink() {
   window.dispatchEvent(new Event("anvita:support-link-settled"));
 }
 
-export type OpenResult = { ok: true } | { ok: false; title: string; message: string };
+type LinkProblem = { ok: false; title: string; message: string };
+/** A checked link, not yet opened: `start()` switches this browser into the support session. */
+export type CheckResult = { ok: true; workspaceName: string; start: () => void } | LinkProblem;
 
-const EXPIRED: OpenResult = { ok: false, title: "This support link has expired", message: "Support sessions are short-lived. Start a new session from the Anvita console." };
-const INVALID: OpenResult = { ok: false, title: "This support link isn't valid", message: "It's incomplete or was changed after the Anvita console created it. Open the session from the console again." };
+const EXPIRED: LinkProblem = { ok: false, title: "This support link has expired", message: "Support sessions are short-lived. Start a new session from the Anvita console." };
+const INVALID: LinkProblem = { ok: false, title: "This support link isn't valid", message: "It's incomplete or was changed after the Anvita console created it. Open the session from the console again." };
 
 function payloadOf(token: string): Record<string, unknown> | null {
   if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) return null;
@@ -88,7 +90,7 @@ function payloadOf(token: string): Record<string, unknown> | null {
  * Checks the link, confirms with the API that the token is a live, read-only support session for
  * that workspace, then switches this browser to it (setting aside whoever was signed in).
  */
-export async function openSupportLink(l: SupportLink): Promise<OpenResult> {
+export async function checkSupportLink(l: SupportLink): Promise<CheckResult> {
   const p = payloadOf(l.token);
   if (!p || p.typ !== "support" || !l.workspace || (typeof p.ws === "string" && p.ws !== l.workspace)) return INVALID;
   const exp = tokenExpiry(l.token);
@@ -112,8 +114,26 @@ export async function openSupportLink(l: SupportLink): Promise<OpenResult> {
     workspaceName: l.name.trim() || body.workspaces?.find((w) => w.id === l.workspace)?.name || "this workspace",
     expiresAt: new Date(Number.isFinite(ends) ? ends : Date.now() + 3_600_000).toISOString(),
   };
-  startSupportSession(l.token, l.workspace, info);
-  return { ok: true };
+  return { ok: true, workspaceName: info.workspaceName, start: () => startSupportSession(l.token, l.workspace, info) };
+}
+
+/**
+ * Who is signed in to Medha in this browser with their own account (not a support session), or null.
+ * A support link would set that account aside, so the person is asked first. Returns the name or
+ * email to show, or "" when someone is signed in but /me couldn't be read.
+ */
+export async function signedInAccount(): Promise<string | null> {
+  const s = getSession();
+  if (!s?.accessToken || supportSession()) return null;
+  try {
+    const res = await fetch(`${API_URL}/v1/me`, { headers: { authorization: `Bearer ${s.accessToken}` }, cache: "no-store" });
+    if (!res.ok) return "";
+    const me = (await res.json().catch(() => null)) as { name?: string; email?: string; user?: { name?: string; email?: string } } | null;
+    const u = me?.user ?? me;
+    return u?.name && u?.email ? `${u.name} (${u.email})` : (u?.email ?? u?.name ?? "");
+  } catch {
+    return "";
+  }
 }
 
 // ─── Ending ───

@@ -9,6 +9,7 @@ import { AuthLayout, FormError, PasswordMeter } from "@/components/auth/auth-ui"
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { API_URL, ApiError, get, getSession, hardNavigate, isLive, isVerificationPending, login, loginMfa, logout, signup, verificationFromError, verifyEmailPath } from "@/lib/api";
+import { supportLinkPending } from "@/lib/support-link";
 import { signedInDestination } from "@/lib/session-hint";
 import { useApp } from "@/lib/store";
 
@@ -49,8 +50,9 @@ function LoginInner() {
       useApp.setState({ liveReady: false });
       return;
     }
-    // Already signed in (the proxy normally catches this before the page loads).
-    if (getSession()) hardNavigate(signedInDestination(params.get("next")));
+    // Already signed in (the proxy normally catches this before the page loads). A support link
+    // being checked or confirmed decides where to go itself (see components/support-link.tsx).
+    if (getSession() && !supportLinkPending()) hardNavigate(signedInDestination(params.get("next")));
   }, [live, params, router]);
 
   const [sso, setSso] = useState<{ google: boolean; microsoft: boolean } | null>(null);

@@ -5,8 +5,8 @@ import { Eye, Loader2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { getSession, hardNavigate } from "@/lib/api";
-import { isProtectedPath } from "@/lib/session-hint";
-import { checkSupportLink, settleSupportLink, signedInAccount, supportLinkToOpen, takeSupportNotice } from "@/lib/support-link";
+import { isProtectedPath, signedInDestination } from "@/lib/session-hint";
+import { checkSupportLink, rememberSupportNotice, settleSupportLink, signedInAccount, supportLinkToOpen, takeSupportNotice } from "@/lib/support-link";
 
 let started = false;
 
@@ -57,11 +57,20 @@ export function SupportLinkHandler() {
   const decline = () => {
     settleSupportLink();
     setState(null);
-    toast.message("Support session not opened", { description: "You're still signed in with your own account." });
+    rememberOrToast("Support session not opened", "You're still signed in with your own account.");
+  };
+
+  /** Signed in but parked on /login (the link arrived there): carry on into the app, keeping the message. */
+  const rememberOrToast = (title: string, description: string) => {
+    if (location.pathname === "/login" && getSession()) {
+      rememberSupportNotice(title, description);
+      hardNavigate(signedInDestination(new URLSearchParams(location.search).get("next")));
+    } else toast.message(title, { description });
   };
 
   const dismiss = () => {
     setState(null);
+    if (location.pathname === "/login" && getSession()) return hardNavigate(signedInDestination(new URLSearchParams(location.search).get("next")));
     // Nobody signed in on an app page: carry on to sign-in like any other visit.
     if (isProtectedPath(location.pathname) && !getSession()) hardNavigate(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
   };

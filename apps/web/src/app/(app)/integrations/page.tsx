@@ -16,7 +16,8 @@ import { confirm } from "@/components/ui/confirm";
 import { AppLogo } from "@/components/brand/app-logo";
 import { AddMcpDialog, ConnectDialog, ImportOpenApiDialog, ManageConnectionDrawer, setupLink } from "@/components/integrations/dialogs";
 import { apps, appById } from "@/lib/apps";
-import { useApp } from "@/lib/store";
+import { useApp, useFlag } from "@/lib/store";
+import { PauseAllButton, PauseBanner, useIntegrationPause } from "@/components/integrations/pause-all";
 import type { AppDef } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ListSkeleton, LoadError, Skeleton, useLiveStatus } from "@/components/ui/skeleton";
@@ -36,6 +37,9 @@ export default function IntegrationsPage() {
   const [managing, setManaging] = useState<string | null>(null);
   const [mcpOpen, setMcpOpen] = useState(false);
   const [openApiOpen, setOpenApiOpen] = useState(false);
+  const pause = useIntegrationPause();
+  // MCP servers can be turned off for the workspace in the Anvita console (the API then refuses new ones).
+  const mcpAllowed = useFlag("mcp_servers");
   useEffect(() => {
     if (!ready) return;
     const url = new URL(window.location.href);
@@ -62,15 +66,20 @@ export default function IntegrationsPage() {
         description="Connect your business apps and manage access for Medha workers. Extend the directory with MCP servers and OpenAPI services."
         actions={
           <>
-            <Button variant="outline" onClick={() => setMcpOpen(true)}>
-              <Server /> Add MCP server
-            </Button>
+            {mcpAllowed && (
+              <Button variant="outline" onClick={() => setMcpOpen(true)}>
+                <Server /> Add MCP server
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setOpenApiOpen(true)}>
               <Code2 /> Import OpenAPI
             </Button>
+            <PauseAllButton pause={pause} />
           </>
         }
       />
+
+      <PauseBanner pause={pause} />
 
       <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
         {[
@@ -172,9 +181,11 @@ export default function IntegrationsPage() {
 
       <div className="mt-10 flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold">MCP servers & custom APIs{ready ? ` (${mcpServers.length + customApis.length})` : ""}</h2>
-        <Button size="sm" variant="ghost" onClick={() => setMcpOpen(true)}>
-          <Plus /> Add
-        </Button>
+        {mcpAllowed && (
+          <Button size="sm" variant="ghost" onClick={() => setMcpOpen(true)}>
+            <Plus /> Add
+          </Button>
+        )}
       </div>
       <Card className="mt-3 divide-y divide-border">
         {!ready && !loadError && <ListSkeleton rows={2} dense label="Loading MCP servers and custom APIs…" />}
@@ -293,7 +304,13 @@ export default function IntegrationsPage() {
       </div>
       {catalog.length === 0 && (
         <p className="mt-6 text-center text-[13px] text-muted-foreground">
-          No apps match “{q}”. Missing something? <button className="font-medium text-primary hover:underline cursor-pointer" onClick={() => setOpenApiOpen(true)}>Import its OpenAPI spec</button> or <button className="font-medium text-primary hover:underline cursor-pointer" onClick={() => setMcpOpen(true)}>add an MCP server</button>.
+          No apps match “{q}”. Missing something? <button className="font-medium text-primary hover:underline cursor-pointer" onClick={() => setOpenApiOpen(true)}>Import its OpenAPI spec</button>
+          {mcpAllowed && (
+            <>
+              {" "}or <button className="font-medium text-primary hover:underline cursor-pointer" onClick={() => setMcpOpen(true)}>add an MCP server</button>
+            </>
+          )}
+          .
         </p>
       )}
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -328,7 +345,7 @@ export default function IntegrationsPage() {
 
       <ConnectDialog app={connecting} onClose={() => setConnecting(null)} />
       <ManageConnectionDrawer appId={managing} onClose={() => setManaging(null)} />
-      <AddMcpDialog open={mcpOpen} onOpenChange={setMcpOpen} />
+      <AddMcpDialog open={mcpOpen && mcpAllowed} onOpenChange={setMcpOpen} />
       <ImportOpenApiDialog open={openApiOpen} onOpenChange={setOpenApiOpen} />
     </PageContainer>
   );

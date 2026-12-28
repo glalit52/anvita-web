@@ -106,6 +106,8 @@ export function refreshSession(): Promise<boolean> {
       session = stored; // another tab refreshed already: use its tokens
       return true;
     }
+    // Read-only support sessions have no refresh token: they simply end when their token expires.
+    if (!stored.refreshToken) return false;
     return exchange(stored);
   };
   if (refreshing) return refreshing;
@@ -150,6 +152,8 @@ export async function api<T = any>(method: string, path: string, body?: Body, re
     // Only a session the API actually rejected signs this browser out.
     if (!session && typeof window !== "undefined") window.dispatchEvent(new Event("anvita:signed-out"));
   }
+  // The API stopped accepting the support token (expired, revoked by the owner, or ended in the console).
+  if (res.status === 401 && supportSession()) notifySupportEnded();
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   const data = text ? (() => { try { return JSON.parse(text); } catch { return text; } })() : undefined;
@@ -173,6 +177,7 @@ export async function apiBlob(path: string, retry = true): Promise<Blob> {
   if (session?.workspaceId) headers["x-workspace-id"] = session.workspaceId;
   const res = await fetch(`${API_URL}/v1${path}`, { headers });
   if (res.status === 401 && retry && (await refreshSession())) return apiBlob(path, false);
+  if (res.status === 401 && supportSession()) notifySupportEnded();
   if (!res.ok) throw new ApiError(res.status, "error", `Download failed (${res.status})`);
   return res.blob();
 }
@@ -326,7 +331,8 @@ export async function downloadWorkspaceExport(slug: string) {
 }
 
 export async function logout() {
-  const s = session;
+  // Signing out during a support session also signs out the account that was set aside for it.
+  const s = takeSupportSession()?.staff ?? session;
   setSession(null);
   if (s?.refreshToken) await api("POST", "/auth/logout", { refreshToken: s.refreshToken }).catch(() => {});
 }
@@ -338,42 +344,88 @@ export function clientId(prefix: string) {
 }
 
 // ─── Medha support sessions (platform staff) ─────────────────────────────────
-// A staff member with an approved support grant views the tenant's workspace read-only. Their own
-// session is set aside meanwhile and restored when they end the support session.
+// Anvita staff with an approved support grant open the client app from the Anvita console with a
+// short-lived, read-only token (see components/support-link.tsx). Whoever was signed in to this
+// browser is set aside meanwhile and restored when the support session ends.
 
-const STAFF_KEY = "anvita-staff-session-v1";
+/** localStorage key holding the set-aside session and the support session's details. */
+export const SUPPORT_STORAGE_KEY = "anvita-staff-session-v1";
 
 export interface SupportSessionInfo {
   workspaceName: string;
   expiresAt: string;
 }
 
-export function supportSession(): SupportSessionInfo | null {
+interface StoredSupport {
+  staff: Session | null;
+  info: SupportSessionInfo;
+}
+
+function readSupport(): StoredSupport | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = localStorage.getItem(STAFF_KEY);
-    return raw ? (JSON.parse(raw) as { info: SupportSessionInfo }).info : null;
+    const raw = localStorage.getItem(SUPPORT_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as StoredSupport) : null;
   } catch {
     return null;
   }
 }
 
-export function startSupportSession(accessToken: string, workspaceId: string, info: SupportSessionInfo) {
-  const staff = session;
+/** Removes the support-session record and returns it (with the session set aside for it). */
+function takeSupportSession(): StoredSupport | null {
+  const stored = readSupport();
   try {
-    localStorage.setItem(STAFF_KEY, JSON.stringify({ staff, info }));
+    localStorage.removeItem(SUPPORT_STORAGE_KEY);
+  } catch {
+    // storage unavailable
+  }
+  return stored;
+}
+
+export function supportSession(): SupportSessionInfo | null {
+  return readSupport()?.info ?? null;
+}
+
+export function startSupportSession(accessToken: string, workspaceId: string, info: SupportSessionInfo) {
+  // Opening a second support link keeps the account that was set aside for the first one.
+  const existing = readSupport();
+  const staff = existing ? existing.staff : session;
+  try {
+    localStorage.setItem(SUPPORT_STORAGE_KEY, JSON.stringify({ staff, info } satisfies StoredSupport));
   } catch {
     // without storage the staff member signs in again afterwards
   }
   setSession({ accessToken, refreshToken: "", workspaceId });
 }
 
-export function endSupportSession() {
+/** Ends the support session in this browser. Returns true when a signed-in account was restored. */
+export function endSupportSession(): boolean {
+  const stored = takeSupportSession();
+  setSession(stored?.staff ?? null);
+  return !!stored?.staff;
+}
+
+/** Seconds-since-epoch expiry of a JWT, or null if it can't be read. */
+export function tokenExpiry(jwt: string): number | null {
   try {
-    const raw = localStorage.getItem(STAFF_KEY);
-    localStorage.removeItem(STAFF_KEY);
-    setSession(raw ? ((JSON.parse(raw) as { staff: Session | null }).staff ?? null) : null);
+    const payload = JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) as { exp?: unknown };
+    return typeof payload.exp === "number" ? payload.exp : null;
   } catch {
-    setSession(null);
+    return null;
   }
+}
+
+/** True in a support session whose token has expired (the API no longer accepts it). */
+export function supportSessionExpired() {
+  if (!supportSession() || !session) return false;
+  const exp = tokenExpiry(session.accessToken);
+  return exp !== null && exp * 1000 <= Date.now();
+}
+
+let supportEndedSent = false;
+/** Tells the app (LiveSync) that the support session stopped working, once per page. */
+export function notifySupportEnded() {
+  if (supportEndedSent || typeof window === "undefined") return;
+  supportEndedSent = true;
+  window.dispatchEvent(new Event("anvita:support-ended"));
 }

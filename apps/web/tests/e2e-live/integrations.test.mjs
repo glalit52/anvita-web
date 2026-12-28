@@ -92,3 +92,30 @@ test("SSO landing stores the session; analytics shows live data", async (t) => {
   assert.deepEqual(errors, []);
   assert.ok(API);
 });
+
+test("integrations: pause every connected app in an emergency, then resume", async (t) => {
+  const s = await signup("Pause Owner");
+  const { page, go, errors } = await open(t, s);
+  await go("/integrations");
+  await page.getByTestId("pause-all").click();
+  await page.getByLabel("Reason (shown to your team and kept in the audit log)").fill("HubSpot token may have leaked");
+  await page.getByRole("button", { name: "Pause all apps" }).last().click();
+  const banner = page.getByTestId("integrations-paused");
+  await banner.getByText("Every connected app is paused").waitFor();
+  await banner.getByText(/Paused by Pause Owner/).waitFor();
+  await banner.getByText(/HubSpot token may have leaked/).waitFor();
+  const paused = await apiCall(s, "GET", "/connections/pause");
+  assert.equal(paused.paused, true);
+  assert.equal(paused.reason, "HubSpot token may have leaked");
+
+  // Still paused after a reload; resume.
+  await go("/integrations");
+  await page.getByTestId("resume-all").click();
+  await page.getByRole("button", { name: "Resume all" }).last().click();
+  await page.getByText("Connected apps resumed").waitFor();
+  assert.equal(await page.getByTestId("integrations-paused").count(), 0);
+  assert.equal((await apiCall(s, "GET", "/connections/pause")).paused, false);
+  const audit = (await apiCall(s, "GET", "/audit")).data.map((e) => e.action);
+  for (const a of ["integrations.kill_switch.engaged", "integrations.kill_switch.released"]) assert.ok(audit.includes(a), a);
+  assert.deepEqual(errors, []);
+});

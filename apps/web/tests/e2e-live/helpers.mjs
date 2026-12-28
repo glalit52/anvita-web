@@ -59,34 +59,3 @@ export async function totp(secret) {
   const o = h[h.length - 1] & 15;
   return String((h.readUInt32BE(o) & 0x7fffffff) % 1000000).padStart(6, "0");
 }
-
-/**
- * The platform super admin used by the console tests. Start the API with
- * PLATFORM_ADMIN_EMAILS=e2e-root@livetest-staff.in. The account (with 2-step verification) is created
- * on first use and its secret kept in tests/e2e-live/.staff.json for later runs against the same database.
- */
-export const STAFF_EMAIL = "e2e-root@livetest-staff.in";
-export async function staffSession() {
-  const { readFile, writeFile } = await import("node:fs/promises");
-  const file = new URL("./.staff.json", import.meta.url);
-  const post = async (path, body, token) => {
-    const res = await fetch(`${API}/v1${path}`, { method: "POST", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
-    return { status: res.status, body: await res.json() };
-  };
-  const saved = await readFile(file, "utf8").then(JSON.parse, () => null);
-  if (saved) {
-    const l = await post("/auth/login", { email: STAFF_EMAIL, password: "live-test-password" });
-    for (let i = 0; i < 3; i++) {
-      const m = await post("/auth/mfa", { mfaToken: l.body.mfaToken, code: await totp(saved.secret) });
-      if (m.status === 200) return { email: STAFF_EMAIL, accessToken: m.body.accessToken, refreshToken: m.body.refreshToken, workspaceId: m.body.workspaces[0]?.id };
-      await new Promise((r) => setTimeout(r, 31_000 - (Date.now() % 30_000))); // a used code: wait for the next one
-    }
-    throw new Error("staff sign-in failed");
-  }
-  const s = await post("/auth/signup", { name: "E2E Root", email: STAFF_EMAIL, password: "live-test-password", workspaceName: "Anvita Ops" });
-  if (s.status !== 201 && s.status !== 200) throw new Error(`staff signup failed (${s.status}) — reset the database or delete the account`);
-  const setup = await post("/me/mfa/setup", {}, s.body.accessToken);
-  const en = await post("/me/mfa/enable", { code: await totp(setup.body.secret) }, s.body.accessToken);
-  await writeFile(file, JSON.stringify({ secret: setup.body.secret }));
-  return { email: STAFF_EMAIL, accessToken: en.body.accessToken, refreshToken: en.body.refreshToken, workspaceId: s.body.workspaceId };
-}

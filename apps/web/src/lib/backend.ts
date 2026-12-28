@@ -1,6 +1,6 @@
 "use client";
 import { toast } from "sonner";
-import { API_URL, ApiError, del, get, getSession, patch, post, put, refreshSession } from "./api";
+import { API_URL, ApiError, del, get, getSession, notifySupportEnded, patch, post, put, refreshSession, supportSessionExpired } from "./api";
 import { useApp } from "./store";
 import type {
   ApiKey,
@@ -110,6 +110,14 @@ export const load = {
     const [w, settings] = await Promise.all([get("/workspace"), get("/workspace/settings")]);
     set({ creditsTotal: w.creditsTotal, creditsUsed: w.creditsUsed, installedPacks: w.installedPacks, settings, workspaceInfo: { name: w.name, plan: w.plan, region: w.region, renewsOn: w.renewsOn ? shortDate(w.renewsOn) : "—", role: w.role, lifecycle: w.lifecycle } });
   },
+  /** Feature flags from the Anvita console. An API without the route (or a failed read) leaves every feature on; the API still enforces them. */
+  async flags() {
+    try {
+      set({ flags: ((await get<{ flags?: Record<string, boolean> }>("/workspace/flags")).flags ?? {}) });
+    } catch {
+      set({ flags: {} });
+    }
+  },
   async me() {
     const me = await get("/me");
     const u = me.user;
@@ -206,7 +214,7 @@ export async function loadThread(id: string) {
 
 /** Load everything the screens need. Order matters only where a slice depends on workers. */
 export async function hydrate() {
-  await Promise.all([load.workspace(), load.me(), load.apps(), load.threads(), load.approvals(), load.connections(), load.mcp(), load.workers(), load.members(), load.policies(), load.knowledge(), load.memories(), load.skills(), load.developers(), load.notifications(), load.audit(), load.inbox()]);
+  await Promise.all([load.workspace(), load.flags(), load.me(), load.apps(), load.threads(), load.approvals(), load.connections(), load.mcp(), load.workers(), load.members(), load.policies(), load.knowledge(), load.memories(), load.skills(), load.developers(), load.notifications(), load.audit(), load.inbox()]);
   await Promise.all([load.runs(), load.queues(), load.evals()]);
   set({ liveReady: true, liveError: null });
 }
@@ -647,6 +655,15 @@ function handle(type: string, data: S) {
       return set({ approvals: upsert(st.approvals, mapApproval(data)) });
     case "notification.created":
       return set({ notifications: upsert(st.notifications, mapNotification(data)) });
+    case "workspace.settings": {
+      // Changes published by the API (today: the integration pause switch); "" means the key was removed.
+      const next = { ...st.settings };
+      for (const [k, v] of Object.entries(data as Record<string, string | number | boolean>)) {
+        if (v === "") delete next[k];
+        else next[k] = v;
+      }
+      return set({ settings: next });
+    }
     case "connection.updated": {
       const c = mapConnection(data);
       return set({ connections: st.connections.some((x) => x.appId === c.appId) ? st.connections.map((x) => (x.appId === c.appId ? c : x)) : [...st.connections, c] });
@@ -670,7 +687,7 @@ function handle(type: string, data: S) {
   }
 }
 
-const EVENT_TYPES = ["message.created", "message.updated", "thread.created", "thread.updated", "thread.deleted", "approval.created", "approval.updated", "notification.created", "connection.updated", "connection.deleted", "queue.updated", "inbox.updated", "billing.updated", "run.created", "run.updated"];
+const EVENT_TYPES = ["message.created", "message.updated", "thread.created", "thread.updated", "thread.deleted", "approval.created", "approval.updated", "notification.created", "connection.updated", "connection.deleted", "workspace.settings", "queue.updated", "inbox.updated", "billing.updated", "run.created", "run.updated"];
 
 export function connectEvents() {
   const s = getSession();
@@ -700,6 +717,8 @@ export function connectEvents() {
     // Usually an expired access token or a dropped connection: refresh and reconnect from the last event.
     es.close();
     if (source !== es) return;
+    // A read-only support session can't be refreshed: once its token expires, end it.
+    if (supportSessionExpired()) return notifySupportEnded();
     setTimeout(() => void refreshSession().then((ok) => (ok ? connectEvents() : getSession() && setTimeout(connectEvents, 5000))), 2000);
   };
 }

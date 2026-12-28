@@ -204,9 +204,17 @@ export async function login(email: string, password: string): Promise<AuthRespon
   return r;
 }
 
+export interface MfaResult extends AuthResponse {
+  /** Where a Google / Microsoft sign-in was heading. */
+  redirect?: string;
+  recoveryCodeUsed?: boolean;
+  recoveryCodesRemaining?: number;
+}
+
+/** Second sign-in step (after a password, Google / Microsoft, or joining a workspace). */
 export async function loginMfa(mfaToken: string, code: string) {
-  const r = await api<AuthResponse>("POST", "/auth/mfa", { mfaToken, code });
-  setSession({ accessToken: r.accessToken, refreshToken: r.refreshToken, workspaceId: r.workspaces[0]?.id ?? null });
+  const r = await api<MfaResult>("POST", "/auth/mfa", { mfaToken, code });
+  setSession({ accessToken: r.accessToken, refreshToken: r.refreshToken, workspaceId: r.workspaceId ?? r.workspaces[0]?.id ?? null });
   return r;
 }
 
@@ -264,9 +272,9 @@ export async function signup(input: { name: string; email: string; password: str
   return r;
 }
 
-export async function acceptInvite(token: string, password: string, name?: string): Promise<AuthResponse | VerificationPending> {
-  const r = await api<AuthResponse | VerificationPending>("POST", "/auth/accept-invite", { token, password, name });
-  if (isVerificationPending(r)) return r;
+export async function acceptInvite(token: string, password: string, name?: string): Promise<AuthResponse | VerificationPending | { mfaRequired: true; mfaToken: string; workspaceId: string }> {
+  const r = await api<AuthResponse | VerificationPending | { mfaRequired: true; mfaToken: string; workspaceId: string }>("POST", "/auth/accept-invite", { token, password, name });
+  if (isVerificationPending(r) || "mfaRequired" in r) return r;
   setSession({ accessToken: r.accessToken, refreshToken: r.refreshToken, workspaceId: r.workspaceId ?? null });
   return r;
 }

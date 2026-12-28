@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, CircleCheck, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, ShieldCheck } from "lucide-react";
+import { ArrowRight, CircleCheck, Eye, EyeOff, KeyRound, Loader2, Lock, Mail } from "lucide-react";
 import { AuthLayout, FormError, PasswordMeter } from "@/components/auth/auth-ui";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { API_URL, ApiError, get, getSession, hardNavigate, isLive, isVerificatio
 import { supportLinkPending } from "@/lib/support-link";
 import { signedInDestination } from "@/lib/session-hint";
 import { useApp } from "@/lib/store";
+import { MfaChallengeForm, recoveryNotice } from "@/components/security/two-step-kit";
 
 function GoogleIcon() {
   return (
@@ -94,25 +95,12 @@ function LoginInner() {
   };
 
   // Two-step verification: after the password, ask for the authenticator (or recovery) code.
-  const [mfa, setMfa] = useState<{ token: string; code: string } | null>(null);
+  const [mfa, setMfa] = useState<{ token: string; email: string } | null>(null);
   const finish = (onboarding: boolean) => {
     useApp.setState({ liveReady: false });
     const next = workspaceReturnPath(params.get("next"));
     hardNavigate(onboarding ? (next ? "/onboarding?next=" + encodeURIComponent(next) : "/onboarding") : next ?? "/home", false);
   };
-  const submitMfa = async () => {
-    if (!mfa) return;
-    setError(null);
-    setLoading("otp");
-    try {
-      await loginMfa(mfa.token, mfa.code.trim());
-      finish(false);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
-      setLoading(null);
-    }
-  };
-
   /** Live mode: real email + password auth against the API. */
   const submitLive = async () => {
     if (saml?.enforced && mode !== "signup") return ssoRedirect(saml.loginUrl);
@@ -127,7 +115,7 @@ function LoginInner() {
       }
       const r = await login(form.email.trim(), form.password);
       if ("mfaRequired" in r) {
-        setMfa({ token: r.mfaToken, code: "" });
+        setMfa({ token: r.mfaToken, email: form.email.trim() });
         setLoading(null);
         return;
       }
@@ -190,29 +178,15 @@ function LoginInner() {
           )}
 
           {(mfa) ? (
-            <form
-              className="mt-7 grid gap-4"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void submitMfa();
+            <MfaChallengeForm
+              email={mfa.email}
+              onSubmit={async (code) => {
+                const r = await loginMfa(mfa.token, code);
+                recoveryNotice(r);
+                finish(false);
               }}
-            >
-              <div className="flex items-start gap-3 rounded-xl border border-primary/15 bg-primary-soft p-3.5 text-[13px] text-primary-soft-foreground">
-                <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-                Enter the 6-digit code from your authenticator app, or one of your recovery codes.
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="mfa-code">Verification code</Label>
-                <Input id="mfa-code" className="h-11 text-center font-mono text-lg tracking-[0.3em]" autoComplete="one-time-code" inputMode="numeric" autoFocus value={mfa.code} onChange={(e) => setMfa({ ...mfa, code: e.target.value })} required />
-              </div>
-              {error && <FormError message={error} />}
-              <Button type="submit" size="lg" className="h-11" disabled={!!loading}>
-                {loading === "otp" && <Loader2 className="animate-spin" />} Verify and continue
-              </Button>
-              <button type="button" className="text-[13px] font-medium text-muted-foreground hover:text-foreground cursor-pointer" onClick={() => { setMfa(null); setError(null); }}>
-                ← Use a different account
-              </button>
-            </form>
+              onCancel={() => { setMfa(null); setError(null); }}
+            />
           ) : (
             <form
               className="grid gap-4"

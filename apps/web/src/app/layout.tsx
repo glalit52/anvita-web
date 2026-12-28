@@ -6,6 +6,13 @@ import { brand, siteOrigin } from "@/lib/site";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+// Search Console "HTML tag" ownership codes (comma separated), e.g. for Google's OAuth brand
+// verification. Read at build time: set GOOGLE_SITE_VERIFICATION on the web service, then redeploy.
+const googleVerification = (process.env.GOOGLE_SITE_VERIFICATION ?? "")
+  .split(",")
+  .map((t) => t.trim())
+  .filter(Boolean);
+
 const poppins = Poppins({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-poppins", display: "swap" });
 
 export const metadata: Metadata = {
@@ -25,6 +32,7 @@ export const metadata: Metadata = {
   appleWebApp: { title: brand.name, statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false, email: false, address: false },
   robots: { index: false, follow: false },
+  ...(googleVerification.length ? { verification: { google: googleVerification } } : {}),
 };
 
 export const viewport: Viewport = {

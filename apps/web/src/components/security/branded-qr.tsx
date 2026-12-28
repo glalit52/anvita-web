@@ -35,6 +35,8 @@ export function BrandedQr({ value, size = 208, className, label = "QR code" }: {
 
   const S = 0.96; // module size, leaving a hairline between modules
   const R = 0.3; // corner radius
+  const e = (S - 2 * R).toFixed(2);
+  const tail = `h${e}a${R},${R} 0 0 1 ${R},${R}v${e}a${R},${R} 0 0 1 -${R},${R}h-${e}a${R},${R} 0 0 1 -${R},-${R}v-${e}a${R},${R} 0 0 1 ${R},-${R}z`;
   const cells: string[] = [];
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
@@ -42,7 +44,7 @@ export function BrandedQr({ value, size = 208, className, label = "QR code" }: {
       const px = x + quiet;
       const py = y + quiet;
       // A rounded square (as one path for the whole code, so it stays a single element).
-      cells.push(`M${px + 0.02 + R},${py + 0.02}h${S - 2 * R}a${R},${R} 0 0 1 ${R},${R}v${S - 2 * R}a${R},${R} 0 0 1 -${R},${R}h-${S - 2 * R}a${R},${R} 0 0 1 -${R},-${R}v-${S - 2 * R}a${R},${R} 0 0 1 ${R},-${R}z`);
+      cells.push(`M${(px + 0.02 + R).toFixed(2)},${(py + 0.02).toFixed(2)}${tail}`);
     }
   }
   const eyes = [

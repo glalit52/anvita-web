@@ -195,7 +195,7 @@ export function TwoStepCard() {
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-2 text-[14px] font-medium">
               Authenticator app
-              {s.mfaEnabled ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>}
+              {s.mfaEnabled ? <Badge variant="success">On</Badge> : <Badge>Off</Badge>}
             </p>
             <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
               {s.mfaEnabled
@@ -377,7 +377,7 @@ function Heading() {
 }
 
 function Panel({ children, tone }: { children: React.ReactNode; tone?: "danger" }) {
-  return <div className={cn("grid gap-5 border-t border-border p-5 animate-in fade-in-0 slide-in-from-top-1 duration-200", tone === "danger" ? "bg-danger-soft/40" : "bg-subtle/60")}>{children}</div>;
+  return <div className={cn("grid gap-5 border-t border-border p-5", tone === "danger" ? "bg-danger-soft/40" : "bg-subtle/60")}>{children}</div>;
 }
 
 function Actions({ children }: { children: React.ReactNode }) {

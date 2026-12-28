@@ -10,7 +10,7 @@ export function SectionHeader({ title, description, actions }: { title: string; 
   );
 }
 
-export function SettingRow({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+export function SettingRow({ title, description, children }: { title: string; description?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-3 border-b border-border px-5 py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between">
       <div className="max-w-lg">

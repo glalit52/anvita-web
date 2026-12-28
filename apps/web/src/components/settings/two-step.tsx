@@ -122,6 +122,8 @@ export function TwoStepCard() {
   const required = (s.mfaRequired || params.get("mfa") === "required") && !s.mfaEnabled;
   const rc = s.recoveryCodes;
   const low = !!rc && rc.remaining <= 3;
+  // Just turned on: show it as on while the recovery codes are being saved.
+  const on = s.mfaEnabled || (flow?.kind === "setup" && flow.step === 2);
 
   // ─── Turning it on ───
   const startSetup = () =>
@@ -189,16 +191,16 @@ export function TwoStepCard() {
       <Card className="overflow-hidden">
         {/* Status */}
         <div className="flex flex-wrap items-center gap-4 border-b border-border p-5 last:border-0">
-          <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", s.mfaEnabled ? "bg-success-soft text-success" : "bg-muted text-muted-foreground")}>
-            {s.mfaEnabled ? <ShieldCheck className="size-5" /> : <ShieldOff className="size-5" />}
+          <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", on ? "bg-success-soft text-success" : "bg-muted text-muted-foreground")}>
+            {on ? <ShieldCheck className="size-5" /> : <ShieldOff className="size-5" />}
           </span>
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-2 text-[14px] font-medium">
               Authenticator app
-              {s.mfaEnabled ? <Badge variant="success">On</Badge> : <Badge>Off</Badge>}
+              {on ? <Badge variant="success">On</Badge> : <Badge>Off</Badge>}
             </p>
             <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
-              {s.mfaEnabled
+              {on
                 ? <>Asked for after your password and after Google or Microsoft sign-in.{fmt(s.mfaEnrolledAt) ? ` On since ${fmt(s.mfaEnrolledAt)}.` : ""}</>
                 : "Add a second step to sign-in with a code from Google Authenticator, Microsoft Authenticator, 1Password or Authy. Works with password, Google and Microsoft sign-in."}
             </p>
@@ -284,7 +286,7 @@ export function TwoStepCard() {
             )}
 
             {/* Move to a new phone */}
-            <SettingRow title="Authenticator app" description="Got a new phone or want to use a different app? Move two-step verification to it. Other devices are signed out.">
+            <SettingRow title="Phone or app" description="Got a new phone or want to use a different app? Move two-step verification to it. Other devices are signed out.">
               {!support && flow?.kind !== "move" && (
                 <Button variant="outline" size="sm" onClick={() => open({ kind: "move", step: 0 })}>
                   <Smartphone /> Move to a new phone

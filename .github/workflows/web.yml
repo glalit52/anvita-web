@@ -25,6 +25,8 @@ jobs:
       DATABASE_URL: postgres://anvita:anvita@localhost:5432/anvita_test
       WEB_URL: http://localhost:3100
       CORS_ORIGINS: http://localhost:3100
+      # Test signups skip the inbox step; the backend requires verification by default.
+      EMAIL_VERIFICATION: "off"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

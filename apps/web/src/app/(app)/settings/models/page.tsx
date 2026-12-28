@@ -13,6 +13,7 @@ import { SectionHeader, SettingRow } from "@/components/settings-section";
 import { Field } from "@/components/settings/field";
 import { useApp, useSetting } from "@/lib/store";
 import { del, get, isLive, put } from "@/lib/api";
+import { LoadError, Loading, Skeleton } from "@/components/ui/skeleton";
 
 const tiers = [
   { id: "fast", name: "Fast", model: "Claude Haiku", use: "Classification, routing, extraction", share: "41%" },
@@ -123,6 +124,7 @@ function TierCard({ t, live }: { t: (typeof tiers)[number]; live?: { model: stri
 
 interface LiveModels {
   provider: "anthropic" | "scripted" | "byo";
+  ready?: boolean;
   tiers: { id: "fast" | "balanced" | "precise"; model: string; enabled: boolean; calls: number; share: number }[];
   apiKey: { last4: string; addedAt: string | null } | null;
   totalCalls30d: number;
@@ -135,7 +137,7 @@ function AnthropicKeyDialog({ open, onOpenChange, onSaved }: { open: boolean; on
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogTitle>Use your own Anthropic API key</DialogTitle>
-        <DialogDescription className="mt-1">All of this workspace's model calls go to your Anthropic account, and model tokens stop using Anvita credits. The key is verified, encrypted, and never shown again.</DialogDescription>
+        <DialogDescription className="mt-1">All of this workspace's model calls go to your Anthropic account, and model tokens stop using Medha credits. The key is verified, encrypted, and never shown again.</DialogDescription>
         <form
           className="mt-5 grid gap-4"
           onSubmit={async (e) => {
@@ -173,9 +175,14 @@ export default function ModelsPage() {
   const live = isLive();
   const [info, setInfo] = useState<LiveModels | null>(null);
   const [keyOpen, setKeyOpen] = useState(false);
-  const reload = () => get<LiveModels>("/models").then(setInfo, () => {});
+  const [infoError, setInfoError] = useState<string | null>(null);
+  const reload = () =>
+    get<LiveModels>("/models").then(
+      (m) => (setInfo(m), setInfoError(null)),
+      (e: Error) => setInfoError(e.message),
+    );
   useEffect(() => {
-    if (live) void reload();
+    void reload();
   }, [live]);
   const [keysJson, setKeysJson] = useSetting<string>("models.byoKeys", "[]");
   const [routing, setRouting] = useSetting<string>("models.routing", "balanced");
@@ -188,25 +195,33 @@ export default function ModelsPage() {
 
   return (
     <>
-      <SectionHeader title="Models & data" description="AnvitaFusion routes each step to the cheapest model that passes your tests." />
+      <SectionHeader title="Models & data" description="Automatic routing sends each step to the cheapest model that passes your tests." />
       <div className="grid gap-3 md:grid-cols-2">
         {tiers.map((t) => (
           <TierCard key={t.id} t={t} live={info?.tiers.find((x) => x.id === t.id)} />
         ))}
-        {live ? (
+        {((
           <Card className="p-4" data-testid="byo-key">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[14px] font-semibold">Your Anthropic key</p>
                 <p className="text-[12.5px] text-muted-foreground">Bill model usage to your own Anthropic account</p>
               </div>
-              {!info?.apiKey && (
+              {info && !info.apiKey && (
                 <Button size="sm" variant="outline" onClick={() => setKeyOpen(true)}>
                   <KeyRound /> Add key
                 </Button>
               )}
             </div>
-            {info?.apiKey ? (
+            {!info ? (
+              infoError ? (
+                <LoadError className="mt-3" compact message={infoError} onRetry={() => { setInfoError(null); void reload(); }} />
+              ) : (
+                <Loading className="mt-3" label="Loading model settings…">
+                  <Skeleton className="h-9 w-full rounded-lg" />
+                </Loading>
+              )
+            ) : info.apiKey ? (
               <div className="mt-3 flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-[12.5px]">
                 <Badge variant="success">
                   <Check /> Verified
@@ -218,7 +233,7 @@ export default function ModelsPage() {
                   aria-label="Remove Anthropic key"
                   className="rounded p-1 text-muted-foreground hover:text-danger cursor-pointer"
                   onClick={async () => {
-                    if (!(await confirm({ title: "Remove your Anthropic key?", description: "Model calls go back to Anvita-managed models and use credits again.", confirmLabel: "Remove", danger: true }))) return;
+                    if (!(await confirm({ title: "Remove your Anthropic key?", description: "Model calls go back to Medha-managed models and use credits again.", confirmLabel: "Remove", danger: true }))) return;
                     await del("/models/key");
                     toast("Key removed");
                     void reload();
@@ -228,64 +243,28 @@ export default function ModelsPage() {
                 </button>
               </div>
             ) : (
-              <p className="mt-3 text-[12.5px] text-muted-foreground">{info?.provider === "scripted" ? "This server runs the offline demo model — add a key to use Claude." : "Using Anvita-managed Claude models."} Other providers (Bedrock, Vertex) can be added by your developers in the model router.</p>
+              info?.ready === false ? (
+                <p className="mt-3 rounded-lg bg-warning-soft px-3 py-2 text-[12.5px] text-warning">
+                  <span className="font-medium">No model is connected yet.</span> Add an Anthropic API key (from console.anthropic.com → API keys) to turn on Ask Medha and your Workers. Usage is billed to your Anthropic account.
+                </p>
+              ) : (
+                <p className="mt-3 text-[12.5px] text-muted-foreground">{info?.provider === "scripted" ? "This server runs the offline demo model — add a key to use Claude." : "Using Medha-managed Claude models."} Other providers (Bedrock, Vertex) can be added by your developers in the model router.</p>
+              )
             )}
           </Card>
-        ) : (
-        <Card className="p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[14px] font-semibold">Bring your own</p>
-              <p className="text-[12.5px] text-muted-foreground">Bedrock, Vertex, Azure OpenAI or vLLM</p>
-            </div>
-            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-              <KeyRound /> Add key
-            </Button>
-          </div>
-          <div className="mt-3 flex flex-col gap-2">
-            {keys.length === 0 && <p className="text-[12.5px] text-muted-foreground">For residency or air-gapped needs. No keys added.</p>}
-            {keys.map((k, i) => (
-              <div key={i} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-[12.5px]">
-                <Badge variant="success">
-                  <Check /> Connected
-                </Badge>
-                <span className="flex-1 truncate">
-                  {k.provider} · <span className="font-mono">••••{k.last4}</span> · {k.region}
-                </span>
-                <button
-                  aria-label={`Remove ${k.provider} key`}
-                  className="rounded p-1 text-muted-foreground hover:text-danger cursor-pointer"
-                  onClick={async () => {
-                    if (await confirm({ title: `Remove ${k.provider} key?`, description: "Steps that use it fall back to Anvita-managed models.", confirmLabel: "Remove", danger: true })) {
-                      setKeysJson(JSON.stringify(keys.filter((_, j) => j !== i)));
-                      log("model.key.removed", k.provider);
-                    }
-                  }}
-                >
-                  <Trash2 className="size-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </Card>
-        )}
+        ))}
       </div>
       <Card className="mt-6">
-        <SettingRow title="Routing strategy" description="How AnvitaFusion picks a model when a step is set to Auto">
+        <SettingRow title="Routing strategy" description="How Automatic routing picks a model when a step is set to Auto">
           <Select value={routing} onChange={(e) => { setRouting(e.target.value); toast.success("Routing strategy updated"); }} className="w-56" aria-label="Routing strategy">
             <option value="economy">Lower cost (Balanced model for planning)</option>
             <option value="balanced">Balanced cost & quality</option>
             <option value="quality">Highest quality (Precise model for chat & Workers)</option>
           </Select>
         </SettingRow>
-        <SettingRow title="Fallback model" description={live ? "If Claude declines a request, retry it on another model in the same call" : "Retry on another allowed model in the same region if the primary is unavailable"}>
+        <SettingRow title="Fallback model" description={("If Claude declines a request, retry it on another model in the same call")}>
           <Switch checked={fallback} onCheckedChange={(v) => { setFallback(v); toast.success("Saved"); }} aria-label="Fallback on outage" />
         </SettingRow>
-        {!live && (
-          <SettingRow title="Region pinning" description="Only call model endpoints hosted in the workspace's region">
-            <Switch checked={pin} onCheckedChange={(v) => { setPin(v); toast.success("Saved"); log("models.region_pinning", v ? "on" : "off"); }} aria-label="Region pinning" />
-          </SettingRow>
-        )}
         <SettingRow title="Web browsing" description="Allow Medha to search and read public websites">
           <Switch checked={web} onCheckedChange={(v) => { setWeb(v); toast.success("Saved"); }} aria-label="Web browsing" />
         </SettingRow>

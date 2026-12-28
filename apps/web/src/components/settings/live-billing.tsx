@@ -13,8 +13,9 @@ import { apiBlob, get, post, put } from "@/lib/api";
 import { load } from "@/lib/backend";
 import { downloadFile } from "@/lib/download";
 import { useApp } from "@/lib/store";
-import { subscribeCheckout } from "@/lib/billing";
+import { BILLING_CHANGED, subscribeCheckout, type PayProvider } from "@/lib/billing";
 import { cn, formatCredits } from "@/lib/utils";
+import { CardGridSkeleton, FormSkeleton, ListSkeleton, LoadError, Skeleton } from "@/components/ui/skeleton";
 
 type PlanId = "starter" | "growth" | "business" | "enterprise";
 interface Plan {
@@ -75,28 +76,48 @@ export function LivePlans() {
   const [yearly, setYearly] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const profile = useApp((s) => s.profile);
-  const reload = () => get<PlansResponse>("/billing/plans").then(setData, (e) => toast.error((e as Error).message));
+  const [via, setVia] = useState<PayProvider>("razorpay");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const reload = () =>
+    get<PlansResponse>("/billing/plans").then(
+      (d) => (setData(d), setLoadError(null)),
+      (e: Error) => (data ? toast.error(e.message) : setLoadError(e.message)),
+    );
   useEffect(() => {
     void reload();
+    const onChange = () => void reload();
+    window.addEventListener(BILLING_CHANGED, onChange);
+    return () => window.removeEventListener(BILLING_CHANGED, onChange);
   }, []);
-  if (!data) return <Card className="mt-6 p-5 text-[13px] text-muted-foreground">Loading plans…</Card>;
+  if (!data)
+    return loadError ? (
+      <LoadError className="mt-6" message={loadError} onRetry={() => { setLoadError(null); void reload(); }} />
+    ) : (
+      <div className="mt-6">
+        <Skeleton className="mb-3 h-4 w-32" />
+        <CardGridSkeleton className="gap-3 sm:grid-cols-2 xl:grid-cols-4" count={4} />
+      </div>
+    );
   const { subscription: sub, usage } = data;
   const current = data.plans.find((p) => p.id === sub.plan) ?? data.plans[0];
+  const both = data.providers.razorpay && data.providers.stripe;
+  const chosen: PayProvider | undefined = both ? via : undefined;
 
   const choose = async (p: Plan) => {
     if (p.id === "enterprise") {
-      window.location.href = "mailto:sales@anvita.ai?subject=Anvita%20Enterprise";
+      window.location.href = "mailto:sales@anvita.ai?subject=Medha%20Enterprise";
       return;
     }
     const downgrade = (p.price ?? 0) < (current.price ?? 0);
     if (downgrade && !(await confirm({ title: `Move to ${p.name}?`, description: p.id === "starter" ? "Paid features stop at the end of the current period. Limits above Starter (members, Workers, connections) stop new additions." : "The new plan starts with your next billing period.", confirmLabel: `Switch to ${p.name}` }))) return;
     setBusy(p.id);
     try {
-      const r = await subscribeCheckout(p.id, yearly ? "year" : "month", { name: profile.name, email: profile.email });
+      const r = await subscribeCheckout(p.id, yearly ? "year" : "month", { name: profile.name, email: profile.email }, chosen);
       if (r === "redirected") return;
       if (r === "activated") toast.success(`You're on ${p.name}`);
       if (r === "scheduled") toast.success(`${p.name} starts when the current period ends`);
-      if (r === "paid") toast.success(`Payment received — ${p.name} activates as soon as the provider confirms it`);
+      if (r === "paid") toast.success(`Payment confirmed — you're on ${p.name}`);
+      if (r === "pending") toast(`Payment received — ${p.name} activates automatically once the provider clears it`);
       await Promise.all([reload(), load.workspace()]);
     } catch (e) {
       toast.error((e as Error).message);
@@ -176,6 +197,17 @@ export function LivePlans() {
 
       <div className="mb-3 mt-8 flex items-center justify-between">
         <h3 className="text-[15px] font-semibold">Plans</h3>
+        <div className="ml-auto mr-2 flex items-center gap-2">
+          {both && (
+            <div className="inline-flex rounded-lg bg-muted p-0.5 text-[12.5px]" role="group" aria-label="Pay with">
+              {(["razorpay", "stripe"] as const).map((v) => (
+                <button key={v} type="button" onClick={() => setVia(v)} aria-pressed={via === v} className={cn("rounded-md px-3 py-1.5 cursor-pointer", via === v ? "bg-card font-medium shadow-sm" : "text-muted-foreground")}>
+                  {v === "razorpay" ? "Razorpay" : "Stripe"}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="inline-flex rounded-lg bg-muted p-0.5 text-[12.5px]" role="group" aria-label="Billing period">
           {[false, true].map((y) => (
             <button key={String(y)} onClick={() => setYearly(y)} className={cn("rounded-md px-3 py-1.5 cursor-pointer", yearly === y ? "bg-card font-medium shadow-sm" : "text-muted-foreground")}>
@@ -221,10 +253,20 @@ export function LivePlans() {
 export function BillingProfileCard() {
   const [p, setP] = useState<Profile | null>(null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    get<Profile>("/billing/profile").then(setP, () => {});
-  }, []);
-  if (!p) return null;
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const fetchProfile = () => {
+    setLoadError(null);
+    get<Profile>("/billing/profile").then(setP, (e: Error) => setLoadError(e.message));
+  };
+  useEffect(fetchProfile, []);
+  if (!p)
+    return loadError ? (
+      <LoadError compact message={loadError} onRetry={fetchProfile} />
+    ) : (
+      <Card className="p-5">
+        <FormSkeleton rows={2} className="sm:grid sm:grid-cols-2 sm:gap-4" />
+      </Card>
+    );
   const set = (k: keyof Profile) => (e: React.ChangeEvent<HTMLInputElement>) => setP({ ...p, [k]: e.target.value });
   return (
     <Card className="p-5">
@@ -268,12 +310,22 @@ export function BillingProfileCard() {
 /** Tax invoices with PDF download. */
 export function LiveInvoices() {
   const [rows, setRows] = useState<Invoice[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    get<{ data: Invoice[] }>("/billing/invoices").then((r) => setRows(r.data), () => setRows([]));
-  }, []);
+    const load = () =>
+      get<{ data: Invoice[] }>("/billing/invoices").then(
+        (r) => (setRows(r.data), setLoadError(null)),
+        (e: Error) => setLoadError(e.message),
+      );
+    void load();
+    window.addEventListener(BILLING_CHANGED, load);
+    return () => window.removeEventListener(BILLING_CHANGED, load);
+  }, [attempt]);
+  if (rows === null && loadError) return <LoadError compact message={loadError} onRetry={() => { setLoadError(null); setAttempt((n) => n + 1); }} />;
   return (
     <Card className="divide-y divide-border" data-testid="invoices">
-      {rows === null && <p className="px-5 py-4 text-[13px] text-muted-foreground">Loading…</p>}
+      {rows === null && <ListSkeleton className="p-3" rows={3} dense label="Loading invoices…" />}
       {rows?.length === 0 && <p className="px-5 py-4 text-[13px] text-muted-foreground">No invoices yet — they appear here for every subscription charge and credit purchase.</p>}
       {rows?.map((i) => (
         <div key={i.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-[13px]">

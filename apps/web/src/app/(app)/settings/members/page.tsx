@@ -16,12 +16,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { confirm } from "@/components/ui/confirm";
 import { SectionHeader } from "@/components/settings-section";
 import { Field, isEmail } from "@/components/settings/field";
+import { SkeletonRows, useLiveStatus } from "@/components/ui/skeleton";
 
 const roles: { r: Role; label: string; d: string }[] = [
   { r: "owner", label: "Owner", d: "Billing, security, everything" },
   { r: "admin", label: "Admin", d: "Members, policies, connections" },
   { r: "builder", label: "Builder", d: "Create & publish Workers" },
-  { r: "member", label: "Member", d: "Use Anvita and shared Workers" },
+  { r: "member", label: "Member", d: "Use Medha and shared Workers" },
   { r: "viewer", label: "Viewer", d: "Read-only dashboards & runs" },
 ];
 
@@ -53,7 +54,7 @@ function InviteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogTitle>Invite a teammate</DialogTitle>
-        <DialogDescription className="mt-1">They’ll get an email to join Kesar Foods on Anvita. Seats are free — you pay per workspace.</DialogDescription>
+        <DialogDescription className="mt-1">They’ll get an email to join this workspace on Medha. Seats are free — you pay per workspace.</DialogDescription>
         <form onSubmit={submit} className="mt-5 grid gap-4" noValidate>
           <Field label="Full name" error={nameError}>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Riya Kapoor" autoFocus />
@@ -86,6 +87,7 @@ function InviteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
 
 export default function MembersPage() {
   const members = useApp((s) => s.members);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const updateMember = useApp((s) => s.updateMember);
   const removeMember = useApp((s) => s.removeMember);
   const [q, setQ] = useState("");
@@ -93,12 +95,13 @@ export default function MembersPage() {
   const list = members.filter((m) => (m.name + m.email + m.role).toLowerCase().includes(q.toLowerCase()));
   const active = members.filter((m) => m.status === "active").length;
   const invited = members.length - active;
+  const ssoCount = members.filter((m) => m.sso).length;
 
   return (
     <>
       <SectionHeader
         title="Members & roles"
-        description={`${members.length} seats · ${active} active${invited ? ` · ${invited} invited` : ""} · provisioned via Google Workspace SSO + SCIM`}
+        description={!ready ? "Who can use this workspace and what they can do · credits are shared, not per seat" : `${members.length} ${members.length === 1 ? "member" : "members"} · ${active} active${invited ? ` · ${invited} invited` : ""}${ssoCount ? ` · ${ssoCount} via single sign-on` : ""} · credits are shared, not per seat`}
         actions={
           <Button onClick={() => setInviteOpen(true)}>
             <UserPlus /> Invite
@@ -121,7 +124,8 @@ export default function MembersPage() {
             </tr>
           </THead>
           <tbody>
-            {list.length === 0 && (
+            {!ready && <SkeletonRows cols={5} rows={4} error={loadError} onRetry={retry} />}
+            {ready && list.length === 0 && (
               <tr>
                 <TD colSpan={5} className="py-8 text-center text-muted-foreground">
                   No members match “{q}”.
@@ -181,7 +185,7 @@ export default function MembersPage() {
                         >
                           Copy email
                         </DropdownMenuItem>
-                        {isLive() && m.status === "active" && (
+                        {(m.status === "active") && (
                           <DropdownMenuItem
                             onSelect={async () => {
                               if (!(await confirm({ title: `Sign ${m.name} out everywhere?`, description: "All their sessions end immediately (e.g. a lost laptop). They can sign in again.", confirmLabel: "Sign out", danger: true }))) return;

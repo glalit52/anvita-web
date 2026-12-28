@@ -11,10 +11,11 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Field } from "@/components/settings/field";
 import { useApp } from "@/lib/store";
 import { cn, sleep } from "@/lib/utils";
+import { brand } from "@/lib/site";
 
 const articles = [
   { cat: "Getting started", q: "What can I ask Medha to do?", a: "Anything that uses your connected apps, the web or code: reports and PDFs, spreadsheets and reconciliations, dashboards, research, drafting emails and messages, updating records. Medha shows a plan and a credit estimate before it starts and asks before it sends, pays or changes anything." },
-  { cat: "Getting started", q: "Where can I talk to Medha?", a: "In the web app, Slack, Microsoft Teams, WhatsApp and Discord. It's the same Anvita everywhere — one memory, one set of Workers and the same approval rules." },
+  { cat: "Getting started", q: "Where can I talk to Medha?", a: "In the web app, Slack, Microsoft Teams, WhatsApp and Discord. It's the same Medha everywhere — one memory, one set of Workers and the same approval rules." },
   { cat: "AI Workers", q: "What is an AI Worker?", a: "A saved, reliable workflow that runs on a schedule, trigger, queue, phone line or API. Deterministic steps run as code; only judgment steps use AI. Workers are versioned, tested with eval suites and governed by your policies." },
   { cat: "AI Workers", q: "How do I turn a chat into a Worker?", a: "After a successful run, click “Save as AI Worker”. Medha compiles the run into a workflow, detects inputs (dates, recipients), lets you set a schedule and approvals, runs a test with side effects stubbed and publishes v1." },
   { cat: "AI Workers", q: "How do canary releases work?", a: "In Versions, release a draft to a percentage of traffic. If success rate or cost regresses, the release rolls back automatically. Every publish must pass the eval gate." },
@@ -47,7 +48,7 @@ export default function HelpPage() {
 
   return (
     <PageContainer className="max-w-5xl">
-      <PageHeader title="Help & docs" description="Answers, shortcuts and a direct line to the Anvita team." />
+      <PageHeader title="Help & docs" description="Answers, shortcuts and a direct line to the Medha team." />
       <div className="relative mt-6">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search help articles — e.g. approvals, credits, WhatsApp" className="h-11 pl-9 text-[14px]" />
@@ -118,7 +119,9 @@ export default function HelpPage() {
               <CardTitle className="flex items-center gap-2">
                 <LifeBuoy className="size-4" /> Contact support
               </CardTitle>
-              <p className="text-[12.5px] text-muted-foreground">Business plan · typical reply under 2 hours</p>
+              <p className="text-[12.5px] text-muted-foreground">
+                Opens an email to <span className="font-medium text-foreground">{brand.supportEmail}</span> with your workspace details filled in. We reply within one business day.
+              </p>
             </CardHeader>
             <CardContent>
               <form
@@ -127,12 +130,9 @@ export default function HelpPage() {
                   e.preventDefault();
                   setTouched(true);
                   if (message.trim().length < 10) return;
-                  setSending(true);
-                  await sleep(900);
-                  setSending(false);
-                  setMessage("");
-                  setTouched(false);
-                  toast.success(`Ticket #${Math.floor(40000 + Math.random() * 9999)} created — we'll reply to ${profile.email}`);
+                  const { workspaceInfo, profile } = useApp.getState();
+                  const body = `${message.trim()}\n\n—\nWorkspace: ${workspaceInfo.name} (${workspaceInfo.plan})\nFrom: ${profile.name} <${profile.email}>\nPage: ${window.location.origin}/help`;
+                  window.location.href = `mailto:${brand.supportEmail}?subject=${encodeURIComponent(`[Medha · ${topic}] ${workspaceInfo.name}`)}&body=${encodeURIComponent(body)}`;
                 }}
               >
                 <Field label="Topic">
@@ -147,8 +147,8 @@ export default function HelpPage() {
                 <Field label="Message" error={touched && message.trim().length < 10 ? "Tell us a bit more (at least 10 characters)" : undefined}>
                   <Textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="What's going on?" />
                 </Field>
-                <Button type="submit" disabled={sending}>
-                  {sending && <Loader2 className="animate-spin" />} Send to support
+                <Button type="submit">
+                  {sending && <Loader2 className="animate-spin" />} Open email draft
                 </Button>
               </form>
             </CardContent>

@@ -10,14 +10,14 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { SectionHeader, SettingRow } from "@/components/settings-section";
-import { MemberLimitsCard } from "@/components/settings/member-limits";
 import { Field } from "@/components/settings/field";
 import { useApp, useSetting } from "@/lib/store";
 import { downloadFile } from "@/lib/download";
 import { get, isLive, patch } from "@/lib/api";
-import { checkout, useBillingInfo, type BillingInfo } from "@/lib/billing";
+import { checkout, reconcileBilling, useBillingInfo, verifyStripeReturn, type BillingInfo, type PayProvider } from "@/lib/billing";
 import { BillingProfileCard, LiveInvoices, LivePlans } from "@/components/settings/live-billing";
 import { cn, formatCredits, sleep } from "@/lib/utils";
+import { LoadError, Loading, Skeleton, useLiveStatus } from "@/components/ui/skeleton";
 
 const plans = [
   { name: "Starter", price: "₹0", sub: "trial credits", features: ["2,000 trial credits", "Slack or WhatsApp", "Ask Medha + 1 Worker"] },
@@ -46,10 +46,13 @@ function TopUpDialog({ open, onOpenChange, payment, info }: { open: boolean; onO
   const [pick, setPick] = useState(1);
   const [paying, setPaying] = useState(false);
   // Live: prices come from the server (incl. volume discount); tax is added at checkout.
-  const livePacks = isLive() && info?.packs.length ? info.packs.map((p) => ({ credits: p.credits, price: p.price, tag: p.discount ? `Save ${Math.round(p.discount * 100)}%` : undefined, total: p.total })) : null;
+  const livePacks = (info?.packs.length) ? info.packs.map((p) => ({ credits: p.credits, price: p.price, tag: p.discount ? `Save ${Math.round(p.discount * 100)}%` : undefined, total: p.total })) : null;
   const list: { credits: number; price: number; tag?: string; total?: number }[] = livePacks ?? packs;
   const pack = list[Math.min(pick, list.length - 1)];
-  const provider = info?.razorpay ? "Razorpay (UPI, cards, netbanking)" : info?.stripe ? "Stripe Checkout" : null;
+  const both = !!(info?.razorpay && info?.stripe);
+  const [via, setVia] = useState<PayProvider>("razorpay");
+  const chosen: PayProvider | null = both ? via : info?.razorpay ? "razorpay" : info?.stripe ? "stripe" : null;
+  const provider = chosen === "razorpay" ? "Razorpay (UPI, cards, netbanking, wallets)" : chosen === "stripe" ? "Stripe Checkout (cards and local methods)" : null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -69,22 +72,27 @@ function TopUpDialog({ open, onOpenChange, payment, info }: { open: boolean; onO
             </button>
           ))}
         </div>
+        {both && <ProviderPicker value={via} onChange={setVia} />}
         <p className="mt-3 text-[12px] text-muted-foreground">
-          + {Math.round((info?.taxRate ?? 0.18) * 100)}% GST ({inr(Math.round(pack.price * (info?.taxRate ?? 0.18)))}) · {isLive() ? (provider ? `pay with ${provider}` : "recorded as a manual top-up (no payment provider configured)") : `charged to ${payment}`}
+          + {Math.round((info?.taxRate ?? 0.18) * 100)}% GST ({inr(Math.round(pack.price * (info?.taxRate ?? 0.18)))}) · {((provider ? `pay with ${provider}` : "checkout unavailable until a payment provider is configured"))}
         </p>
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button
-            disabled={paying}
+            disabled={paying || !provider || !info?.packs.length}
             onClick={async () => {
               setPaying(true);
-              if (isLive() && provider) {
+              if ((provider)) {
                 try {
-                  const result = await checkout(pack.credits, { name: profile.name, email: profile.email });
+                  const result = await checkout(pack.credits, { name: profile.name, email: profile.email }, chosen ?? undefined);
                   if (result === "paid") {
                     toast.success(`${formatCredits(pack.credits)} credits added`);
+                    onOpenChange(false);
+                  }
+                  if (result === "pending") {
+                    toast("Payment received — it's still processing at the provider. Credits are added automatically once it clears.");
                     onOpenChange(false);
                   }
                   if (result === "redirected") return;
@@ -94,11 +102,7 @@ function TopUpDialog({ open, onOpenChange, payment, info }: { open: boolean; onO
                 setPaying(false);
                 return;
               }
-              await sleep(1100);
-              buy(pack.credits);
               setPaying(false);
-              onOpenChange(false);
-              toast.success(isLive() ? `${formatCredits(pack.credits)} credits added` : `${formatCredits(pack.credits)} credits added — GST invoice emailed`);
             }}
           >
             {paying ? <Loader2 className="animate-spin" /> : <CreditCard />} Pay {inr(pack.total ?? Math.round(pack.price * (1 + (info?.taxRate ?? 0.18))))}
@@ -170,25 +174,39 @@ export default function BillingPage() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const c = q.get("checkout");
-    if (!c) return;
-    if (c === "success") toast.success("Payment received — credits appear as soon as the provider confirms it");
-    else toast("Checkout cancelled");
-    window.history.replaceState(null, "", window.location.pathname);
+    const sessionId = q.get("session_id");
+    if (c) window.history.replaceState(null, "", window.location.pathname);
+    if (c === "cancelled") toast("Checkout cancelled");
+    void (async () => {
+      if (c === "success" && sessionId) {
+        try {
+          const r = await verifyStripeReturn(sessionId);
+          if (r.status === "paid") toast.success(r.kind === "credits" ? `${formatCredits(r.credits ?? 0)} credits added` : `Payment confirmed — you're on the ${r.plan ? r.plan[0].toUpperCase() + r.plan.slice(1) : "new"} plan`);
+          else if (r.status === "pending") toast("Payment received — it's still processing at Stripe. We'll apply it automatically once it clears.");
+          else toast.error("The payment didn't go through. No charge was applied.");
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : "Couldn't confirm the payment yet — we'll keep checking");
+        }
+      } else if (c === "success") toast.success("Payment received — confirming with the provider");
+      // Pick up anything unfinished: a tab closed mid-payment, or a payment that cleared later.
+      await reconcileBilling().then((n) => n > 0 && toast.success("A pending payment was confirmed"), () => {});
+    })();
   }, []);
   const used = useApp((s) => s.creditsUsed);
   const total = useApp((s) => s.creditsTotal);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const log = useApp((s) => s.log);
   const [plan, setPlan] = useSetting<string>("billing.plan", "Business");
   const [payment, setPayment] = useSetting<string>("billing.payment", "UPI AutoPay · priya@okicici");
   // Live: limits the API enforces (0 = none). Demo: sample values.
   const live = isLive();
-  const [capRaw, setCap] = useSetting<string>(live ? "billing.monthlyCap" : "billing.cap", live ? "0" : "220000");
-  const [askRaw, setAsk] = useSetting<string>(live ? "billing.runCap" : "billing.askAbove", live ? "0" : "2000");
+  const [capRaw, setCap] = useSetting<string>(("billing.monthlyCap"), ("0"));
+  const [askRaw, setAsk] = useSetting<string>(("billing.runCap"), ("0"));
   const cap = String(capRaw);
   const ask = String(askRaw);
   const [monthUsed, setMonthUsed] = useState<number | null>(null);
   useEffect(() => {
-    if (live) get<{ usedThisMonth: number }>("/billing/limits").then((r) => setMonthUsed(r.usedThisMonth), () => {});
+    get<{ usedThisMonth: number }>("/billing/limits").then((r) => setMonthUsed(r.usedThisMonth), () => {});
   }, [live]);
   const [alerts, setAlerts] = useSetting<boolean>("billing.alerts", true);
   const [capDraft, setCapDraft] = useState(cap);
@@ -198,7 +216,7 @@ export default function BillingPage() {
   useEffect(() => setAskDraft(ask), [ask]);
   const [topUp, setTopUp] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
-  const pct = (used / total) * 100;
+  const pct = total ? (used / total) * 100 : 0;
   const dirty = capDraft !== cap || askDraft !== ask;
 
   return (
@@ -207,6 +225,20 @@ export default function BillingPage() {
         title="Billing & usage"
         description="Credits are per workspace — not per seat. Invite your whole team."
       />
+      {!ready ? (
+        loadError ? (
+          <LoadError message={loadError} onRetry={retry} />
+        ) : (
+          <Card className="p-5">
+            <Loading label="Loading credit usage…">
+              <Skeleton className="h-3 w-56" />
+              <Skeleton className="mt-3 h-7 w-44" />
+              <Skeleton className="mt-5 h-2 w-full rounded-full" />
+              <Skeleton className="mt-3 h-3 w-72 max-w-full" />
+            </Loading>
+          </Card>
+        )
+      ) : (
       <Card className="p-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -224,75 +256,29 @@ export default function BillingPage() {
           {formatCredits(Math.max(0, total - used))} credits left · at the current pace you'll use ~{formatCredits(Math.round(used * 1.5))} this cycle.
         </p>
       </Card>
-
-      {isLive() ? (
-        <LivePlans />
-      ) : (
-      <div className="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        {plans.map((p) => {
-          const current = plan === p.name;
-          return (
-            <div key={p.name} className={cn("flex flex-col rounded-2xl border bg-card p-5", current ? "border-primary shadow-[0_0_0_3px] shadow-primary/15" : "border-border")}>
-              <div className="flex items-center justify-between">
-                <p className="text-[15px] font-semibold">{p.name}</p>
-                {current && <Badge variant="primary">Current</Badge>}
-              </div>
-              <p className="mt-2 text-2xl font-semibold">{p.price}</p>
-              <p className="text-[12px] text-muted-foreground">{p.sub}</p>
-              <ul className="mt-4 flex flex-1 flex-col gap-1.5 text-[13px]">
-                {p.features.map((f) => (
-                  <li key={f} className="flex gap-2">
-                    <Check className="mt-0.5 size-3.5 shrink-0 text-success" /> {f}
-                  </li>
-                ))}
-              </ul>
-              <Button
-                variant={current ? "secondary" : "outline"}
-                className="mt-4"
-                disabled={current}
-                onClick={() => {
-                  if (p.name === "Enterprise") {
-                    toast.success("Thanks! Our team will reach out within one business day.");
-                    log("billing.enterprise_inquiry", "Enterprise plan");
-                    return;
-                  }
-                  setPlan(p.name);
-                  log("billing.plan_changed", p.name);
-                  toast.success(`Switched to ${p.name} — prorated on your next invoice`);
-                }}
-              >
-                {current ? "Current plan" : p.name === "Enterprise" ? "Talk to sales" : "Switch"}
-              </Button>
-            </div>
-          );
-        })}
-      </div>
       )}
+
+      {((
+        <LivePlans />
+      ))}
 
       <h3 className="mb-3 mt-8 text-[15px] font-semibold">Budgets & alerts</h3>
       <Card>
         <SettingRow
-          title={live ? "Monthly spend limit (credits)" : "Workspace monthly cap (credits)"}
-          description={live ? `New tasks are refused and running ones stop once this month's usage reaches the limit. 0 = no limit.${monthUsed !== null ? ` Used this month: ${formatCredits(monthUsed)}.` : ""}` : "Pause non-critical runs when reached; critical Workers can overdraft up to 10%"}
+          title={("Monthly spend limit (credits)")}
+          description={(`New tasks are refused and running ones stop once this month's usage reaches the limit. 0 = no limit.${monthUsed !== null ? ` Used this month: ${formatCredits(monthUsed)}.` : ""}`)}
         >
-          <Input inputMode="numeric" value={capDraft} onChange={(e) => setCapDraft(e.target.value.replace(/\D/g, ""))} className="w-36" aria-label="Monthly cap" />
+          {ready ? <Input inputMode="numeric" value={capDraft} onChange={(e) => setCapDraft(e.target.value.replace(/\D/g, ""))} className="w-36" aria-label="Monthly cap" /> : <Skeleton className="h-9 w-36 rounded-lg" />}
         </SettingRow>
         <SettingRow
-          title={live ? "Limit per task (credits)" : "Ask before expensive tasks (credits)"}
-          description={live ? "A single task or Worker run stops when it uses more than this. 0 = no limit." : "Medha asks for confirmation when a single task is estimated above"}
+          title={("Limit per task (credits)")}
+          description={("A single task or Worker run stops when it uses more than this. 0 = no limit.")}
         >
-          <Input inputMode="numeric" value={askDraft} onChange={(e) => setAskDraft(e.target.value.replace(/\D/g, ""))} className="w-36" aria-label="Ask above" />
+          {ready ? <Input inputMode="numeric" value={askDraft} onChange={(e) => setAskDraft(e.target.value.replace(/\D/g, ""))} className="w-36" aria-label="Ask above" /> : <Skeleton className="h-9 w-36 rounded-lg" />}
         </SettingRow>
         <SettingRow title="Alerts" description="Notify owners at 50%, 80% and 100% of the monthly plan">
           <Switch checked={alerts} onCheckedChange={(v) => { setAlerts(v); toast.success(`Budget alerts ${v ? "on" : "off"}`); }} aria-label="Budget alerts" />
         </SettingRow>
-        {!isLive() && (
-          <SettingRow title="Payment method" description={`${payment} · GST invoice to Kesar Foods Pvt Ltd (27AAKCK4410C1ZP)`}>
-            <Button variant="outline" size="sm" onClick={() => setPayOpen(true)}>
-              <CreditCard /> Update
-            </Button>
-          </SettingRow>
-        )}
         <div className="flex justify-end gap-2 px-5 py-3">
           <Button variant="ghost" size="sm" disabled={!dirty} onClick={() => { setCapDraft(cap); setAskDraft(ask); }}>
             Discard
@@ -301,7 +287,7 @@ export default function BillingPage() {
             size="sm"
             disabled={!dirty || !capDraft || !askDraft}
             onClick={async () => {
-              if (live) {
+              {
                 try {
                   const next = await patch<Record<string, string | number | boolean>>("/workspace/settings", { "billing.monthlyCap": Number(capDraft), "billing.runCap": Number(askDraft) });
                   useApp.setState({ settings: next });
@@ -322,45 +308,17 @@ export default function BillingPage() {
         </div>
       </Card>
 
-      <h3 className="mb-3 mt-8 text-[15px] font-semibold">Limits per person</h3>
-      <MemberLimitsCard />
-
-      {isLive() && (
+      {((
         <>
           <h3 className="mb-3 mt-8 text-[15px] font-semibold">Billing details (GST)</h3>
           <BillingProfileCard />
         </>
-      )}
+      ))}
 
       <h3 className="mb-3 mt-8 text-[15px] font-semibold">Invoices</h3>
-      {isLive() ? (
+      {((
         <LiveInvoices />
-      ) : (
-      <Card className="divide-y divide-border">
-        {isLive() && payments.length === 0 && <p className="px-5 py-4 text-[13px] text-muted-foreground">No payments yet.</p>}
-        {(isLive() ? payments.map((p) => ({ id: p.id, date: new Date(p.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }), amount: p.amount, status: p.status })) : invoices.map((i) => ({ ...i, status: "paid" as const }))).map((i) => (
-          <div key={i.id} className="flex items-center gap-3 px-5 py-3 text-[13px]">
-            <span className="font-mono text-[12px]">{i.id}</span>
-            <span className="flex-1 text-muted-foreground">{i.date}</span>
-            <span className="tabular-nums">{inr(i.amount)}</span>
-            <Badge variant={i.status === "paid" ? "success" : i.status === "failed" ? "danger" : "default"} className="capitalize">{i.status === "created" ? "Pending" : i.status}</Badge>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Download ${i.id}`}
-              onClick={() =>
-                downloadFile(
-                  `${i.id}.txt`,
-                  `TAX INVOICE ${i.id}\nAnvita Pvt Ltd · GSTIN 27AAXCA0000A1Z5\nBill to: ${isLive() ? workspace.name : "Kesar Foods Pvt Ltd · GSTIN 27AAKCK4410C1ZP"}\nDate: ${i.date}\n\n${isLive() ? "Credit top-up               " : "Subscription (Business plan)"}  ${inr(Math.round(i.amount / 1.18))}\nIGST 18%                        ${inr(i.amount - Math.round(i.amount / 1.18))}\nTotal                           ${inr(i.amount)}\n`,
-                )
-              }
-            >
-              <Download />
-            </Button>
-          </div>
-        ))}
-      </Card>
-      )}
+      ))}
 
       <TopUpDialog key={topUp ? "t-open" : "t-closed"} open={topUp} onOpenChange={(o) => { setTopUp(o); if (!o) refreshBilling(); }} payment={payment} info={billing} />
       <PaymentDialog
@@ -375,5 +333,17 @@ export default function BillingPage() {
         }}
       />
     </>
+  );
+}
+
+function ProviderPicker({ value, onChange }: { value: PayProvider; onChange: (v: PayProvider) => void }) {
+  return (
+    <div className="mt-4 inline-flex rounded-lg bg-muted p-0.5 text-[12.5px]" role="group" aria-label="Pay with">
+      {(["razorpay", "stripe"] as const).map((v) => (
+        <button key={v} type="button" onClick={() => onChange(v)} aria-pressed={value === v} className={cn("rounded-md px-3 py-1.5 cursor-pointer", value === v ? "bg-card font-medium shadow-sm" : "text-muted-foreground")}>
+          {v === "razorpay" ? "Razorpay · UPI, cards, netbanking" : "Stripe · cards"}
+        </button>
+      ))}
+    </div>
   );
 }

@@ -11,6 +11,7 @@ import { Input, Label } from "@/components/ui/input";
 import { SettingRow } from "@/components/settings-section";
 import { get, post, replaceTokens } from "@/lib/api";
 import { downloadFile } from "@/lib/download";
+import { LoadError, Loading, Skeleton } from "@/components/ui/skeleton";
 
 interface Me {
   security: { mfaEnabled: boolean; hasPassword: boolean; mfaRequired: boolean; sessionMethod: string | null; ip: string };
@@ -24,11 +25,34 @@ export function TwoStepCard() {
   const [code, setCode] = useState("");
   const [codes, setCodes] = useState<string[] | null>(null);
   const [disabling, setDisabling] = useState(false);
-  const refresh = () => get<Me>("/me").then((m) => setMe(m.security), () => {});
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const refresh = () =>
+    get<Me>("/me").then(
+      (m) => (setMe(m.security), setLoadError(null)),
+      (e: Error) => setLoadError(e.message),
+    );
   useEffect(() => {
     void refresh();
   }, []);
-  if (!me) return null;
+  if (!me)
+    return (
+      <>
+        <h3 className="mb-3 mt-8 text-[15px] font-semibold">Two-step verification</h3>
+        {loadError ? (
+          <LoadError compact message={loadError} onRetry={() => { setLoadError(null); void refresh(); }} />
+        ) : (
+          <Card className="p-5">
+            <Loading className="flex items-center justify-between gap-4" label="Loading two-step verification…">
+              <div className="flex-1">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="mt-2 h-3 w-72 max-w-full" />
+              </div>
+              <Skeleton className="h-8 w-20 rounded-lg" />
+            </Loading>
+          </Card>
+        )}
+      </>
+    );
 
   const start = async () => {
     const r = await post<{ secret: string; otpauthUrl: string }>("/me/mfa/setup");

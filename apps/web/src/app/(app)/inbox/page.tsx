@@ -8,18 +8,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { Segmented } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/input";
+import { post } from "@/lib/api";
+import { load } from "@/lib/backend";
+import { Select, Textarea } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/misc";
 import type { InboxConversation } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ListSkeleton, LoadError, ThreadSkeleton, useLiveStatus } from "@/components/ui/skeleton";
 
 const sentimentTone = { negative: "danger", neutral: "default", positive: "success" } as const;
-
-const suggestions: Record<string, string> = {
-  c1: "Hi Meera, this is Rahul from Kesar Foods. I've approved your full refund of ₹6,499 — you'll see it in 3–5 working days (UPI refunds are usually instant). So sorry about the boxes! 🙏",
-  c2: "Arjun ji, main IT team se Anita bol rahi hoon. Aapki identity verify karne ke liye kripya apna employee ID aur manager ka naam batayein — phir main MFA reset kar dungi.",
-  c3: "Hi Sana! Aman from Kesar Foods corporate gifting here. We can do 250 custom-branded hampers by 5 Nov. Could you share your logo and preferred budget per box? I'll send a quote within the hour.",
-};
 
 function ChannelIcon({ c, size = 30 }: { c: InboxConversation; size?: number }) {
   if (c.channel === "whatsapp") return <AppLogo appId="whatsapp" size={size} />;
@@ -31,7 +28,16 @@ function ChannelIcon({ c, size = 30 }: { c: InboxConversation; size?: number }) 
 }
 
 export default function InboxPage() {
+  const members = useApp(s => s.members);
+  const [threshold, setThreshold] = useState(60);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const [assigning, setAssigning] = useState(false);
   const inbox = useApp((s) => s.inbox);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const state = useApp((s) => s.inboxState);
   const updateInbox = useApp((s) => s.updateInbox);
   const log = useApp((s) => s.log);
@@ -41,6 +47,10 @@ export default function InboxPage() {
   const resolved = inbox.filter((c) => state[c.id]?.resolved);
   const list = view === "open" ? open : resolved;
   const [selected, setSelected] = useState(inbox[0]?.id ?? "");
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (id) setSelected(id);
+  }, []);
   const [draft, setDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const c = list.find((x) => x.id === selected) ?? list[0];
@@ -79,6 +89,11 @@ export default function InboxPage() {
         <div className="border-b border-border px-4 py-3">
           <h1 className="text-[16px] font-semibold">Handoff inbox</h1>
           <p className="text-[12px] text-muted-foreground">Conversations Workers escalated to a person</p>
+          <label className="my-3 flex items-center gap-2 text-xs">Flag waits over
+            <Select className="w-32" value={threshold} onChange={event => setThreshold(Number(event.target.value))}>
+              {[15, 30, 60, 120, 240].map(value => <option key={value} value={value}>{value} min</option>)}
+            </Select>
+          </label>
           <Segmented
             className="mt-3"
             value={view}
@@ -88,12 +103,13 @@ export default function InboxPage() {
               if (first) setSelected(first.id);
             }}
             options={[
-              { value: "open", label: `Open ${open.length}` },
-              { value: "resolved", label: `Resolved ${resolved.length}` },
+              { value: "open", label: ready ? `Open ${open.length}` : "Open" },
+              { value: "resolved", label: ready ? `Resolved ${resolved.length}` : "Resolved" },
             ]}
           />
         </div>
-        {list.length === 0 && <p className="px-4 py-8 text-center text-[13px] text-muted-foreground">{view === "open" ? "No open handoffs — your Workers are handling everything. 🎉" : "Nothing resolved yet."}</p>}
+        {!ready && !loadError && <ListSkeleton rows={6} dense className="p-2" label="Loading handoffs…" />}
+        {ready && list.length === 0 && <p className="px-4 py-8 text-center text-[13px] text-muted-foreground">{view === "open" ? "No open handoffs — your Workers are handling everything. 🎉" : "Nothing resolved yet."}</p>}
         {list.map((x) => (
           <button key={x.id} onClick={() => setSelected(x.id)} className={cn("flex w-full gap-3 border-b border-border px-4 py-3 text-left hover:bg-subtle cursor-pointer", c?.id === x.id && "bg-primary-soft/50")}>
             <ChannelIcon c={x} />
@@ -106,7 +122,8 @@ export default function InboxPage() {
               <div className="mt-1 flex gap-1">
                 <Badge variant={sentimentTone[x.sentiment]}>{x.sentiment}</Badge>
                 <Badge variant="outline">{x.language}</Badge>
-                {state[x.id]?.taken && <Badge variant="primary">You</Badge>}
+                {!state[x.id]?.resolved && x.waitingSince && now - Date.parse(x.waitingSince) >= threshold * 60000 && <Badge variant="danger">Overdue</Badge>}
+                {state[x.id]?.taken && <Badge variant="primary">{x.assignee || "Assigned"}</Badge>}
               </div>
             </div>
           </button>
@@ -115,7 +132,17 @@ export default function InboxPage() {
 
       {!c ? (
         <div className="flex flex-1 items-center justify-center p-8">
-          <EmptyState icon={<Headset />} title="Nothing selected" description="Pick a conversation on the left." />
+          {!ready ? (
+            loadError ? <LoadError className="w-full" message={loadError} onRetry={retry} /> : <ThreadSkeleton className="py-0" />
+          ) : open.length || resolved.length ? (
+            <EmptyState icon={<Headset />} title="Pick a conversation" description="Choose a handoff on the left to read the transcript, reply to the customer and resolve it." />
+          ) : (
+            <EmptyState
+              icon={<Headset />}
+              title="No handoffs yet"
+              description="When a customer-facing Worker can't finish a conversation — a refund above its limit, an angry customer, a question it can't answer — it hands the chat to a person here, with the full transcript."
+            />
+          )}
         </div>
       ) : (
         <div className="flex min-w-0 flex-1 flex-col">
@@ -141,6 +168,23 @@ export default function InboxPage() {
               </Button>
             ) : (
               <>
+                <Select className="w-44" aria-label="Assign conversation" value="" disabled={assigning} onChange={async event => {
+                  const memberId = event.target.value;
+                  if (!memberId) return;
+                  setAssigning(true);
+                  try {
+                    await post(`/inbox/${c.id}/assign`, { memberId });
+                    await load.inbox();
+                    toast.success("Conversation assigned");
+                  } catch (error) {
+                    toast.error((error as Error).message);
+                  } finally {
+                    setAssigning(false);
+                  }
+                }}>
+                  <option value="">{c.assignee ? "Transfer from " + c.assignee : "Assign to…"}</option>
+                  {members.filter(m => m.status === "active" && m.role !== "viewer").map(m => <option key={m.id} value={m.id}>{m.name} · {m.email}</option>)}
+                </Select>
                 {st.taken ? (
                   <Button
                     size="sm"
@@ -207,7 +251,7 @@ export default function InboxPage() {
                       aria-label="Reply"
                       className="min-w-0 flex-1 bg-transparent px-2 text-[13.5px] outline-none"
                     />
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(suggestions[c.id] ?? `Hi ${c.customer.split(" ")[0]}, thanks for your patience — I'm looking into this now.`)}>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(`Hi ${c.customer.split(" ")[0]}, thanks for your patience — I'm looking into this now.`)}>
                       <Sparkles /> Suggest
                     </Button>
                     <Button type="submit" size="icon-sm" aria-label="Send" disabled={!draft.trim()}>

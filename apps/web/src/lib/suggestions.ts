@@ -8,7 +8,7 @@ export interface LiveSuggestion { id: string; title: string; evidence: string; p
 export const useSuggestions = create<{ items: LiveSuggestion[] | null; load: () => Promise<void>; decide: (id: string, action: "accept" | "dismiss") => Promise<void> }>((set) => ({
   items: null,
   load: async () => {
-    if (!isLive()) return;
+
     try {
       set({ items: (await get<{ data: LiveSuggestion[] }>("/suggestions")).data });
     } catch {

@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Copy, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useApp, useSetting } from "@/lib/store";
@@ -15,6 +15,7 @@ import { confirm } from "@/components/ui/confirm";
 import { SectionHeader } from "@/components/settings-section";
 import { Field } from "@/components/settings/field";
 import { cn } from "@/lib/utils";
+import { ListSkeleton, LoadError, useLiveStatus } from "@/components/ui/skeleton";
 
 type Draft = Pick<Policy, "name" | "appliesTo" | "condition" | "effect" | "approvers" | "enabled">;
 const empty: Draft = { name: "", appliesTo: "", condition: "always", effect: "approve", approvers: "Owner", enabled: true };
@@ -96,7 +97,7 @@ function RuleDialog({ open, onOpenChange, initial, onSave }: { open: boolean; on
               </Select>
             </Field>
           )}
-          <div className="rounded-xl bg-[#0f1020] p-3 font-mono text-[11.5px] leading-relaxed text-[#d6d7f5]">
+          <div className="rounded-xl bg-[#0a0d14] p-3 font-mono text-[11.5px] leading-relaxed text-slate-200">
             <pre className="whitespace-pre-wrap">{toCedar({ ...d, name: d.name || "Untitled rule", appliesTo: d.appliesTo || "*", id: "preview", hits30d: 0 })}</pre>
           </div>
           <div className="flex justify-end gap-2">
@@ -113,12 +114,21 @@ function RuleDialog({ open, onOpenChange, initial, onSave }: { open: boolean; on
 
 export default function PoliciesPage() {
   const policies = useApp((s) => s.policies);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const addPolicy = useApp((s) => s.addPolicy);
   const updatePolicy = useApp((s) => s.updatePolicy);
   const removePolicy = useApp((s) => s.removePolicy);
   const [view, setView] = useState<"rules" | "code">("rules");
   const [editing, setEditing] = useState<Policy | null>(null);
   const [open, setOpen] = useState(false);
+  const [action, setAction] = useState("");
+  useEffect(() => {
+    const requested = new URLSearchParams(location.search).get("action");
+    if (requested && /^[a-zA-Z0-9_.-]+$/.test(requested)) {
+      setAction(requested);
+      setOpen(true);
+    }
+  }, []);
   const [fallback, setFallback] = useSetting<string>("policies.fallbackMinutes", "15");
   const [defaultMode, setDefaultMode] = useSetting<string>("policies.defaultNewApps", "approve-writes");
   const [escalate, setEscalate] = useSetting<string>("policies.escalation", "backup");
@@ -142,6 +152,7 @@ export default function PoliciesPage() {
             />
             <Button
               onClick={() => {
+                setAction("");
                 setEditing(null);
                 setOpen(true);
               }}
@@ -153,7 +164,9 @@ export default function PoliciesPage() {
       />
       {view === "rules" ? (
         <Card className="divide-y divide-border">
-          {policies.length === 0 && <p className="px-5 py-8 text-center text-[13px] text-muted-foreground">No rules yet. Medha will ask before every write.</p>}
+          {!ready && !loadError && <ListSkeleton className="p-3" rows={4} dense label="Loading rules…" />}
+          {!ready && loadError && <LoadError className="m-4" compact message={loadError} onRetry={retry} />}
+          {ready && policies.length === 0 && <p className="px-5 py-8 text-center text-[13px] text-muted-foreground">No rules yet. Medha will ask before every write.</p>}
           {policies.map((p) => (
             <div key={p.id} className={cn("flex flex-wrap items-center gap-3 px-5 py-4", !p.enabled && "opacity-60")}>
               <ShieldCheck className="size-4 text-primary" />
@@ -206,7 +219,7 @@ export default function PoliciesPage() {
         </Card>
       ) : (
         <div className="relative">
-          <pre className="overflow-x-auto rounded-xl border border-border bg-[#0f1020] p-5 font-mono text-[12.5px] leading-relaxed text-[#d6d7f5]">{code || "// no rules"}</pre>
+          <pre className="overflow-x-auto rounded-xl border border-border bg-[#0a0d14] p-5 font-mono text-[12.5px] leading-relaxed text-slate-200">{code || "// no rules"}</pre>
           <button
             onClick={() => {
               navigator.clipboard?.writeText(code);
@@ -248,7 +261,7 @@ export default function PoliciesPage() {
         key={open ? (editing?.id ?? "new") : "closed"}
         open={open}
         onOpenChange={setOpen}
-        initial={editing ? { name: editing.name, appliesTo: editing.appliesTo, condition: editing.condition, effect: editing.effect, approvers: editing.approvers ?? "Owner", enabled: editing.enabled } : empty}
+        initial={editing ? { name: editing.name, appliesTo: editing.appliesTo, condition: editing.condition, effect: editing.effect, approvers: editing.approvers ?? "Owner", enabled: editing.enabled } : { ...empty, appliesTo: action || empty.appliesTo }}
         onSave={(d) => {
           if (editing) {
             updatePolicy(editing.id, { ...d, approvers: d.effect === "approve" ? d.approvers : undefined });

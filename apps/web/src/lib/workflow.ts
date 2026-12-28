@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { get, isLive, patch, post } from "./api";
+import { get, getSession, patch, post } from "./api";
 import type { WorkerEdge, WorkerNode } from "./types";
 
 /** Live-mode helpers for the Studio: action catalog, validation, test runs and traces. */
@@ -53,24 +53,22 @@ export interface Trace {
   output: unknown;
 }
 
-let catalog: Promise<WorkflowCatalog> | null = null;
-export function loadCatalog(force = false): Promise<WorkflowCatalog> {
-  if (!catalog || force) catalog = get<WorkflowCatalog>("/workflow/catalog").catch((e) => ((catalog = null), Promise.reject(e)));
-  return catalog;
-}
-
-/** The workspace's action catalog (live mode only; null in demo mode or while loading). */
-export function useWorkflowCatalog(): WorkflowCatalog | null {
-  const [c, setC] = useState<WorkflowCatalog | null>(null);
+export function useWorkflowCatalog() {
+  const [catalog, setCatalog] = useState<WorkflowCatalog | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const workspaceId = getSession()?.workspaceId;
   useEffect(() => {
-    if (!isLive()) return;
-    let alive = true;
-    loadCatalog().then((x) => alive && setC(x), () => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return c;
+    let active = true;
+    setCatalog(null);
+    setFailed(false);
+    get<WorkflowCatalog>("/workflow/catalog").then(
+      result => { if (active) setCatalog(result); },
+      () => { if (active) setFailed(true); },
+    );
+    return () => { active = false; };
+  }, [attempt, workspaceId]);
+  return { catalog, failed, retry: () => setAttempt(n => n + 1) };
 }
 
 export const validateGraph = (workerId: string, nodes: WorkerNode[], edges: WorkerEdge[]) => post<{ ok: boolean; issues: Issue[] }>(`/workers/${workerId}/validate`, { nodes, edges });

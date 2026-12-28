@@ -1,11 +1,12 @@
 "use client";
+import { WorkerIcon } from "@/components/ui/worker-icon";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowRight, MessageSquare, Plus, Sparkles } from "lucide-react";
 import { useApp } from "@/lib/store";
-import { apps } from "@/lib/mock/apps";
+import { apps } from "@/lib/apps";
 import { AppLogo } from "@/components/brand/app-logo";
 import { buildNav, mainNav, settingsNav } from "./nav";
 
@@ -73,7 +74,7 @@ export function CommandPalette() {
               <Command.Group heading="AI Workers" className={groupCls}>
                 {workers.map((w) => (
                   <Command.Item key={w.id} value={`worker ${w.name}`} className={itemCls} onSelect={() => go(`/workers/${w.id}`)}>
-                    <span className="text-[15px]">{w.emoji}</span> {w.name}
+                    <WorkerIcon emoji={w.emoji} color={w.color} size={18} /> {w.name}
                     <span className="ml-auto text-[11px] text-muted-foreground">{w.interaction}</span>
                   </Command.Item>
                 ))}

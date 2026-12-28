@@ -26,11 +26,7 @@ import type {
   Webhook,
   Worker,
 } from "./types";
-import { approvals as seedApprovals, auditEvents as seedAudit, inbox as seedInbox, knowledgeBases as seedKbs, members as seedMembers, memories as seedMemories, policies as seedPolicies, skills as seedSkills, threads as seedThreads, workspace } from "./mock/workspace";
-import { connections as seedConnections } from "./mock/apps";
-import { queueItems as seedQueue, runs as seedRuns, workers as seedWorkers } from "./mock/workers";
-import { clientId, isLive } from "./api";
-import { seedApiKeys, seedEvalCases, seedMcpServers, seedNotifications, seedProfile, seedWebhooks } from "./mock/extra";
+import { clientId } from "./api";
 
 type Decision = "approved" | "rejected";
 type WorkerStatus = Worker["status"];
@@ -71,6 +67,8 @@ interface Data {
   runs: RunRecord[];
   /** Live mode: true once the workspace has been loaded from the API. */
   liveReady: boolean;
+  /** Live mode: why the workspace couldn't be loaded (null while loading or once loaded). */
+  liveError: string | null;
   /** Live mode: how each app can be connected. */
   appAuth: Record<string, AppAuth>;
 }
@@ -81,6 +79,15 @@ export interface WorkspaceInfo {
   region: string;
   renewsOn: string;
   role?: string;
+  /** Set when the workspace is scheduled for deletion (read-only until then). */
+  lifecycle?: WorkspaceLifecycle;
+}
+
+export interface WorkspaceLifecycle {
+  status: "active" | "suspended" | "pending_deletion";
+  deletionScheduledAt: string | null;
+  /** An owner asked for the deletion, so an owner can still cancel it. */
+  deletionCancellable: boolean;
 }
 
 interface Actions {
@@ -94,14 +101,13 @@ interface Actions {
   deleteThread: (threadId: string) => void;
   // approvals
   addApproval: (a: Approval) => void;
-  decideApproval: (id: string, decision: Decision, by?: string) => void;
+  decideApproval: (id: string, decision: Decision, by?: string, edits?: { body?: string; text?: string }, note?: string) => Promise<void>;
   // integrations
   connectApp: (appId: string, scope?: Connection["scope"]) => void;
   disconnectApp: (appId: string) => void;
   updateConnection: (appId: string, patch: Partial<Connection>) => void;
   addMcpServer: (s: Omit<McpServer, "id">) => void;
   removeMcpServer: (id: string) => void;
-  reviewMcpServer: (id: string, decision: "approved" | "rejected") => void;
   // workers
   addWorker: (w: Worker) => void;
   updateWorker: (id: string, patch: Partial<Worker>) => void;
@@ -143,13 +149,11 @@ interface Actions {
   setSetting: (key: string, value: string | number | boolean) => void;
   updateProfile: (patch: Partial<Profile>) => void;
   log: (action: string, target: string, actor?: string, actorType?: AuditEvent["actorType"]) => void;
-  resetDemo: () => void;
 }
 
 const emptyProfile: Profile = { name: "", email: "", title: "", language: "en", timezone: "Asia/Kolkata", approvalChannel: "email", digest: "daily", quietHours: false };
 
-/** Live mode starts empty and is filled from the API; demo mode starts from the mock workspace. */
-const liveSeed = (): Data => ({
+const seed = (): Data => ({
   threads: [],
   approvals: [],
   connections: [],
@@ -177,37 +181,7 @@ const liveSeed = (): Data => ({
   inbox: [],
   runs: [],
   liveReady: false,
-  appAuth: {},
-});
-
-const seed = (): Data => isLive() ? liveSeed() : ({
-  threads: seedThreads,
-  approvals: seedApprovals,
-  connections: seedConnections,
-  workers: seedWorkers,
-  creditsUsed: workspace.creditsUsed,
-  creditsTotal: workspace.creditsTotal,
-  members: seedMembers,
-  policies: seedPolicies,
-  knowledgeBases: seedKbs,
-  memories: seedMemories,
-  skills: seedSkills,
-  installedPacks: ["India Finance Pack (GST, TDS, e-invoice)"],
-  apiKeys: seedApiKeys,
-  webhooks: seedWebhooks,
-  notifications: seedNotifications,
-  mcpServers: seedMcpServers,
-  auditEvents: seedAudit,
-  queueItems: seedQueue,
-  inboxState: {},
-  evalCases: { support: seedEvalCases },
-  dismissedSuggestions: [],
-  settings: {},
-  profile: seedProfile,
-  workspaceInfo: { name: workspace.name, plan: workspace.plan, region: workspace.region, renewsOn: workspace.renewsOn },
-  inbox: seedInbox,
-  runs: seedRuns,
-  liveReady: false,
+  liveError: null,
   appAuth: {},
 });
 
@@ -248,9 +222,12 @@ export const useApp = create<Data & Actions>()(
           set((s) => ({ approvals: [a, ...s.approvals] }));
           get().pushNotification({ appId: a.appId, title: `${a.title} needs your approval`, meta: `${a.requestedBy.name} · just now`, href: "/approvals" });
         },
-        decideApproval: (id, decision, by) => {
+        decideApproval: async (id, decision, by, edits, note) => {
           const a = get().approvals.find((x) => x.id === id);
-          set((s) => ({ approvals: s.approvals.map((x) => (x.id === id ? { ...x, status: decision, decidedBy: by ?? s.profile.name } : x)) }));
+          if (!a || a.status !== "pending") throw new Error("This request is no longer pending.");
+          const body = edits?.body ?? edits?.text;
+          const preview = decision === "approved" && body !== undefined && a.preview.kind === "email" ? { ...a.preview, body } : a.preview;
+          set((s) => ({ approvals: s.approvals.map((x) => (x.id === id ? { ...x, preview, decisionNote: note, status: decision, decidedBy: by ?? s.profile.name } : x)) }));
           if (a) log(`approval.${decision}`, `${a.action} · ${a.title}`);
           release(`approval:${id}`);
         },
@@ -271,17 +248,8 @@ export const useApp = create<Data & Actions>()(
         },
         updateConnection: (appId, patch) => set((s) => ({ connections: s.connections.map((c) => (c.appId === appId ? { ...c, ...patch } : c)) })),
         addMcpServer: (srv) => {
-          const gated = get().settings["integrations.mcpReview"] !== false;
-          const me = get().profile.name || "You";
-          set((s) => ({ mcpServers: [...s.mcpServers, { ...srv, id: uid("mcp"), ...(gated ? { review: "pending" as const, requestedBy: me } : {}) }] }));
-          log(gated ? "mcp.server.requested" : "mcp.server.added", srv.url);
-        },
-        reviewMcpServer: (id, decision) => {
-          const srv = get().mcpServers.find((m) => m.id === id);
-          if (!srv) return;
-          const me = get().profile.name || "You";
-          set((s) => ({ mcpServers: s.mcpServers.map((m) => (m.id === id ? { ...m, review: decision, reviewedBy: me } : m)) }));
-          log(`mcp.server.${decision}`, srv.url);
+          set((s) => ({ mcpServers: [...s.mcpServers, { ...srv, id: uid("mcp") }] }));
+          log("mcp.server.added", srv.url);
         },
         removeMcpServer: (id) => set((s) => ({ mcpServers: s.mcpServers.filter((m) => m.id !== id) })),
 
@@ -387,30 +355,15 @@ export const useApp = create<Data & Actions>()(
         setSetting: (key, value) => set((s) => ({ settings: { ...s.settings, [key]: value } })),
         updateProfile: (patch) => set((s) => ({ profile: { ...s.profile, ...patch } })),
         log,
-        resetDemo: () => set({ ...seed() }),
       };
     },
     {
       // Live data comes from the API, so only UI preferences are cached locally in live mode.
-      name: isLive() ? "anvita-live-prefs-v1" : "anvita-demo-v1",
+      name: "anvita-live-prefs-v1",
       version: 1,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      partialize: (s) => {
-        if (isLive()) return { dismissedSuggestions: s.dismissedSuggestions } as Partial<Data>;
-        const { commandOpen: _c, liveReady: _l, ...rest } = s;
-        void _l;
-        void _c;
-        return Object.fromEntries(Object.entries(rest).filter(([, v]) => typeof v !== "function")) as Partial<Data>;
-      },
-      onRehydrateStorage: () => (state) => {
-        // runs interrupted by a reload can't resume — close them cleanly
-        if (!state) return;
-        const threads = state.threads.map((t) =>
-          t.status === "running" ? { ...t, status: "done" as const, messages: t.messages.map((m) => (m.streaming ? { ...m, streaming: false } : m)) } : t,
-        );
-        useApp.setState({ threads });
-      },
+      partialize: (s) => ({ dismissedSuggestions: s.dismissedSuggestions }) as Partial<Data>,
     },
   ),
 );

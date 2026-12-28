@@ -2,75 +2,79 @@
 @import "@xyflow/react/dist/style.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Desktop sidebar collapsed to its icon rail (html[data-sidebar] is set before paint; see (app)/layout.tsx). */
+@custom-variant sb-collapsed (&:where(html[data-sidebar="collapsed"] [data-sb-rail], html[data-sidebar="collapsed"] [data-sb-rail] *));
+/* Only animate the rail after the first paint, so a remembered collapsed state never animates in. */
+@custom-variant sb-anim (&:where(html[data-sb-anim] *));
 
 :root {
   --background: #fafafc;
-  --foreground: #11121c;
+  --foreground: #0b0f19;
   --card: #ffffff;
-  --card-foreground: #11121c;
+  --card-foreground: #0b0f19;
   --popover: #ffffff;
-  --muted: #f2f3f7;
-  --muted-foreground: #5f6175;
-  --subtle: #f7f7fa;
-  --border: #e5e6ee;
-  --input: #dfe0ea;
-  --ring: #6d5efc;
-  --primary: #5b4cf0;
-  --primary-hover: #4c3ee0;
+  --muted: #f1f5f9;
+  --muted-foreground: #475467;
+  --subtle: #f8fafc;
+  --border: #e2e8f0;
+  --input: #d5dde8;
+  --ring: #0066ff;
+  --primary: #0066ff;
+  --primary-hover: #0052cc;
   --primary-foreground: #ffffff;
-  --primary-soft: #efedff;
-  --primary-soft-foreground: #4334d1;
+  --primary-soft: #eff6ff;
+  --primary-soft-foreground: #064899;
   --saffron: #f59e0b;
-  --saffron-soft: #fff4e0;
-  --success: #15803d;
-  --success-soft: #e8f7ee;
+  --saffron-soft: #fff6e5;
+  --success: #059669;
+  --success-soft: #e7f8f1;
   --warning: #b45309;
   --warning-soft: #fdf3e2;
   --danger: #dc2626;
   --danger-soft: #fdecec;
-  --info: #0369a1;
-  --info-soft: #e6f3fb;
-  --sidebar: #f5f5f9;
-  --canvas-dot: #d4d5df;
-  --series-1: #2a78d6;
-  --series-2: #eb6834;
-  --series-3: #1baf7a;
-  --shadow-color: 230 20% 20%;
+  --info: #0a78ff;
+  --info-soft: #e8f2ff;
+  --sidebar: #f6f8fc;
+  --canvas-dot: #d3dbe6;
+  --series-1: #0066ff;
+  --series-2: #f59e0b;
+  --series-3: #10b981;
+  --shadow-color: 217 40% 18%;
 }
 
 .dark {
-  --background: #0b0b12;
-  --foreground: #ececf3;
-  --card: #12121b;
-  --card-foreground: #ececf3;
-  --popover: #161621;
-  --muted: #1b1b27;
-  --muted-foreground: #9b9cb2;
-  --subtle: #15151f;
-  --border: #262636;
-  --input: #2e2e40;
-  --ring: #8a7dff;
-  --primary: #7a6cff;
-  --primary-hover: #8c80ff;
+  --background: #0a0d14;
+  --foreground: #e8edf5;
+  --card: #0f1420;
+  --card-foreground: #e8edf5;
+  --popover: #131a28;
+  --muted: #161d2b;
+  --muted-foreground: #94a3b8;
+  --subtle: #111725;
+  --border: #1f2939;
+  --input: #29354a;
+  --ring: #3d8bff;
+  --primary: #2f7bff;
+  --primary-hover: #4d8fff;
   --primary-foreground: #ffffff;
-  --primary-soft: #221f42;
-  --primary-soft-foreground: #b9b1ff;
+  --primary-soft: #0d2346;
+  --primary-soft-foreground: #9cc3ff;
   --saffron: #fbbf24;
   --saffron-soft: #2e2410;
-  --success: #4ade80;
-  --success-soft: #11291b;
+  --success: #34d399;
+  --success-soft: #0c2a20;
   --warning: #fbbf24;
   --warning-soft: #2c2210;
   --danger: #f87171;
   --danger-soft: #2f1416;
-  --info: #38bdf8;
-  --info-soft: #0f2533;
-  --sidebar: #0f0f17;
-  --canvas-dot: #2a2a3a;
-  --series-1: #3987e5;
-  --series-2: #d95926;
-  --series-3: #199e70;
-  --shadow-color: 240 30% 2%;
+  --info: #60a5fa;
+  --info-soft: #0f2238;
+  --sidebar: #080b11;
+  --canvas-dot: #253045;
+  --series-1: #3d8bff;
+  --series-2: #f59e0b;
+  --series-3: #10b981;
+  --shadow-color: 222 50% 2%;
 }
 
 @theme inline {
@@ -101,8 +105,9 @@
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
   --color-sidebar: var(--sidebar);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-poppins), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
   --shadow-soft: 0 1px 2px hsl(var(--shadow-color) / 0.06), 0 4px 16px hsl(var(--shadow-color) / 0.06);
   --shadow-pop: 0 8px 30px hsl(var(--shadow-color) / 0.16);
   --animate-fade-in: fade-in 0.25s ease-out both;
@@ -134,12 +139,17 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+  h1, h2 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--primary-soft);
+    color: #ffffff;
+    background-color: #0066ff;
   }
 }
 
@@ -172,3 +182,12 @@
   --xy-handle-border-color: var(--card);
   --xy-attribution-background-color: transparent;
 }
+
+/* Chat layout: drawer entrance, and no iframe may steal the pointer while a pane is being resized. */
+@keyframes medha-fade-in { from { opacity: 0; } }
+@keyframes medha-drawer-in { from { transform: translateX(-100%); } }
+.medha-fade-in { animation: medha-fade-in 150ms ease-out; }
+.medha-drawer-in { animation: medha-drawer-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) { .medha-fade-in, .medha-drawer-in { animation: none; } }
+html[data-resizing] { cursor: col-resize; user-select: none; }
+html[data-resizing] iframe { pointer-events: none; }

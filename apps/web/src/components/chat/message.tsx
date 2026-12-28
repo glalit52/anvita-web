@@ -8,6 +8,7 @@ import {
   Brain,
   Check,
   ChevronDown,
+  CircleAlert,
   CircleDashed,
   Code2,
   Coins,
@@ -36,22 +37,22 @@ import { Avatar } from "@/components/ui/avatar";
 import { LogoMark } from "@/components/brand/logo";
 import { AppLogo } from "@/components/brand/app-logo";
 import { ApprovalCard } from "@/components/approvals/approval-card";
-import { isLive } from "@/lib/api";
+import { del, isLive, put } from "@/lib/api";
 import { ConnectDialog } from "@/components/integrations/dialogs";
-import { appById } from "@/lib/mock/apps";
+import { appById } from "@/lib/apps";
 import { patchBlock, useApp } from "@/lib/store";
-import type { Artifact, ChatBlock, ChatMessage, RunStep } from "@/lib/types";
+import type { Artifact, ChatBlock, ChatMessage, FeedbackReason, MessageFeedback, RunStep } from "@/lib/types";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn, formatCredits } from "@/lib/utils";
 import { SaveWorkerDialog } from "./save-worker-dialog";
-import { CreditReceipt } from "./credit-receipt";
 
 export const useChatUI = create<{ artifact: Artifact | null; open: (a: Artifact | null) => void }>((set) => ({
   artifact: null,
   open: (a) => set({ artifact: a }),
 }));
 
-export const artifactIcon = { pdf: FileText, sheet: FileSpreadsheet, chart: BarChart3, dashboard: LayoutDashboard, doc: FileText, app: AppWindow };
-export const artifactTone = {
+const artifactIcon = { pdf: FileText, sheet: FileSpreadsheet, chart: BarChart3, dashboard: LayoutDashboard, doc: FileText, app: AppWindow };
+const artifactTone = {
   pdf: "bg-danger-soft text-danger",
   sheet: "bg-success-soft text-success",
   chart: "bg-info-soft text-info",
@@ -81,16 +82,20 @@ function StepKindIcon({ step }: { step: RunStep }) {
 
 function StepsBlock({ steps }: { steps: RunStep[] }) {
   const done = steps.filter((s) => s.status === "done").length;
+  const failed = steps.filter((s) => s.status === "error").length;
   const active = steps.some((s) => s.status === "running" || s.status === "waiting");
+  // A finished block is only "Completed" when nothing failed; otherwise say so plainly.
+  const outcome = active ? "Working…" : failed === 0 ? "Completed" : done === 0 ? "Couldn't complete" : "Partly completed";
   const [open, setOpen] = useState(true);
   const credits = steps.reduce((a, s) => a + (s.credits ?? 0), 0);
   return (
     <div className="rounded-xl border border-border bg-subtle">
       <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3.5 py-2.5 text-[13px] cursor-pointer">
-        {active ? <Loader2 className="size-4 animate-spin text-primary" /> : <Check className="size-4 text-success" />}
-        <span className="font-medium">{active ? "Working…" : "Completed"}</span>
+        {active ? <Loader2 className="size-4 animate-spin text-primary" /> : failed ? <CircleAlert className={cn("size-4", done ? "text-saffron" : "text-danger")} /> : <Check className="size-4 text-success" />}
+        <span className="font-medium">{outcome}</span>
         <span className="text-muted-foreground">
-          {done}/{steps.length} steps
+          {done}/{steps.length} {steps.length === 1 ? "step" : "steps"}
+          {failed > 0 && !active && ` · ${failed} failed`}
         </span>
         <span className="ml-auto flex items-center gap-1 text-[12px] text-muted-foreground tabular-nums">
           <Coins className="size-3.5" /> {formatCredits(credits)}
@@ -119,13 +124,12 @@ function StepsBlock({ steps }: { steps: RunStep[] }) {
   );
 }
 
-function PlanBlock({ steps, estimate, actual, model }: { steps: string[]; estimate: number; actual?: number; model?: string }) {
+function PlanBlock({ steps, estimate, actual }: { steps: string[]; estimate: number; actual?: number }) {
   return (
     <div className="rounded-xl border border-border bg-card p-3.5">
       <div className="flex items-center gap-2 text-[13px]">
         <ListChecks className="size-4 text-primary" />
         <span className="font-medium">Plan</span>
-        {model && <span className="rounded-md border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">{model}</span>}
         <span className="ml-auto inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11.5px] text-muted-foreground tabular-nums">
           <Coins className="size-3" /> est. {formatCredits(estimate)} credits
           {actual !== undefined && <span className="text-foreground"> · actual {formatCredits(actual)}</span>}
@@ -144,9 +148,7 @@ function PlanBlock({ steps, estimate, actual, model }: { steps: string[]; estima
 }
 
 function ConnectBlock({ appId, status }: { appId: string; status: "pending" | "connected" }) {
-  const connect = useApp((s) => s.connectApp);
   const app = appById[appId];
-  const [loading, setLoading] = useState(false);
   const [dialog, setDialog] = useState(false);
   return (
     <div className={cn("flex flex-wrap items-center gap-3 rounded-xl border p-3.5", status === "pending" ? "border-primary/40 bg-primary-soft/40" : "border-border bg-subtle")}>
@@ -158,37 +160,9 @@ function ConnectBlock({ appId, status }: { appId: string; status: "pending" | "c
         </p>
       </div>
       {status === "pending" ? (
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            onClick={() => {
-              // Live: OAuth / API key / sample data, then come back to this chat (the run resumes on its own).
-              if (isLive()) return setDialog(true);
-              setLoading(true);
-              setTimeout(() => {
-                connect(appId);
-                toast.success(`${app?.name} connected`);
-              }, 900);
-            }}
-            disabled={loading}
-          >
-            {loading ? <Loader2 className="animate-spin" /> : <KeyRound />} Connect with OAuth
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={loading}
-            onClick={() => {
-              setLoading(true);
-              setTimeout(() => {
-                connect(appId, "workspace");
-                toast.success(isLive() ? `${app?.name} connected with sample data` : `Using the workspace ${app?.name} account`);
-              }, 600);
-            }}
-          >
-            {isLive() ? "Use sample data" : "Use shared account"}
-          </Button>
-        </div>
+        <Button size="sm" onClick={() => setDialog(true)}>
+          <KeyRound /> Connect {app?.name}
+        </Button>
       ) : (
         <Badge variant="success">
           <Check /> Connected
@@ -304,60 +278,157 @@ function Block({ block, threadId, messageId, onSuggestion }: { block: ChatBlock;
   }
 }
 
-function Feedback({ message }: { message: ChatMessage }) {
+const FEEDBACK_REASONS: { id: FeedbackReason; label: string }[] = [
+  { id: "inaccurate", label: "Wrong or inaccurate" },
+  { id: "incomplete", label: "Incomplete" },
+  { id: "not_helpful", label: "Not helpful" },
+  { id: "wrong_tool", label: "Used the wrong app" },
+  { id: "too_slow", label: "Too slow" },
+  { id: "other", label: "Something else" },
+];
+
+function Feedback({ message, threadId }: { message: ChatMessage; threadId: string }) {
   const addMemory = useApp((s) => s.addMemory);
-  const [vote, setVote] = useState<"up" | "down" | null>(null);
-  const [correction, setCorrection] = useState("");
-  const [saved, setSaved] = useState(false);
+  const updateMessage = useApp((s) => s.updateMessage);
+  const current = message.feedback ?? null;
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<FeedbackReason | null>(current?.reason ?? null);
+  const [comment, setComment] = useState(current?.comment ?? "");
+  const [remember, setRemember] = useState(false);
+  const [busy, setBusy] = useState(false);
   const text = message.blocks.map((b) => (b.type === "text" ? b.text : "")).filter(Boolean).join("\n\n");
+
+  /** Optimistic: show the new rating now, put the old one back if the server refuses. */
+  async function save(next: MessageFeedback | null) {
+    const previous = current;
+    updateMessage(threadId, message.id, (m) => ({ ...m, feedback: next ?? undefined }));
+    try {
+      if (next) {
+        const saved = await put<MessageFeedback>(`/messages/${message.id}/feedback`, { rating: next.rating, reason: next.reason, comment: next.comment });
+        updateMessage(threadId, message.id, (m) => ({ ...m, feedback: saved }));
+      } else {
+        await del(`/messages/${message.id}/feedback`);
+      }
+      return true;
+    } catch (e) {
+      updateMessage(threadId, message.id, (m) => ({ ...m, feedback: previous ?? undefined }));
+      toast.error(e instanceof Error && e.message ? e.message : "Couldn't save your rating. Try again.");
+      return false;
+    }
+  }
+
+  function thumbsUp() {
+    setOpen(false);
+    if (current?.rating === "up") return void save(null);
+    void save({ rating: "up", reason: null, comment: null }).then((ok) => ok && toast("Thanks for the feedback"));
+  }
+
+  function thumbsDown() {
+    if (current?.rating === "down") {
+      setOpen(false);
+      return void save(null);
+    }
+    setReason(null);
+    setComment("");
+    setRemember(false);
+    setOpen(true);
+    void save({ rating: "down", reason: null, comment: null });
+  }
+
+  async function sendDetails(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const trimmed = comment.trim();
+    const ok = await save({ rating: "down", reason, comment: trimmed || null });
+    setBusy(false);
+    if (!ok) return;
+    setOpen(false);
+    if (remember && trimmed) {
+      addMemory({ scope: "workspace", type: "preference", content: trimmed });
+      toast.success("Thanks. Saved to memory, so Medha will apply it next time", { action: { label: "View", onClick: () => (window.location.href = "/memory") } });
+    } else {
+      toast("Thanks. This helps improve Medha's answers");
+    }
+  }
+
+  const iconBtn = "rounded-md p-1.5 hover:bg-muted hover:text-foreground cursor-pointer disabled:cursor-default";
   return (
-    <div className="mt-2">
-      <div className="flex items-center gap-0.5 text-muted-foreground">
-        <button
-          aria-label="Good answer"
-          aria-pressed={vote === "up"}
-          title="Good answer"
-          onClick={() => {
-            setVote("up");
-            toast("Thanks — Medha will keep doing it this way");
-          }}
-          className={cn("rounded-md p-1.5 hover:bg-muted hover:text-foreground cursor-pointer", vote === "up" && "text-success")}
-        >
-          <ThumbsUp className="size-3.5" />
-        </button>
-        <button aria-label="Needs correction" aria-pressed={vote === "down"} title="Needs correction" onClick={() => setVote(vote === "down" ? null : "down")} className={cn("rounded-md p-1.5 hover:bg-muted hover:text-foreground cursor-pointer", vote === "down" && "text-danger")}>
-          <ThumbsDown className="size-3.5" />
-        </button>
-        <button
-          aria-label="Copy"
-          title="Copy"
-          onClick={() => {
-            navigator.clipboard?.writeText(text).catch(() => {});
-            toast("Copied to clipboard");
-          }}
-          className="rounded-md p-1.5 hover:bg-muted hover:text-foreground cursor-pointer"
-        >
-          <Copy className="size-3.5" />
-        </button>
-        <CreditReceipt message={message} />
-      </div>
-      {vote === "down" && !saved && (
-        <form
-          className="mt-2 flex max-w-xl gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!correction.trim()) return;
-            addMemory({ scope: "workspace", type: "preference", content: correction.trim() });
-            setSaved(true);
-            toast.success("Saved to memory — Medha will apply this next time", { action: { label: "View", onClick: () => (window.location.href = "/memory") } });
-          }}
-        >
-          <input autoFocus value={correction} onChange={(e) => setCorrection(e.target.value)} placeholder="What should Medha do differently? e.g. “Show amounts in lakhs”" aria-label="Correction" className="h-8 flex-1 rounded-lg border border-border bg-card px-2.5 text-[12.5px] outline-none focus:border-ring/60" />
-          <Button size="sm" type="submit" disabled={!correction.trim()}>
-            Remember
-          </Button>
-        </form>
-      )}
+    <div className="mt-2 flex items-center gap-0.5 text-muted-foreground">
+      <button aria-label="Good answer" aria-pressed={current?.rating === "up"} title={current?.rating === "up" ? "Remove rating" : "Good answer"} onClick={thumbsUp} className={cn(iconBtn, current?.rating === "up" && "text-success")}>
+        <ThumbsUp className={cn("size-3.5", current?.rating === "up" && "fill-current")} />
+      </button>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            aria-label="Bad answer"
+            aria-pressed={current?.rating === "down"}
+            title={current?.rating === "down" ? "Remove rating" : "Bad answer"}
+            onClick={(e) => {
+              e.preventDefault();
+              thumbsDown();
+            }}
+            className={cn(iconBtn, current?.rating === "down" && "text-danger")}
+          >
+            <ThumbsDown className={cn("size-3.5", current?.rating === "down" && "fill-current")} />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" side="top" className="w-[min(22rem,calc(100vw-2rem))] p-3.5">
+          <form onSubmit={sendDetails} className="space-y-3">
+            <div>
+              <p className="text-[13px] font-semibold text-foreground">What went wrong?</p>
+              <p className="text-[12px] text-muted-foreground">Optional. Your workspace admins see totals, not who rated.</p>
+            </div>
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Reason">
+              {FEEDBACK_REASONS.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={reason === r.id}
+                  onClick={() => setReason(reason === r.id ? null : r.id)}
+                  className={cn(
+                    "rounded-full border px-2.5 py-1 text-[12px] transition-colors cursor-pointer",
+                    reason === r.id ? "border-primary bg-primary-soft text-primary" : "border-border bg-card text-foreground hover:border-primary/40",
+                  )}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={comment}
+              onChange={(e) => setComment(e.target.value.slice(0, 1000))}
+              rows={3}
+              placeholder="What should Medha have done? e.g. “Show amounts in lakhs”"
+              aria-label="Comment"
+              className="w-full resize-none rounded-lg border border-border bg-card px-2.5 py-2 text-[12.5px] text-foreground outline-none focus:border-ring/60"
+            />
+            <label className={cn("flex items-start gap-2 text-[12px]", comment.trim() ? "text-foreground" : "text-muted-foreground")}>
+              <input type="checkbox" className="mt-0.5 accent-[var(--color-primary)]" checked={remember && !!comment.trim()} disabled={!comment.trim()} onChange={(e) => setRemember(e.target.checked)} />
+              Remember this as a workspace preference, so Medha applies it next time
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button size="sm" variant="ghost" type="button" onClick={() => setOpen(false)}>
+                Skip
+              </Button>
+              <Button size="sm" type="submit" disabled={busy || (!reason && !comment.trim())}>
+                {busy && <Loader2 className="size-3.5 animate-spin" />} Send feedback
+              </Button>
+            </div>
+          </form>
+        </PopoverContent>
+      </Popover>
+      <button
+        aria-label="Copy"
+        title="Copy"
+        onClick={() => {
+          navigator.clipboard?.writeText(text).catch(() => {});
+          toast("Copied to clipboard");
+        }}
+        className={iconBtn}
+      >
+        <Copy className="size-3.5" />
+      </button>
     </div>
   );
 }
@@ -411,7 +482,7 @@ export function Message({ message, threadId, onSuggestion }: { message: ChatMess
             <Block key={i} block={b} threadId={threadId} messageId={message.id} onSuggestion={onSuggestion} />
           ))}
         </div>
-        {!message.streaming && message.blocks.length > 0 && <Feedback message={message} />}
+        {!message.streaming && message.blocks.length > 0 && <Feedback message={message} threadId={threadId} />}
       </div>
     </div>
   );

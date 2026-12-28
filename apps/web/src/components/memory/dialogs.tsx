@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { AppLogo } from "@/components/brand/app-logo";
-import { apps } from "@/lib/mock/apps";
+import { apps } from "@/lib/apps";
 import { useApp } from "@/lib/store";
 import type { MemoryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";

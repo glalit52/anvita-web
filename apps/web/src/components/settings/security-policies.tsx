@@ -12,6 +12,7 @@ import { SettingRow } from "@/components/settings-section";
 import { del, get, patch, post } from "@/lib/api";
 import { useApp } from "@/lib/store";
 import { EnterpriseSso } from "./enterprise-sso";
+import { ListSkeleton, LoadError } from "@/components/ui/skeleton";
 
 interface Session {
   id: string;
@@ -44,7 +45,12 @@ export function LiveSecurity() {
   // Read after mount: the store is restored from this browser, so the server can't render it.
   const [region, setRegion] = useState("");
   useEffect(() => setRegion(useApp.getState().workspaceInfo?.region || "India (Mumbai)"), []);
-  const reloadSessions = () => get<{ data: Session[] }>("/me/sessions").then((r) => setSessions(r.data), () => setSessions([]));
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
+  const reloadSessions = () =>
+    get<{ data: Session[] }>("/me/sessions").then(
+      (r) => (setSessions(r.data), setSessionsError(null)),
+      (e: Error) => setSessionsError(e.message),
+    );
   useEffect(() => {
     get<{ security: { ip: string } }>("/me").then((m) => setIp(m.security.ip), () => {});
     void reloadSessions();
@@ -123,7 +129,8 @@ export function LiveSecurity() {
         )}
       </div>
       <Card className="divide-y divide-border">
-        {sessions === null && <p className="px-5 py-4 text-[13px] text-muted-foreground">Loading…</p>}
+        {sessions === null && !sessionsError && <ListSkeleton className="p-3" rows={2} dense label="Loading your sessions…" />}
+        {sessions === null && sessionsError && <LoadError className="m-4" compact message={sessionsError} onRetry={() => { setSessionsError(null); void reloadSessions(); }} />}
         {sessions?.map((s) => {
           const Icon = /iPhone|Android|iPad/.test(s.userAgent ?? "") ? Smartphone : Laptop;
           return (

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Download, ExternalLink, FileSpreadsheet, Loader2, Lock, X } from "lucide-react";
+import { Download, ExternalLink, FileSpreadsheet, Loader2, Lock, Maximize2, Minimize2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { Tooltip as UITooltip } from "@/components/ui/tooltip";
 import { apiBlob, get } from "@/lib/api";
 import { parseCSV } from "@/lib/download";
 import type { Artifact } from "@/lib/types";
+import { HtmlPreview } from "./html-preview";
 
 interface Meta {
   id: string;
@@ -19,7 +20,7 @@ interface Meta {
 }
 
 /** Real artifact preview (live mode): PDFs, images, CSV tables, sandboxed HTML, Markdown/JSON/text. */
-export function LiveArtifactPanel({ artifact, onClose }: { artifact: Artifact; onClose: () => void }) {
+export function LiveArtifactPanel({ artifact, onClose, expanded, onToggleExpand }: { artifact: Artifact; onClose: () => void; expanded?: boolean; onToggleExpand?: () => void }) {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [text, setText] = useState<string | null>(null);
@@ -60,7 +61,9 @@ export function LiveArtifactPanel({ artifact, onClose }: { artifact: Artifact; o
     toast.success(`Downloaded ${artifact.title}`);
   };
 
-  const mime = meta?.mime ?? "";
+  // Stored types may carry parameters ("text/html; charset=utf-8").
+  const mime = (meta?.mime ?? "").split(";")[0].trim().toLowerCase();
+  const isHtml = mime === "text/html";
   const csv = text !== null && /csv|tab-separated/.test(mime) ? parseCSV(mime.includes("tab") ? text.replace(/\t/g, ",") : text) : null;
   const columns = csv?.length ? Object.keys(csv[0]) : [];
 
@@ -86,11 +89,18 @@ export function LiveArtifactPanel({ artifact, onClose }: { artifact: Artifact; o
             </Button>
           </UITooltip>
         )}
+        {onToggleExpand && (
+          <UITooltip content={expanded ? "Restore width" : "Widen preview"}>
+            <Button variant="ghost" size="icon-sm" className="hidden md:inline-flex" aria-label={expanded ? "Restore preview width" : "Widen preview"} onClick={onToggleExpand}>
+              {expanded ? <Minimize2 /> : <Maximize2 />}
+            </Button>
+          </UITooltip>
+        )}
         <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close preview">
           <X />
         </Button>
       </div>
-      <div className="flex-1 overflow-y-auto p-5 scrollbar-thin" data-testid="artifact-preview">
+      <div className={isHtml ? "flex min-h-0 flex-1 flex-col p-3" : "flex-1 overflow-y-auto p-5 scrollbar-thin"} data-testid="artifact-preview">
         {error ? (
           <p className="rounded-lg bg-danger-soft p-3 text-[13px] text-danger">{error}</p>
         ) : !meta || !url ? (
@@ -100,8 +110,8 @@ export function LiveArtifactPanel({ artifact, onClose }: { artifact: Artifact; o
         ) : mime.startsWith("image/") ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={url} alt={artifact.title} className="mx-auto max-w-full rounded-lg border border-border bg-white" />
-        ) : mime === "text/html" ? (
-          <iframe title={artifact.title} sandbox="allow-scripts" srcDoc={text ?? ""} className="h-full min-h-[70vh] w-full rounded-lg border border-border bg-white" />
+        ) : isHtml ? (
+          <HtmlPreview html={text ?? ""} title={artifact.title} />
         ) : csv ? (
           <div className="overflow-auto rounded-lg border border-border bg-card">
             <table className="w-full text-[12px]">

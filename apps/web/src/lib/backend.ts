@@ -68,15 +68,19 @@ const duration = (ms: number) => (ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${Math
 
 type S = Record<string, any>;
 
-const mapMessage = (m: S): ChatMessage => ({ id: m.id, role: m.role, author: m.author, time: hhmm(m.time), blocks: m.blocks ?? [], streaming: m.streaming || undefined });
+const mapMessage = (m: S): ChatMessage => ({ id: m.id, role: m.role, author: m.author, time: hhmm(m.time), blocks: m.blocks ?? [], streaming: m.streaming || undefined, feedback: m.feedback ?? undefined });
 const mapThread = (t: S, messages: ChatMessage[] = []): Thread => ({ id: t.id, title: t.title, channel: t.channel, channelLabel: t.channelLabel, updatedAt: rel(t.updatedAt), pinned: t.pinned || undefined, unread: t.unread || undefined, status: t.status, messages });
 const mapApproval = (a: S): Approval => ({ ...(a as Approval), createdAt: rel(a.createdAt) });
 const mapConnection = (c: S): Connection => ({ appId: c.appId, scope: c.scope, connectedBy: c.connectedBy, connectedAt: shortDate(c.connectedAt), status: c.status, sharedWith: c.sharedWith, actionsUsed30d: c.actionsUsed30d, mode: c.mode, account: c.account, statusDetail: c.statusDetail });
 const mapWorker = (w: S): Worker => ({ ...(w as Worker), lastRun: rel(w.lastRun) });
 const mapMember = (m: S): Member => ({ id: m.id, name: m.name, email: m.email, role: m.role, status: m.status, lastActive: rel(m.lastActive), sso: m.sso });
-const mapKb = (k: S): KnowledgeBase => ({ ...(k as KnowledgeBase), updatedAt: rel(k.updatedAt), sources: (k.sources ?? []).map((s: S) => ({ ...s, lastSync: s.status === "syncing" ? "syncing…" : rel(s.lastSync) })) });
+const mapKb = (k: S): KnowledgeBase => ({ ...(k as KnowledgeBase), updatedAt: rel(k.updatedAt), sources: (k.sources ?? []).map((s: S) => ({ ...s, stale: s.status === "synced" && Date.parse(s.lastSync) < Date.now() - 30 * 86400_000, lastSync: s.status === "syncing" ? "syncing…" : rel(s.lastSync) })) });
 const mapMemory = (m: S): MemoryItem => ({ ...(m as MemoryItem), learnedAt: rel(m.learnedAt) });
-const mapAudit = (a: S): AuditEvent => ({ id: a.id, time: hhmmss(a.time), actor: a.actor, actorType: a.actorType, action: a.action, target: a.target, channel: a.channel, ip: a.ip });
+const auditTime = (t: string) => {
+  const d = new Date(t);
+  return Number.isNaN(d.getTime()) ? hhmmss(t) : d.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+};
+const mapAudit = (a: S): AuditEvent => ({ id: a.id, time: auditTime(a.time), actor: a.actor, actorType: a.actorType, action: a.action, target: a.target, channel: a.channel, ip: a.ip });
 const mapKey = (k: S): ApiKey => ({ ...(k as ApiKey), createdAt: shortDate(k.createdAt), lastUsed: rel(k.lastUsed) });
 const mapNotification = (n: S): AppNotification => ({ id: n.id, appId: n.appId, title: n.title, meta: n.meta, href: n.href, read: n.read });
 const mapQueue = (q: S): QueueItem => ({ ...(q as QueueItem), updatedAt: rel(q.updatedAt) });
@@ -104,7 +108,7 @@ const ignore403 = <T,>(p: Promise<T>, fallback: T) => p.catch((e) => (e instance
 export const load = {
   async workspace() {
     const [w, settings] = await Promise.all([get("/workspace"), get("/workspace/settings")]);
-    set({ creditsTotal: w.creditsTotal, creditsUsed: w.creditsUsed, installedPacks: w.installedPacks, settings, workspaceInfo: { name: w.name, plan: w.plan, region: w.region, renewsOn: w.renewsOn ? shortDate(w.renewsOn) : "—", role: w.role } });
+    set({ creditsTotal: w.creditsTotal, creditsUsed: w.creditsUsed, installedPacks: w.installedPacks, settings, workspaceInfo: { name: w.name, plan: w.plan, region: w.region, renewsOn: w.renewsOn ? shortDate(w.renewsOn) : "—", role: w.role, lifecycle: w.lifecycle } });
   },
   async me() {
     const me = await get("/me");
@@ -184,16 +188,19 @@ export const load = {
 
 export async function loadThread(id: string) {
   const since = lastEventId;
+  const initial = new Set(useApp.getState().threads.find(t => t.id === id)?.messages.map(m => m.id));
   try {
     const t = await get(`/threads/${id}`);
     const local = useApp.getState().threads.find((x) => x.id === id);
     // A snapshot can be older than SSE updates received while it was in flight: keep those.
-    const fresh = (local?.messages ?? []).filter((m) => (touched.get(m.id) ?? 0) > since);
+    const fresh = (local?.messages ?? []).filter((m) => !initial.has(m.id) || (touched.get(m.id) ?? 0) > since);
     const merged: ChatMessage[] = (t.messages ?? []).map((m: S) => fresh.find((f) => f.id === m.id) ?? mapMessage(m));
     for (const f of fresh) if (!merged.some((m) => m.id === f.id)) merged.push(f);
     set({ threads: upsert(useApp.getState().threads, mapThread(t, merged)) });
+    return true;
   } catch (e) {
     if (!(e instanceof ApiError && e.status === 404)) throw e;
+    return false;
   }
 }
 
@@ -201,7 +208,18 @@ export async function loadThread(id: string) {
 export async function hydrate() {
   await Promise.all([load.workspace(), load.me(), load.apps(), load.threads(), load.approvals(), load.connections(), load.mcp(), load.workers(), load.members(), load.policies(), load.knowledge(), load.memories(), load.skills(), load.developers(), load.notifications(), load.audit(), load.inbox()]);
   await Promise.all([load.runs(), load.queues(), load.evals()]);
-  set({ liveReady: true });
+  set({ liveReady: true, liveError: null });
+}
+
+/** Load the workspace again after a failed first load (the Retry button on error states). */
+export async function retryHydrate() {
+  set({ liveError: null });
+  try {
+    await hydrate();
+    flushBufferedEvents();
+  } catch (e) {
+    set({ liveError: e instanceof Error ? e.message : "Something went wrong" });
+  }
 }
 
 // ─── writes ───────────────────────────────────────────────────────────────────
@@ -241,6 +259,27 @@ export function registerFile(id: string, file: File) {
   files.set(id, file);
 }
 
+// Keep the latest draft until its PATCH succeeds, including across Studio tab changes.
+const drafts = new Map<string, { fields: Record<string, unknown>; timer: ReturnType<typeof setTimeout> }>();
+function queueWorkerEdit(id: string, fields: Record<string, unknown>) {
+  const previous = drafts.get(id);
+  if (previous) clearTimeout(previous.timer);
+  drafts.set(id, {
+    fields: { ...previous?.fields, ...fields },
+    timer: setTimeout(() => void flushWorker(id).catch(e => toast.error(e.message)), 500),
+  });
+}
+
+export function flushWorker(id: string) {
+  return serial(`worker:${id}`, async () => {
+    const draft = drafts.get(id);
+    if (!draft) return;
+    clearTimeout(draft.timer);
+    rememberWorker(await patch(`/workers/${id}`, draft.fields));
+    if (drafts.get(id) === draft) drafts.delete(id);
+  });
+}
+
 const WORKER_FIELDS = ["name", "description", "emoji", "color", "interaction", "channels", "apps", "trigger", "pinned", "nodes", "edges", "engine"];
 /** Last version/status the server confirmed per worker — publish/rollback decisions compare against it, not the optimistic store. */
 const serverWorker = new Map<string, { version: number; status: string }>();
@@ -275,9 +314,14 @@ export function installLiveActions() {
       void sync(() => del(`/threads/${id}`), load.threads);
     },
 
-    decideApproval: (id, decision, by) => {
-      orig.decideApproval(id, decision, by);
-      void sync(() => post(`/approvals/${id}/decision`, { decision }).then((a) => set({ approvals: upsert(useApp.getState().approvals, mapApproval(a)) })), load.approvals);
+    decideApproval: async (id, decision, _by, edits, note) => {
+      try {
+        const approval = await post(`/approvals/${id}/decision`, { decision, payload: edits, note });
+        set({ approvals: upsert(useApp.getState().approvals, mapApproval(approval)) });
+      } catch (error) {
+        await load.approvals().catch(() => {});
+        throw error;
+      }
     },
 
     connectApp: (appId, scope = "user") => {
@@ -316,7 +360,7 @@ export function installLiveActions() {
       const before = useApp.getState().workers.find((x) => x.id === id);
       orig.updateWorker(id, p);
       const fields = pick(p, WORKER_FIELDS);
-      if (Object.keys(fields).length) debounced(`worker:${id}`, fields, (body) => sync(() => patch(`/workers/${id}`, body).then(rememberWorker), load.workers));
+      if (Object.keys(fields).length) queueWorkerEdit(id, fields);
       if (p.version !== undefined || p.status !== undefined) {
         void serial(`worker:${id}`, () =>
           sync(async () => {
@@ -511,14 +555,11 @@ export function installLiveActions() {
       const body = pick(p, ["name", "title", "language", "timezone", "approvalChannel", "digest", "quietHours"]);
       if (Object.keys(body).length) void sync(() => patch("/me", body), load.me);
     },
-    resetDemo: () => {
-      void hydrate();
-    },
   });
 }
 
 /** Create a Worker on the server from a template, a description or a chat thread; returns its id. */
-export async function createWorkerVia(body: { from: "template"; templateId: string } | { from: "description"; description: string } | { from: "thread"; threadId: string; name?: string }) {
+export async function createWorkerVia(body: { from: "blank" } | { from: "template"; templateId: string } | { from: "description"; description: string; name?: string; nodes?: Worker["nodes"]; edges?: Worker["edges"] } | { from: "thread"; threadId: string; name?: string; scheduleLabel?: string }) {
   const id = clientWorkerId();
   const w = await post("/workers", { id, ...body });
   applyWorker(w);
@@ -535,7 +576,7 @@ function clientWorkerId() {
 
 // ─── chat ─────────────────────────────────────────────────────────────────────
 
-export async function liveRunAgent(threadId: string, text: string, extras?: { attachments?: { id: string }[]; web?: boolean; model?: string }) {
+export async function liveRunAgent(threadId: string, text: string, extras?: { attachments?: { id: string }[]; web?: boolean }) {
   const s = useApp.getState();
   s.updateThread(threadId, { status: "running" });
   try {
@@ -550,7 +591,7 @@ export async function liveRunAgent(threadId: string, text: string, extras?: { at
       attachments.push(r.data[0].id);
       files.delete(a.id);
     }
-    const r = await post(`/threads/${threadId}/messages`, { text, attachments, web: extras?.web, model: extras?.model });
+    const r = await post(`/threads/${threadId}/messages`, { text, attachments, web: extras?.web });
     // SSE may already have delivered newer versions of these messages; only fill gaps.
     applyMessage(threadId, r.userMessage, true);
     applyMessage(threadId, r.assistantMessage, true);
@@ -567,7 +608,8 @@ function applyMessage(threadId: string, m: S, insertOnly = false) {
       if (t.id !== threadId) return t;
       const exists = t.messages.some((x) => x.id === msg.id);
       if (exists && insertOnly) return t;
-      return { ...t, messages: exists ? t.messages.map((x) => (x.id === msg.id ? msg : x)) : [...t.messages, msg] };
+      // Feedback is per person and never rides on shared events: keep the rating already shown.
+      return { ...t, messages: exists ? t.messages.map((x) => (x.id === msg.id ? { ...msg, feedback: msg.feedback ?? x.feedback } : x)) : [...t.messages, msg] };
     }),
   });
 }

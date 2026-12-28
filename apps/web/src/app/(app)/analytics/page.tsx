@@ -1,7 +1,9 @@
 "use client";
+import { WorkerIcon } from "@/components/ui/worker-icon";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ChartColumn, Download } from "lucide-react";
+import Link from "next/link";
+import { ChartColumn, Download, MessageSquare, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PageContainer } from "@/components/shell/app-shell";
 import { EmptyState, PageHeader, Stat } from "@/components/ui/misc";
@@ -10,11 +12,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/tabs";
 import { Select } from "@/components/ui/input";
 import { Table, TD, TH, THead, TR } from "@/components/ui/table";
+import { Progress } from "@/components/ui/progress";
 import { useApp } from "@/lib/store";
-import { agentShareByTeam, teamMembers, usage90 as demoUsage90, workerTeam, type DailyUsage } from "@/lib/mock/analytics";
+interface DailyUsage {
+  day: string;
+  agent: number;
+  workers: number;
+  voice: number;
+  runs: number;
+  automated: number;
+}
 import { get, isLive } from "@/lib/api";
 import { downloadCSV } from "@/lib/download";
 import { formatCredits } from "@/lib/utils";
+import { LoadError, PanelSkeleton, Skeleton, StatTilesSkeleton } from "@/components/ui/skeleton";
 
 const tooltipStyle = { background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 10, fontSize: 12, color: "var(--foreground)" };
 const axisTick = { fontSize: 11, fill: "var(--muted-foreground)" };
@@ -37,19 +48,28 @@ function pctDelta(cur: number, prev: number | null, invert = false) {
 }
 
 interface Overview {
+  reviewed: number;
+  runs: number;
+  succeeded: number;
+  failed: number;
   byDay: { day: string; runs: number; agent: number; workers: number; automated: number }[];
   byMember: { name: string; runs: number; credits: number; succeeded: number }[];
-  byWorker: { workerId: string; name: string; runs: number; succeeded: number; credits: number }[];
+  byWorker: { workerId: string; name: string; emoji: string; color?: string; runs: number; succeeded: number; credits: number }[];
 }
 
-/** Live mode: 90 days of real usage, shaped like the demo series. */
-function useLiveUsage(days: number) {
+function useLiveUsage(days: number, workerId: string) {
   const [series, setSeries] = useState<DailyUsage[] | null>(null);
+  const filter = workerId === "all" ? "" : `&workerId=${encodeURIComponent(workerId)}`;
   const [period, setPeriod] = useState<Overview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!isLive()) return;
-    get<Overview>("/analytics/overview?days=90")
+
+    let active = true;
+    setSeries(null);
+    get<Overview>(`/analytics/overview?days=90${filter}`)
       .then((o) => {
+        if (!active) return;
         const map = new Map(o.byDay.map((d) => [d.day, d]));
         setSeries(
           Array.from({ length: 90 }, (_, i) => {
@@ -59,13 +79,101 @@ function useLiveUsage(days: number) {
           }),
         );
       })
-      .catch(() => setSeries([]));
-  }, []);
+      .catch(() => { if (active) setSeries([]); });
+    return () => { active = false; };
+  }, [filter, attempt]);
   useEffect(() => {
-    if (!isLive()) return;
-    get<Overview>(`/analytics/overview?days=${days}`).then(setPeriod).catch(() => {});
-  }, [days]);
-  return { series, period };
+
+    let active = true;
+    setPeriod(null);
+    setError(null);
+    get<Overview>(`/analytics/overview?days=${days}${filter}`).then(result => {
+      if (active) setPeriod(result);
+    }).catch((e: Error) => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [days, filter, attempt]);
+  return { series, period, error, loading: !error && (series === null || period === null), retry: () => setAttempt((n) => n + 1) };
+}
+
+interface FeedbackSummary {
+  up: number;
+  down: number;
+  total: number;
+  satisfaction: number | null;
+  reasons: { reason: string; count: number }[];
+}
+
+const REASON_LABELS: Record<string, string> = {
+  inaccurate: "Wrong or inaccurate",
+  incomplete: "Incomplete",
+  not_helpful: "Not helpful",
+  wrong_tool: "Used the wrong app",
+  too_slow: "Too slow",
+  other: "Something else",
+};
+
+/** How people rated Ask Medha's answers: thumbs up/down share and why answers missed. */
+function AnswerQuality({ days }: { days: number }) {
+  const [summary, setSummary] = useState<FeedbackSummary | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setSummary(null);
+    setFailed(false);
+    get<FeedbackSummary>(`/analytics/feedback?days=${days}`)
+      .then((r) => { if (active) setSummary(r); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [days, attempt]);
+
+  const pct = summary?.satisfaction == null ? null : Math.round(summary.satisfaction * 100);
+  const topReason = summary?.reasons[0]?.count ?? 0;
+  return (
+    <Card className="mt-6">
+      <CardHeader>
+        <CardTitle>Answer quality · {days} days</CardTitle>
+        <p className="text-[12.5px] text-muted-foreground">How people rated Ask Medha&apos;s answers with thumbs up or down. Only totals are shown, never who rated.</p>
+      </CardHeader>
+      <CardContent>
+        {failed ? (
+          <LoadError compact message="Answer ratings couldn't be loaded." onRetry={() => setAttempt((n) => n + 1)} />
+        ) : !summary ? (
+          <Skeleton className="h-24 rounded-lg" />
+        ) : summary.total === 0 ? (
+          <p className="text-[13px] text-muted-foreground">No answers were rated in this period. People can rate any answer in Ask Medha with the thumbs under it.</p>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+            <div>
+              <p className="text-[12px] font-medium text-muted-foreground">Satisfaction</p>
+              <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{pct}%</p>
+              <Progress value={pct ?? 0} tone={(pct ?? 0) >= 80 ? "success" : (pct ?? 0) >= 60 ? "warning" : "danger"} className="mt-2" />
+              <div className="mt-3 flex gap-4 text-[13px]">
+                <span className="inline-flex items-center gap-1.5"><ThumbsUp className="size-3.5 text-success" /> <span className="tabular-nums">{summary.up.toLocaleString("en-IN")}</span> helpful</span>
+                <span className="inline-flex items-center gap-1.5"><ThumbsDown className="size-3.5 text-danger" /> <span className="tabular-nums">{summary.down.toLocaleString("en-IN")}</span> not helpful</span>
+              </div>
+            </div>
+            <div>
+              <p className="text-[12px] font-medium text-muted-foreground">Why answers missed</p>
+              {summary.reasons.length === 0 ? (
+                <p className="mt-2 text-[13px] text-muted-foreground">{summary.down ? "Nobody picked a reason for their thumbs down." : "No thumbs down in this period."}</p>
+              ) : (
+                <ul className="mt-2 space-y-2">
+                  {summary.reasons.map((r) => (
+                    <li key={r.reason} className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-3 text-[13px]">
+                      <span className="truncate">{REASON_LABELS[r.reason] ?? r.reason}</span>
+                      <span className="h-2 rounded-full bg-muted"><span className="block h-2 rounded-full bg-[var(--series-2)]" style={{ width: `${topReason ? Math.max(6, (r.count / topReason) * 100) : 0}%` }} /></span>
+                      <span className="tabular-nums text-muted-foreground">{r.count.toLocaleString("en-IN")}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
 }
 
 export default function AnalyticsPage() {
@@ -75,32 +183,11 @@ export default function AnalyticsPage() {
   const [workerId, setWorkerId] = useState<string>("all");
   const days = Number(range);
   const worker = workers.find((w) => w.id === workerId) ?? null;
-  const liveUsage = useLiveUsage(days);
-  const usage90 = isLive() ? (liveUsage.series ?? []) : demoUsage90;
+  const liveUsage = useLiveUsage(days, workerId);
+  const usage90 = liveUsage.series ?? [];
 
-  const activeWorkers = workers.filter((w) => w.runs30d > 0);
-  const totalRuns30 = activeWorkers.reduce((a, w) => a + w.runs30d, 0) || 1;
-  const nonVoiceRuns = activeWorkers.filter((w) => w.interaction !== "voice").reduce((a, w) => a + w.runs30d, 0) || 1;
 
-  // Per-day data for the selected scope (whole workspace or one Worker)
-  const scoped = useMemo(() => {
-    return usage90.map((d) => {
-      if (!worker) return d;
-      const runShare = worker.runs30d / totalRuns30;
-      const isVoice = worker.interaction === "voice";
-      const creditShare = isVoice ? 0 : worker.runs30d / nonVoiceRuns;
-      const automation = worker.automationRate ?? worker.successRate;
-      return {
-        day: d.day,
-        workers: isVoice ? 0 : Math.round(d.workers * creditShare),
-        agent: 0,
-        voice: isVoice ? d.voice : 0,
-        runs: Math.round(d.runs * runShare),
-        automated: automation ? Math.round(automation + (d.automated - 80) * 0.4) : 0,
-      };
-    });
-  }, [worker, totalRuns30, nonVoiceRuns, usage90]);
-
+  const scoped = usage90;
   const data = scoped.slice(-days);
   const prev = scoped.length >= days * 2 ? scoped.slice(-days * 2, -days) : null;
 
@@ -110,44 +197,28 @@ export default function AnalyticsPage() {
 
   const sum = (rows: typeof data, k: "workers" | "agent" | "voice" | "runs") => rows.reduce((a, r) => a + r[k], 0);
   const credits = (rows: typeof data) => sum(rows, "workers") + sum(rows, "agent") + sum(rows, "voice");
-  const avgAuto = (rows: typeof data) => (rows.length ? rows.reduce((a, r) => a + r.automated, 0) / rows.length : 0);
+  const avgAuto = (rows: typeof data) => sum(rows, "runs") ? rows.reduce((a, r) => a + r.automated * r.runs, 0) / sum(rows, "runs") : 0;
 
   const totalCredits = credits(data);
   const totalRuns = sum(data, "runs");
   const costPerTask = totalRuns ? (totalCredits * RUPEES_PER_CREDIT) / totalRuns : 0;
   const prevCost = prev && sum(prev, "runs") ? (credits(prev) * RUPEES_PER_CREDIT) / sum(prev, "runs") : null;
-  const hoursSaved = Math.round(((worker ? worker.hoursSaved30d : activeWorkers.reduce((a, w) => a + w.hoursSaved30d, 0)) * days) / 30);
-
-  const byWorker = (worker ? [worker] : workers)
-    .filter((w) => w.hoursSaved30d > 0)
-    .map((w) => ({ name: w.name, hours: Math.round((w.hoursSaved30d * days) / 30) }))
+  const byWorker = (liveUsage.period?.byWorker ?? [])
+    .filter(w => w.succeeded > 0)
+    .map(w => ({ name: w.name, hours: Number((w.succeeded * 0.2).toFixed(1)) }))
     .sort((a, b) => b.hours - a.hours);
+  const hoursSaved = Number(byWorker.reduce((total, w) => total + w.hours, 0).toFixed(1));
 
   const teams = useMemo(() => {
     // Live: attribute Ask Medha usage to the people who ran it; Workers as one row each.
-    if (isLive()) {
+    {
       const p = liveUsage.period;
       if (!p) return [];
       const people = p.byMember.map((m) => ({ team: m.name, workers: 0, runs: m.runs, hours: Math.round((m.succeeded * 12) / 60), credits: m.credits }));
       const ws = p.byWorker.filter((w) => !worker || w.workerId === worker.id).map((w) => ({ team: `${w.name} (Worker)`, workers: 1, runs: w.runs, hours: Math.round((w.succeeded * 12) / 60), credits: w.credits }));
       return [...(worker ? [] : people), ...ws].sort((a, b) => b.credits - a.credits);
     }
-    const agentCredits = sum(usage90.slice(-days), "agent");
-    const map = new Map<string, { team: string; workers: number; runs: number; hours: number; credits: number }>();
-    for (const t of Object.keys(agentShareByTeam)) map.set(t, { team: t, workers: 0, runs: 0, hours: 0, credits: Math.round(agentCredits * agentShareByTeam[t]) });
-    for (const w of workers) {
-      const t = workerTeam(w);
-      const row = map.get(t) ?? { team: t, workers: 0, runs: 0, hours: 0, credits: 0 };
-      const runs = Math.round((w.runs30d * days) / 30);
-      row.workers += 1;
-      row.runs += runs;
-      row.hours += Math.round((w.hoursSaved30d * days) / 30);
-      row.credits += runs * w.avgCredits;
-      map.set(t, row);
-    }
-    let rows = [...map.values()].filter((r) => r.workers > 0 || r.credits > 0);
-    if (worker) rows = rows.filter((r) => r.team === workerTeam(worker));
-    return rows.sort((a, b) => b.credits - a.credits);
+    return [];
   }, [workers, days, worker, liveUsage.period, usage90]);
 
   const exportCsv = () => {
@@ -172,7 +243,7 @@ export default function AnalyticsPage() {
               <option value="all">All Workers & chat</option>
               {workers.map((w) => (
                 <option key={w.id} value={w.id}>
-                  {w.emoji} {w.name}
+                  {w.name}
                 </option>
               ))}
             </Select>
@@ -192,19 +263,58 @@ export default function AnalyticsPage() {
         }
       />
 
-      {worker && worker.runs30d === 0 ? (
+      {liveUsage.error ? (
+        <LoadError className="mt-6" message={liveUsage.error} onRetry={liveUsage.retry} />
+      ) : liveUsage.loading ? (
+        <>
+          <Skeleton className="mt-5 h-4 w-96 max-w-full" />
+          <StatTilesSkeleton className="mt-6" />
+          <div className="mt-6 grid gap-6 xl:grid-cols-3">
+            <PanelSkeleton className="h-80 xl:col-span-2" />
+            <PanelSkeleton className="h-80" />
+          </div>
+          <PanelSkeleton className="mt-6 h-64" />
+        </>
+      ) : worker && liveUsage.period?.runs === 0 ? (
         <div className="mt-6">
           <EmptyState icon={<ChartColumn />} title={`No runs for ${worker.name} yet`} description="Analytics appear once this Worker is live and has handled work." action={<Button size="sm" variant="outline" onClick={() => setWorkerId("all")}>Show all Workers</Button>} />
         </div>
       ) : (
         <>
+          {liveUsage.period && <p className="mt-5 text-sm text-muted-foreground">
+            {liveUsage.period.succeeded} succeeded · {liveUsage.period.failed} failed · {liveUsage.period.reviewed} required review · Estimated savings use 12 minutes per successful Worker run.
+          </p>}
           <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="Hours saved" value={`${hoursSaved.toLocaleString("en-IN")} h`} hint={`valued at ₹${((hoursSaved * 500) / 100000).toFixed(2)}L (₹500/h)`} />
-            <Stat label="Cost per task" value={`₹${costPerTask.toFixed(2)}`} delta={pctDelta(costPerTask, prevCost, true)} hint="vs ₹38 human baseline" />
-            <Stat label="Automation rate" value={`${avgAuto(data).toFixed(0)}%`} delta={prev ? { value: `${avgAuto(data) - avgAuto(prev) >= 0 ? "+" : "−"}${Math.abs(avgAuto(data) - avgAuto(prev)).toFixed(1)} pts`, positive: avgAuto(data) >= avgAuto(prev) } : undefined} hint="no human involved" />
-            <Stat label="Credits used" value={formatCredits(totalCredits)} delta={pctDelta(totalCredits, prev ? credits(prev) : null, true)} hint={`${totalRuns.toLocaleString("en-IN")} runs in ${days} days`} />
+            <Stat label="Estimated hours saved" value={`${hoursSaved.toLocaleString("en-IN")} h`} hint={hoursSaved ? `≈ ₹${Math.round(hoursSaved * 500).toLocaleString("en-IN")} of team time at ₹500/h` : "Counted for each successful Worker run"} />
+            <Stat label="Cost per task" value={totalRuns ? `₹${costPerTask.toFixed(2)}` : "—"} delta={totalRuns ? pctDelta(costPerTask, prevCost, true) : undefined} hint="vs ₹38 human baseline" />
+            <Stat label="Automation rate" value={totalRuns ? `${avgAuto(data).toFixed(0)}%` : "—"} delta={prev && totalRuns ? { value: `${avgAuto(data) - avgAuto(prev) >= 0 ? "+" : "−"}${Math.abs(avgAuto(data) - avgAuto(prev)).toFixed(1)} pts`, positive: avgAuto(data) >= avgAuto(prev) } : undefined} hint="Successful Worker runs without approval, as a share of all runs" />
+            <Stat label="Credits used" value={formatCredits(totalCredits)} delta={pctDelta(totalCredits, prev ? credits(prev) : null, true)} hint={`${totalRuns.toLocaleString("en-IN")} ${totalRuns === 1 ? "run" : "runs"} in ${days} days`} />
           </div>
 
+          {liveUsage.period && !totalRuns && !totalCredits && !worker ? (
+            <div className="mt-6">
+              <EmptyState
+                icon={<ChartColumn />}
+                title={`No activity in the last ${days} days`}
+                description="Charts for credits, automation rate, hours saved and cost per outcome fill in as people use Ask Medha and your Workers run."
+                action={
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button asChild size="sm">
+                      <Link href="/chat">
+                        <MessageSquare /> Ask Medha
+                      </Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href="/workers/new">
+                        <Sparkles /> Create a Worker
+                      </Link>
+                    </Button>
+                  </div>
+                }
+              />
+            </div>
+          ) : (
+          <>
           <div className="mt-6 grid gap-6 xl:grid-cols-3">
             <Card className="xl:col-span-2">
               <CardHeader className="flex-row items-center justify-between">
@@ -280,7 +390,7 @@ export default function AnalyticsPage() {
                   <LineChart data={data} margin={{ left: 0, right: 8, top: 4 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                     <XAxis dataKey="day" tick={axisTick} axisLine={false} tickLine={false} interval={days === 7 ? 1 : days === 30 ? 6 : 20} />
-                    <YAxis tick={axisTick} axisLine={false} tickLine={false} width={36} domain={["dataMin - 3", "dataMax + 3"]} unit="%" allowDecimals={false} />
+                    <YAxis tick={axisTick} axisLine={false} tickLine={false} width={36} domain={[0, 100]} unit="%" allowDecimals={false} />
                     <Tooltip contentStyle={tooltipStyle} formatter={(v) => [`${v}%`, "Automation"]} />
                     <Line type="monotone" dataKey="automated" stroke="var(--series-1)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
                   </LineChart>
@@ -324,16 +434,25 @@ export default function AnalyticsPage() {
                   </tr>
                 </THead>
                 <tbody>
-                  {(worker ? [worker] : activeWorkers).map((w) => (
-                    <TR key={w.id}>
-                      <TD className="font-medium">
-                        <span className="mr-1.5">{w.emoji}</span>
-                        {w.name}
+                  {!liveUsage.period?.byWorker.length && (
+                    <TR>
+                      <TD colSpan={5} className="py-8 text-center text-muted-foreground">
+                        No Worker runs in this period.
                       </TD>
-                      <TD className="text-right tabular-nums">{Math.round((w.runs30d * days) / 30).toLocaleString("en-IN")}</TD>
-                      <TD className="text-right tabular-nums">{w.successRate}%</TD>
-                      <TD className="text-right tabular-nums">{w.avgCredits}</TD>
-                      <TD className="text-right tabular-nums">₹{w.successRate ? ((w.avgCredits * RUPEES_PER_CREDIT) / (w.successRate / 100)).toFixed(2) : "—"}</TD>
+                    </TR>
+                  )}
+                  {liveUsage.period?.byWorker.map((w) => (
+                    <TR key={w.workerId}>
+                      <TD className="font-medium">
+                        <span className="inline-flex items-center gap-2">
+                          <WorkerIcon emoji={w.emoji} color={w.color ?? workers.find((x) => x.id === w.workerId)?.color} size={20} />
+                          {w.name}
+                        </span>
+                      </TD>
+                      <TD className="text-right tabular-nums">{w.runs.toLocaleString("en-IN")}</TD>
+                      <TD className="text-right tabular-nums">{w.runs ? Math.round(100 * w.succeeded / w.runs) : 0}%</TD>
+                      <TD className="text-right tabular-nums">{w.runs ? (w.credits / w.runs).toFixed(1) : "—"}</TD>
+                      <TD className="text-right tabular-nums">{w.succeeded ? "₹" + (w.credits * RUPEES_PER_CREDIT / w.succeeded).toFixed(2) : "—"}</TD>
                     </TR>
                   ))}
                 </tbody>
@@ -341,15 +460,17 @@ export default function AnalyticsPage() {
             </Card>
           </div>
 
+          {!worker && <AnswerQuality days={days} />}
+
           <Card className="mt-6">
             <CardHeader>
-              <CardTitle>{isLive() ? "By person & Worker" : "By team"} · {days} days</CardTitle>
-              <p className="text-[12.5px] text-muted-foreground">{isLive() ? "Ask Medha usage by the person who ran it, plus each Worker's runs" : "Worker runs plus Ask Medha usage attributed to each team"}</p>
+              <CardTitle>{("By person & Worker")} · {days} days</CardTitle>
+              <p className="text-[12.5px] text-muted-foreground">{("Ask Medha usage by the person who ran it, plus each Worker's runs")}</p>
             </CardHeader>
             <Table>
               <THead>
                 <tr>
-                  <TH>{isLive() ? "Person / Worker" : "Team"}</TH>
+                  <TH>{("Person / Worker")}</TH>
                   <TH className="text-right">Members</TH>
                   <TH className="text-right">Workers</TH>
                   <TH className="text-right">Runs</TH>
@@ -359,10 +480,17 @@ export default function AnalyticsPage() {
                 </tr>
               </THead>
               <tbody>
+                {!teams.length && (
+                  <TR>
+                    <TD colSpan={7} className="py-8 text-center text-muted-foreground">
+                      No usage in this period.
+                    </TD>
+                  </TR>
+                )}
                 {teams.map((t) => (
                   <TR key={t.team}>
                     <TD className="font-medium">{t.team}</TD>
-                    <TD className="text-right tabular-nums">{isLive() ? (t.workers ? "—" : 1) : (teamMembers[t.team] ?? "—")}</TD>
+                    <TD className="text-right tabular-nums">{t.workers ? "—" : 1}</TD>
                     <TD className="text-right tabular-nums">{t.workers}</TD>
                     <TD className="text-right tabular-nums">{t.runs.toLocaleString("en-IN")}</TD>
                     <TD className="text-right tabular-nums">{t.hours.toLocaleString("en-IN")} h</TD>
@@ -373,6 +501,8 @@ export default function AnalyticsPage() {
               </tbody>
             </Table>
           </Card>
+          </>
+          )}
         </>
       )}
     </PageContainer>

@@ -1,5 +1,5 @@
 function Block({ className }: { className: string }) {
-  return <div className={`animate-pulse rounded-xl bg-muted ${className}`} />;
+  return <div className={`motion-safe:animate-pulse rounded-xl bg-muted ${className}`} />;
 }
 
 export default function Loading() {

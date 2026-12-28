@@ -1,13 +1,15 @@
 "use client";
+import { workspaceReturnPath } from "@/lib/return-path";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2, Mail, Smartphone } from "lucide-react";
-import { Logo } from "@/components/brand/logo";
+import { ArrowRight, CircleCheck, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, ShieldCheck } from "lucide-react";
+import { AuthLayout, FormError, PasswordMeter } from "@/components/auth/auth-ui";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { API_URL, ApiError, get, isLive, login, loginMfa, logout, signup } from "@/lib/api";
+import { API_URL, ApiError, get, getSession, hardNavigate, isLive, isVerificationPending, login, loginMfa, logout, signup, verificationFromError, verifyEmailPath } from "@/lib/api";
+import { signedInDestination } from "@/lib/session-hint";
 import { useApp } from "@/lib/store";
 
 function GoogleIcon() {
@@ -33,48 +35,50 @@ function LoginInner() {
   const params = useSearchParams();
   const router = useRouter();
   const [mode, setMode] = useState<"signin" | "signup">(params.get("mode") === "signup" ? "signup" : "signin");
-  const [method, setMethod] = useState<"email" | "phone">("email");
   const [loading, setLoading] = useState<string | null>(null);
 
   const live = isLive();
-  const [form, setForm] = useState({ name: "", email: "", password: "", workspaceName: "" });
+  const [form, setForm] = useState({ name: "", email: params.get("email") ?? "", password: "", workspaceName: "" });
+  const justReset = params.get("reset") === "1";
   const [error, setError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
-    if (live && params.get("signout")) {
+    if ((params.get("signout"))) {
       void logout();
       useApp.setState({ liveReady: false });
+      return;
     }
-  }, [live, params]);
+    // Already signed in (the proxy normally catches this before the page loads).
+    if (getSession()) hardNavigate(signedInDestination(params.get("next")));
+  }, [live, params, router]);
 
   const [sso, setSso] = useState<{ google: boolean; microsoft: boolean } | null>(null);
   useEffect(() => {
-    if (!live) return;
+
     get<{ google: boolean; microsoft: boolean }>("/auth/sso/providers").then(setSso).catch(() => setSso({ google: false, microsoft: false }));
     const err = params.get("sso_error");
     if (err) setError(err);
   }, [live, params]);
 
   const go = (which: string) => {
-    if (live && which !== "otp") {
+    {
       const provider = which === "ms" ? "microsoft" : "google";
       if (!sso?.[provider]) {
         toast.message(`${provider === "google" ? "Google" : "Microsoft"} sign-in isn't set up on this server — use your email and password.`);
         return;
       }
       setLoading(which);
-      const next = params.get("next");
-      window.location.assign(`${API_URL}/v1/auth/sso/${provider}/start?redirect=${encodeURIComponent(next && next.startsWith("/") && !next.startsWith("//") ? next : "/home")}`);
+      const next = workspaceReturnPath(params.get("next"));
+      window.location.assign(`${API_URL}/v1/auth/sso/${provider}/start?redirect=${encodeURIComponent(next ?? "/home")}`);
       return;
     }
-    setLoading(which);
-    setTimeout(() => router.push(mode === "signup" ? "/onboarding" : "/home"), 800);
   };
 
   // Enterprise SSO: an email whose domain belongs to a SAML workspace signs in through its IdP.
   const [saml, setSaml] = useState<{ loginUrl: string; enforced: boolean } | null>(null);
   const discover = async (email: string) => {
-    if (!live || mode === "signup" || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setSaml(null);
+    if ((mode === "signup") || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setSaml(null);
     try {
       const r = await get<{ method: string; loginUrl: string | null; enforced: boolean }>(`/auth/sso/discover?email=${encodeURIComponent(email.trim())}`);
       setSaml(r.method === "saml" && r.loginUrl ? { loginUrl: r.loginUrl, enforced: r.enforced } : null);
@@ -83,16 +87,16 @@ function LoginInner() {
     }
   };
   const ssoRedirect = (loginUrl: string) => {
-    const next = params.get("next");
-    window.location.href = `${loginUrl}?redirect=${encodeURIComponent(next && next.startsWith("/") && !next.startsWith("//") ? next : "/home")}`;
+    const next = workspaceReturnPath(params.get("next"));
+    window.location.href = `${loginUrl}?redirect=${encodeURIComponent(next ?? "/home")}`;
   };
 
   // Two-step verification: after the password, ask for the authenticator (or recovery) code.
   const [mfa, setMfa] = useState<{ token: string; code: string } | null>(null);
   const finish = (onboarding: boolean) => {
     useApp.setState({ liveReady: false });
-    const next = params.get("next");
-    router.push(onboarding ? "/onboarding" : next && next.startsWith("/") && !next.startsWith("//") ? next : "/home");
+    const next = workspaceReturnPath(params.get("next"));
+    hardNavigate(onboarding ? (next ? "/onboarding?next=" + encodeURIComponent(next) : "/onboarding") : next ?? "/home", false);
   };
   const submitMfa = async () => {
     if (!mfa) return;
@@ -114,7 +118,8 @@ function LoginInner() {
     setLoading("otp");
     try {
       if (mode === "signup") {
-        const r = (await signup({ name: form.name.trim(), email: form.email.trim(), password: form.password, workspaceName: form.workspaceName.trim() || `${form.name.trim().split(" ")[0]}'s workspace` })) as { joinedExisting?: boolean };
+        const r = await signup({ name: form.name.trim(), email: form.email.trim(), password: form.password, workspaceName: form.workspaceName.trim() || `${form.name.trim().split(" ")[0]}'s workspace` });
+        if (isVerificationPending(r)) return router.push(verifyEmailPath(r, form.email.trim(), workspaceReturnPath(params.get("next"))));
         if (r.joinedExisting) toast.success("You've joined your company's workspace");
         return finish(!r.joinedExisting);
       }
@@ -128,157 +133,153 @@ function LoginInner() {
     } catch (e) {
       const loginUrl = e instanceof ApiError && e.code === "sso_required" ? (e.details as { loginUrl?: string } | undefined)?.loginUrl : undefined;
       if (loginUrl) return ssoRedirect(loginUrl);
+      const pending = verificationFromError(e);
+      if (pending) return router.push(verifyEmailPath(pending, form.email.trim(), workspaceReturnPath(params.get("next"))));
       setError(e instanceof Error ? e.message : "Something went wrong");
       setLoading(null);
     }
   };
 
+  const signupMode = mode === "signup";
   return (
-    <div className="grid min-h-dvh lg:grid-cols-2">
-      <div className="flex flex-col px-6 py-8 md:px-12">
-        <Link href="/">
-          <Logo />
-        </Link>
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
-          <h1 className="text-[26px] font-semibold tracking-tight">{mode === "signup" ? "Hire your AI coworker" : "Welcome back"}</h1>
-          <p className="mt-1.5 text-[14px] text-muted-foreground">{mode === "signup" ? "Free to start · 2,000 credits · no card needed" : "Sign in to your Anvita workspace"}</p>
+    <AuthLayout>
+          {!mfa && (
+            <div role="tablist" aria-label="Account" className="mb-8 grid grid-cols-2 rounded-xl border border-border bg-muted/60 p-1 text-[13px] font-medium">
+              {(["signin", "signup"] as const).map((m) => (
+                <button
+                  key={m}
+                  role="tab"
+                  type="button"
+                  aria-selected={mode === m}
+                  onClick={() => { setMode(m); setError(null); }}
+                  className={`rounded-lg py-2 transition-colors cursor-pointer ${mode === m ? "bg-card text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  {m === "signin" ? "Sign in" : "Create account"}
+                </button>
+              ))}
+            </div>
+          )}
+          <h1 className="text-[28px] font-semibold leading-tight tracking-tight">
+            {mfa ? "Two-step verification" : signupMode ? "Hire your AI coworker" : "Welcome back"}
+          </h1>
+          <p className="mt-2 text-[14.5px] leading-relaxed text-muted-foreground">
+            {mfa ? "One more step to keep your workspace safe." : signupMode ? "Create a Medha workspace for your team. It takes under a minute." : "Sign in to your Medha workspace."}
+          </p>
 
-          <div className="mt-8 grid gap-2.5">
-            <Button variant="outline" size="lg" onClick={() => go("google")} disabled={!!loading}>
-              {loading === "google" ? <Loader2 className="animate-spin" /> : <GoogleIcon />} Continue with Google
-            </Button>
-            <Button variant="outline" size="lg" onClick={() => go("ms")} disabled={!!loading}>
-              {loading === "ms" ? <Loader2 className="animate-spin" /> : <MicrosoftIcon />} Continue with Microsoft
-            </Button>
-          </div>
+          {justReset && !mfa && !signupMode && (
+            <p role="status" className="mt-5 flex items-start gap-2 rounded-lg border border-success/20 bg-success-soft px-3 py-2.5 text-[13px] text-success">
+              <CircleCheck className="mt-0.5 size-4 shrink-0" /> Password updated. Sign in with your new password.
+            </p>
+          )}
+          {!mfa && (
+            <>
+              <div className="mt-7 grid gap-2.5 sm:grid-cols-2">
+                <Button variant="outline" size="lg" className="h-11 bg-card shadow-sm" onClick={() => go("google")} disabled={!!loading}>
+                  {loading === "google" ? <Loader2 className="animate-spin" /> : <GoogleIcon />} Google
+                </Button>
+                <Button variant="outline" size="lg" className="h-11 bg-card shadow-sm" onClick={() => go("ms")} disabled={!!loading}>
+                  {loading === "ms" ? <Loader2 className="animate-spin" /> : <MicrosoftIcon />} Microsoft
+                </Button>
+              </div>
+              <div className="my-6 flex items-center gap-3 text-[11.5px] font-medium uppercase tracking-wider text-muted-foreground/80">
+                <span className="h-px flex-1 bg-border" /> or with email <span className="h-px flex-1 bg-border" />
+              </div>
+            </>
+          )}
 
-          <div className="my-6 flex items-center gap-3 text-[12px] text-muted-foreground">
-            <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
-          </div>
-
-          {live && mfa ? (
+          {(mfa) ? (
             <form
-              className="grid gap-3"
+              className="mt-7 grid gap-4"
               onSubmit={(e) => {
                 e.preventDefault();
                 void submitMfa();
               }}
             >
-              <p className="text-[13.5px] text-muted-foreground">Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
+              <div className="flex items-start gap-3 rounded-xl border border-primary/15 bg-primary-soft p-3.5 text-[13px] text-primary-soft-foreground">
+                <ShieldCheck className="mt-0.5 size-4 shrink-0" />
+                Enter the 6-digit code from your authenticator app, or one of your recovery codes.
+              </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="mfa-code">Verification code</Label>
-                <Input id="mfa-code" autoComplete="one-time-code" inputMode="numeric" autoFocus value={mfa.code} onChange={(e) => setMfa({ ...mfa, code: e.target.value })} required />
+                <Input id="mfa-code" className="h-11 text-center font-mono text-lg tracking-[0.3em]" autoComplete="one-time-code" inputMode="numeric" autoFocus value={mfa.code} onChange={(e) => setMfa({ ...mfa, code: e.target.value })} required />
               </div>
-              {error && <p role="alert" className="text-[12.5px] text-danger">{error}</p>}
-              <Button type="submit" size="lg" disabled={!!loading}>
-                {loading === "otp" && <Loader2 className="animate-spin" />} Verify
+              {error && <FormError message={error} />}
+              <Button type="submit" size="lg" className="h-11" disabled={!!loading}>
+                {loading === "otp" && <Loader2 className="animate-spin" />} Verify and continue
               </Button>
-              <button type="button" className="text-[12.5px] text-muted-foreground hover:text-foreground cursor-pointer" onClick={() => setMfa(null)}>
-                Back
+              <button type="button" className="text-[13px] font-medium text-muted-foreground hover:text-foreground cursor-pointer" onClick={() => { setMfa(null); setError(null); }}>
+                ← Use a different account
               </button>
             </form>
-          ) : live ? (
+          ) : (
             <form
-              className="grid gap-3"
+              className="grid gap-4"
               onSubmit={(e) => {
                 e.preventDefault();
                 void submitLive();
               }}
             >
-              {mode === "signup" && (
-                <>
+              {signupMode && (
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div className="grid gap-1.5">
                     <Label htmlFor="name">Your name</Label>
-                    <Input id="name" autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+                    <Input id="name" className="h-11" autoComplete="name" placeholder="Priya Sharma" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
                   </div>
                   <div className="grid gap-1.5">
-                    <Label htmlFor="workspace">Company / workspace name</Label>
-                    <Input id="workspace" autoComplete="organization" value={form.workspaceName} onChange={(e) => setForm({ ...form, workspaceName: e.target.value })} placeholder="e.g. Kesar Foods" />
+                    <Label htmlFor="workspace">Company</Label>
+                    <Input id="workspace" className="h-11" autoComplete="organization" value={form.workspaceName} onChange={(e) => setForm({ ...form, workspaceName: e.target.value })} placeholder="Kesar Foods" />
                   </div>
-                </>
+                </div>
               )}
               <div className="grid gap-1.5">
                 <Label htmlFor="email">Work email</Label>
-                <Input id="email" type="email" autoComplete="email" placeholder="you@company.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} onBlur={(e) => void discover(e.target.value)} required />
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input id="email" className="h-11 pl-9" type="email" autoComplete="email" placeholder="you@company.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} onBlur={(e) => void discover(e.target.value)} required />
+                </div>
               </div>
               {saml && (
-                <Button type="button" size="lg" variant={saml.enforced ? "default" : "outline"} onClick={() => ssoRedirect(saml.loginUrl)}>
-                  Continue with single sign-on
+                <Button type="button" size="lg" className="h-11" variant={saml.enforced ? "default" : "outline"} onClick={() => ssoRedirect(saml.loginUrl)}>
+                  <KeyRound /> Continue with single sign-on
                 </Button>
               )}
               {!saml?.enforced && (
-              <>
-              <div className="grid gap-1.5">
-                <Label htmlFor="password">Password</Label>
-                <Input id="password" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} minLength={mode === "signup" ? 10 : 1} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
-                {mode === "signup" && <p className="text-[11.5px] text-muted-foreground">At least 10 characters.</p>}
-              </div>
-              </>
-              )}
-              {error && <p role="alert" className="text-[12.5px] text-danger">{error}</p>}
-              {!saml?.enforced && <Button type="submit" size="lg" disabled={!!loading}>
-                {loading === "otp" && <Loader2 className="animate-spin" />} {mode === "signup" ? "Create workspace" : "Sign in"}
-              </Button>}
-            </form>
-          ) : (
-          <>
-          <div className="mb-3 inline-flex rounded-lg bg-muted p-0.5 text-[12.5px]">
-            {[
-              { v: "email" as const, l: "Work email", i: Mail },
-              { v: "phone" as const, l: "WhatsApp / phone", i: Smartphone },
-            ].map((m) => (
-              <button key={m.v} onClick={() => setMethod(m.v)} className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 cursor-pointer ${method === m.v ? "bg-card font-medium shadow-sm" : "text-muted-foreground"}`}>
-                <m.i className="size-3.5" /> {m.l}
-              </button>
-            ))}
-          </div>
-          <form
-            className="grid gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              go("otp");
-            }}
-          >
-            {method === "email" ? (
-              <div className="grid gap-1.5">
-                <Label htmlFor="email">Work email</Label>
-                <Input id="email" type="email" placeholder="you@company.com" required />
-              </div>
-            ) : (
-              <div className="grid gap-1.5">
-                <Label htmlFor="phone">Mobile number</Label>
-                <div className="flex gap-2">
-                  <Input value="+91" readOnly className="w-16" aria-label="Country code" />
-                  <Input id="phone" inputMode="tel" placeholder="98200 11223" required />
+                <div className="grid gap-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="password">Password</Label>
+                    {!signupMode && (
+                      <Link href={form.email ? `/forgot-password?email=${encodeURIComponent(form.email)}` : "/forgot-password"} className="text-[12.5px] font-medium text-primary hover:underline">
+                        Forgot password?
+                      </Link>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input id="password" className="h-11 pl-9 pr-10" type={showPassword ? "text" : "password"} autoComplete={signupMode ? "new-password" : "current-password"} minLength={signupMode ? 10 : 1} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
+                    <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer">
+                      {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </button>
+                  </div>
+                  {signupMode && <PasswordMeter value={form.password} />}
                 </div>
-                <p className="text-[11.5px] text-muted-foreground">We’ll send a one-time code on WhatsApp.</p>
-              </div>
-            )}
-            <Button type="submit" size="lg" disabled={!!loading}>
-              {loading === "otp" && <Loader2 className="animate-spin" />} {method === "email" ? "Send magic link" : "Send code"}
-            </Button>
-          </form>
-          </>
+              )}
+              {error && <FormError message={error} />}
+              {!saml?.enforced && (
+                <Button type="submit" size="lg" className="mt-1 h-11 text-[14.5px] shadow-sm shadow-primary/20" disabled={!!loading}>
+                  {loading === "otp" ? <Loader2 className="animate-spin" /> : null} {signupMode ? "Create workspace" : "Sign in"}
+                  {loading !== "otp" && <ArrowRight />}
+                </Button>
+              )}
+            </form>
           )}
 
-          <p className="mt-6 text-center text-[13px] text-muted-foreground">
-            {mode === "signup" ? "Already have an account? " : "New to Anvita? "}
-            <button onClick={() => setMode(mode === "signup" ? "signin" : "signup")} className="font-medium text-primary hover:underline cursor-pointer">
-              {mode === "signup" ? "Sign in" : "Create a workspace"}
-            </button>
+          <p className="mt-8 text-center text-[11.5px] leading-relaxed text-muted-foreground">
+            By continuing you agree to the{" "}
+            <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">Terms of Service</Link> and{" "}
+            <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy Policy</Link>.
+            <br className="hidden sm:block" /> SAML single sign-on is available on Business plans.
           </p>
-          <p className="mt-6 text-center text-[11.5px] text-muted-foreground">By continuing you agree to the Terms and Privacy Policy. SSO (SAML) is available on Business plans.</p>
-        </div>
-      </div>
-      <div className="relative hidden overflow-hidden bg-[#0f1020] lg:block">
-        <div className="absolute -left-20 top-20 size-96 rounded-full bg-primary/40 blur-3xl" />
-        <div className="absolute bottom-0 right-0 size-80 rounded-full bg-saffron/30 blur-3xl" />
-        <div className="relative flex h-full flex-col justify-end p-14 text-white">
-          <p className="text-[28px] font-semibold leading-snug tracking-tight">“Medha closes our GST reconciliation in 20 minutes instead of two days — and it asks before it touches Tally.”</p>
-          <p className="mt-4 text-white/60">Kabir Mehta · Finance Lead, Kesar Foods</p>
-        </div>
-      </div>
-    </div>
+    </AuthLayout>
   );
 }
 

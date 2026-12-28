@@ -11,12 +11,14 @@ import { Segmented } from "@/components/ui/tabs";
 import { Table, TD, TH, THead, TR } from "@/components/ui/table";
 import { SectionHeader } from "@/components/settings-section";
 import { downloadCSV } from "@/lib/download";
+import { SkeletonRows, useLiveStatus } from "@/components/ui/skeleton";
 
 const icons = { user: User, agent: Bot, worker: Workflow, system: Settings2 };
 type Filter = "all" | AuditEvent["actorType"];
 
 export default function AuditPage() {
   const events = useApp((s) => s.auditEvents);
+  const { ready, error: loadError, retry } = useLiveStatus();
   const log = useApp((s) => s.log);
   const [q, setQ] = useState("");
   const [type, setType] = useState<Filter>("all");
@@ -58,7 +60,7 @@ export default function AuditPage() {
             { value: "system", label: "System" },
           ]}
         />
-        <span className="ml-auto text-[12px] text-muted-foreground">{filtered.length} events</span>
+        <span className="ml-auto text-[12px] text-muted-foreground">{ready ? `${filtered.length} ${filtered.length === 1 ? "event" : "events"}` : "Loading…"}</span>
       </div>
       <Card>
         <Table>
@@ -72,10 +74,11 @@ export default function AuditPage() {
             </tr>
           </THead>
           <tbody>
-            {list.length === 0 && (
+            {!ready && <SkeletonRows cols={5} rows={8} error={loadError} onRetry={retry} />}
+            {ready && list.length === 0 && (
               <tr>
                 <TD colSpan={5} className="py-8 text-center text-muted-foreground">
-                  No events match these filters.
+                  {events.length ? "No events match these filters." : "No activity recorded yet."}
                 </TD>
               </tr>
             )}

@@ -3,6 +3,7 @@ import { Inter, Poppins } from "next/font/google";
 import { GeistMono } from "geist/font/mono";
 import { Providers } from "@/components/providers";
 import { brand, siteOrigin } from "@/lib/site";
+import { SUPPORT_LINK_CAPTURE } from "@/lib/support-link";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -46,6 +47,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning className={`${inter.variable} ${poppins.variable} ${GeistMono.variable}`}>
       <body>
+        {/* Runs first: takes an Anvita console support link out of the URL hash before any other script sees it. */}
+        <script dangerouslySetInnerHTML={{ __html: SUPPORT_LINK_CAPTURE }} />
         <Providers>{children}</Providers>
       </body>
     </html>

@@ -2,15 +2,15 @@
 import { WorkerIcon } from "@/components/ui/worker-icon";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Check, ChevronsUpDown, CircleHelp, PanelLeftClose, PanelLeftOpen, Plus, Settings2, ShieldCheck, Sparkles } from "lucide-react";
+import { Check, ChevronsUpDown, CircleHelp, PanelLeftClose, PanelLeftOpen, Plus, Settings2, Sparkles } from "lucide-react";
 import { createContext, useContext, useEffect, useState } from "react";
 import { Tooltip } from "@/components/ui/tooltip";
-import { get, getSession, isLive, post, supportSession, switchWorkspace } from "@/lib/api";
+import { get, getSession, post, supportSession, switchWorkspace } from "@/lib/api";
 import { ask } from "@/components/ui/confirm";
 import { toast } from "sonner";
 import { useSuggestions } from "@/lib/suggestions";
 import { LogoMark } from "@/components/brand/logo";
-import { useApp, useSetting } from "@/lib/store";
+import { useApp, useFlag, useSetting } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { buildNav, mainNav, settingsNav, type NavItem } from "./nav";
@@ -203,7 +203,6 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: { 
       <div className="shrink-0 border-t border-border px-3 py-2.5">
         <nav className="flex flex-col gap-0.5">
           <NavLink item={settingsNav} onNavigate={onNavigate} />
-          <StaffLink onNavigate={onNavigate} />
           <NavLink item={{ href: "/help", tkey: "nav.help", label: "Help", icon: CircleHelp }} onNavigate={onNavigate} />
           {onToggleCollapsed && collapsed && (
             <RailTip text={`Expand sidebar (${shortcut})`}>
@@ -235,32 +234,15 @@ function SectionLabel({ children, className }: { children: React.ReactNode; clas
   );
 }
 
-/** Shown only to Medha platform staff (the API answers 404 for everyone else). */
-function StaffLink({ onNavigate }: { onNavigate?: () => void }) {
-  const [staff, setStaff] = useState(false);
-  useEffect(() => {
-    if (supportSession()) return;
-    // Ask once per browser session: everyone except platform staff gets a 404 here.
-    const cached = sessionStorage.getItem("medha-staff");
-    if (cached) return setStaff(cached === "1");
-    get("/admin/me").then(
-      () => (sessionStorage.setItem("medha-staff", "1"), setStaff(true)),
-      () => sessionStorage.setItem("medha-staff", "0"),
-    );
-  }, []);
-  if (!staff) return null;
-  return <NavLink item={{ href: "/admin", tkey: "nav.admin", label: "Platform console", icon: ShieldCheck }} onNavigate={onNavigate} />;
-}
-
 function SuggestionsCard({ onNavigate }: { onNavigate?: () => void }) {
   const t = useT();
   const items = useSuggestions((s) => s.items);
   const load = useSuggestions((s) => s.load);
-  const live = isLive();
+  const on = useFlag("proactive_suggestions");
   useEffect(() => {
     void load();
   }, [load]);
-  if ((!items?.length)) return null;
+  if (!on || !items?.length) return null;
   return (
     <div className="rounded-xl border border-primary/15 bg-gradient-to-br from-primary-soft to-card p-3" data-testid="suggestions-card">
       <div className="flex items-center gap-2 text-[13px] font-medium">

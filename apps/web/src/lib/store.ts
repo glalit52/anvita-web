@@ -61,6 +61,11 @@ interface Data {
   evalCases: Record<string, EvalCase[]>;
   dismissedSuggestions: number[];
   settings: Record<string, string | number | boolean>;
+  /**
+   * Feature flags in effect for this workspace (GET /workspace/flags), set from the Anvita console.
+   * The API enforces them; the UI only hides what a turned-off flag would refuse. See `useFlag`.
+   */
+  flags: Record<string, boolean>;
   profile: Profile;
   workspaceInfo: WorkspaceInfo;
   inbox: InboxConversation[];
@@ -176,6 +181,7 @@ const seed = (): Data => ({
   evalCases: {},
   dismissedSuggestions: [],
   settings: {},
+  flags: {},
   profile: emptyProfile,
   workspaceInfo: { name: "", plan: "", region: "", renewsOn: "—" },
   inbox: [],
@@ -376,6 +382,21 @@ export function useSetting<T extends string | number | boolean>(key: string, fal
   const value = useApp((s) => s.settings[key]) as T | undefined;
   const setSetting = useApp((s) => s.setSetting);
   return [value ?? fallback, (v: T) => setSetting(key, v)];
+}
+
+/**
+ * Known workspace feature flags (keys defined by the API's console controls) and what they turn off:
+ * - `web_search`: web research in chat
+ * - `mcp_servers`: adding MCP servers
+ * - `voice_channel` / `teams_channel`: adding phone-line / Microsoft Teams channels
+ * - `proactive_suggestions`: suggested automations (Home and the sidebar)
+ * - `code_sandbox`: Medha running code in chat (no separate control in the UI)
+ */
+export type FeatureFlag = "web_search" | "mcp_servers" | "voice_channel" | "teams_channel" | "proactive_suggestions" | "code_sandbox";
+
+/** Whether a feature is on for this workspace. Like the API, a flag that isn't defined (or not loaded yet) counts as on. */
+export function useFlag(key: FeatureFlag) {
+  return useApp((s) => s.flags[key] !== false);
 }
 
 export function useWorker(id: string) {

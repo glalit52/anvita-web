@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ApiError, getSession, hardNavigate, isLive, setSession } from "@/lib/api";
+import { ApiError, getSession, hardNavigate, isLive, setSession, SUPPORT_STORAGE_KEY } from "@/lib/api";
+import { leaveSupportSession, supportLinkPending } from "@/lib/support-link";
 import { connectEvents, disconnectEvents, flushBufferedEvents, hydrate, installLiveActions, load } from "@/lib/backend";
 import { useApp } from "@/lib/store";
 import { appById } from "@/lib/apps";
@@ -26,6 +27,8 @@ export function LiveSync() {
   const pathname = usePathname();
   const router = useRouter();
   const loadedFor = useRef<string | null>(null);
+  // Bumped when a support link on this page is rejected, so the guard below runs again.
+  const [linkSettled, setLinkSettled] = useState(0);
 
   useEffect(() => {
 
@@ -44,17 +47,38 @@ export function LiveSync() {
     const onMfaRequired = () => {
       if (!location.pathname.startsWith("/settings/profile")) router.replace("/settings/profile?mfa=required");
     };
+    // The API stopped accepting the read-only support token: leave the customer's workspace.
+    const onSupportEnded = () => {
+      disconnectEvents();
+      loadedFor.current = null;
+      useApp.setState({ liveReady: false, liveError: null });
+      leaveSupportSession("expired");
+    };
+    // Another tab started or ended a support session (they share one session): follow it with a full load.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === SUPPORT_STORAGE_KEY && isProtectedPath(location.pathname)) window.location.reload();
+    };
+    const onLinkSettled = () => setLinkSettled((n) => n + 1);
     window.addEventListener("anvita:signed-out", onSignedOut);
     window.addEventListener("anvita:mfa-required", onMfaRequired);
+    window.addEventListener("anvita:support-ended", onSupportEnded);
+    window.addEventListener("anvita:support-link-settled", onLinkSettled);
+    window.addEventListener("storage", onStorage);
     return () => {
       window.removeEventListener("anvita:signed-out", onSignedOut);
       window.removeEventListener("anvita:mfa-required", onMfaRequired);
+      window.removeEventListener("anvita:support-ended", onSupportEnded);
+      window.removeEventListener("anvita:support-link-settled", onLinkSettled);
+      window.removeEventListener("storage", onStorage);
     };
   }, [router]);
 
   useEffect(() => {
     // Same list the proxy guards, so public pages (pricing, legal, invites) never bounce to sign-in.
     if (!isProtectedPath(pathname)) return;
+    // A support link from the Anvita console is being opened (components/support-link.tsx): it
+    // switches sessions with a full page load, so neither redirect to sign-in nor load the workspace yet.
+    if (supportLinkPending()) return;
     const s = getSession();
     if (!s) {
       setSession(null); // drops a stale sign-in marker so the proxy doesn't bounce back here
@@ -80,7 +104,7 @@ export function LiveSync() {
         useApp.setState({ liveError: e.message || "Something went wrong" });
         toast.error(`Couldn't load your workspace: ${e.message}`);
       });
-  }, [pathname, router]);
+  }, [pathname, router, linkSettled]);
 
   // Results of redirects back from OAuth providers.
   useEffect(() => {

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { Bell, CheckCheck, Coins, Languages, LogOut, Menu, Monitor, Moon, PenSquare, Search, Settings, Sun, User } from "lucide-react";
+import { Bell, CheckCheck, Coins, Eye, Languages, LogOut, Menu, Monitor, Moon, PenSquare, Search, Settings, Sun, User } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/misc";
@@ -13,9 +13,11 @@ import { useApp } from "@/lib/store";
 import { formatCredits } from "@/lib/utils";
 import { AppLogo } from "@/components/brand/app-logo";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { leaveSupportSession, useSupportSession } from "@/lib/support-link";
 
 export function Topbar({ onMenu }: { onMenu: () => void }) {
   const workspace = useApp((s) => s.workspaceInfo);
+  const support = useSupportSession();
   const { setTheme, theme } = useTheme();
   const creditsUsed = useApp((s) => s.creditsUsed);
   const creditsTotal = useApp((s) => s.creditsTotal);
@@ -161,12 +163,18 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
               ))}
             </div>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              {/* Full page load, so nothing from the signed-in session stays in the client router. */}
-              <a href="/login?signout=1">
-                <LogOut /> Sign out
-              </a>
-            </DropdownMenuItem>
+            {support ? (
+              <DropdownMenuItem onSelect={() => leaveSupportSession("ended")}>
+                <Eye /> End support session
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem asChild>
+                {/* Full page load, so nothing from the signed-in session stays in the client router. */}
+                <a href="/login?signout=1">
+                  <LogOut /> Sign out
+                </a>
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

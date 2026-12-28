@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Eye, Info, KeyRound, Loader2, Trash2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { useApp, type WorkspaceLifecycle } from "@/lib/store";
-import { del, endSupportSession, get, isLive, supportSession, type SupportSessionInfo } from "@/lib/api";
+import { del, get, supportSession, type SupportSessionInfo } from "@/lib/api";
+import { leaveSupportSession } from "@/lib/support-link";
 import { load } from "@/lib/backend";
 import { cn } from "@/lib/utils";
 
@@ -56,10 +57,7 @@ export function Banners() {
           <button
             type="button"
             className="cursor-pointer rounded bg-white/20 px-2 py-0.5 hover:bg-white/30"
-            onClick={() => {
-              endSupportSession();
-              window.location.href = "/admin";
-            }}
+            onClick={() => leaveSupportSession("ended")}
           >
             End support session
           </button>

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { AppLogo } from "@/components/brand/app-logo";
-import { useApp } from "@/lib/store";
+import { useApp, useFlag } from "@/lib/store";
 import { registerFile } from "@/lib/backend";
 import { appById } from "@/lib/apps";
 import { formatBytes } from "@/lib/download";
@@ -56,7 +56,10 @@ export function Composer({
   const t = useT();
   const [value, setValue] = useState("");
   const [files, setFiles] = useState<(Artifact & { size?: string })[]>([]);
-  const [web, setWeb] = useState(false);
+  const [webChoice, setWeb] = useState(false);
+  // Web research can be turned off for the workspace (Anvita console flag); the API ignores it then.
+  const webAllowed = useFlag("web_search");
+  const web = webChoice && webAllowed;
   const [listening, setListening] = useState(false);
   const [mentionOpen, setMentionOpen] = useState(false);
   const [workerOpen, setWorkerOpen] = useState(false);
@@ -255,11 +258,13 @@ export function Composer({
             ))}
           </PopoverContent>
         </Popover>
-        <Tooltip content={web ? "Web research on" : "Allow web research"}>
-          <button type="button" onClick={() => setWeb(!web)} aria-pressed={web} className={cn("rounded-lg p-1.5 hover:bg-muted cursor-pointer", web ? "bg-info-soft text-info" : "text-muted-foreground hover:text-foreground")} aria-label="Web research">
-            <Globe className="size-4" />
-          </button>
-        </Tooltip>
+        {webAllowed && (
+          <Tooltip content={web ? "Web research on" : "Allow web research"}>
+            <button type="button" onClick={() => setWeb(!web)} aria-pressed={web} className={cn("rounded-lg p-1.5 hover:bg-muted cursor-pointer", web ? "bg-info-soft text-info" : "text-muted-foreground hover:text-foreground")} aria-label="Web research">
+              <Globe className="size-4" />
+            </button>
+          </Tooltip>
+        )}
         <Popover open={workerOpen} onOpenChange={setWorkerOpen}>
           <Tooltip content="Run an AI Worker">
             <PopoverTrigger asChild>

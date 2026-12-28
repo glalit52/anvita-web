@@ -36,3 +36,20 @@ test("channels: add a website widget and chat through it from a customer site", 
   const r = await fetch(`${API}/v1/public/widget/${/wgt_\w+/.exec(embed)[0]}`, { headers: { origin: "https://evil.test" } });
   assert.equal(r.status, 401);
 });
+
+test("channels: Medha's email address is shown and a test opens a conversation", async (t) => {
+  const s = await signup("Email Owner");
+  const { page, go, errors } = await open(t, s);
+  await go("/settings/channels");
+  const card = page.getByTestId("medha-email");
+  const { address } = await apiCall(s, "GET", "/medha-email");
+  await card.getByTestId("medha-email-address").getByText(address).waitFor();
+  await card.getByTestId("medha-email-test").click();
+  const result = card.getByTestId("medha-email-result");
+  await result.getByText("Test received").waitFor({ timeout: 15000 });
+  const href = await result.getByRole("link", { name: /Open conversation/ }).getAttribute("href");
+  assert.match(href, /^\/chat\//);
+  const threads = await apiCall(s, "GET", "/threads");
+  assert.ok(threads.data.some((x) => x.channel === "email" && href.endsWith(x.id)));
+  assert.deepEqual(errors, []);
+});

@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Stat, StatusDot } from "@/components/ui/misc";
 import { BUILT_IN_APPS, GetStarted } from "@/components/home/get-started";
 import { AppLogo, AppStack } from "@/components/brand/app-logo";
-import { useApp } from "@/lib/store";
+import { useApp, useFlag } from "@/lib/store";
 import { runAgent } from "@/lib/simulate";
 import { useT, type TKey } from "@/lib/i18n";
 import { toast } from "sonner";
@@ -53,6 +53,8 @@ export default function HomePage() {
   const liveSuggestions = useSuggestions((s) => s.items);
   const loadSuggestions = useSuggestions((s) => s.load);
   const decide = useSuggestions((s) => s.decide);
+  // Turned off for this workspace in the Anvita console: Medha doesn't suggest automations at all.
+  const suggestionsOn = useFlag("proactive_suggestions");
   useEffect(() => void loadSuggestions(), [loadSuggestions]);
   const visibleSuggestions = (liveSuggestions ?? []).map((s) => ({ id: s.id, title: s.title, evidence: s.evidence, apps: s.apps, saving: `${s.occurrences}× asked`, prompt: s.prompt }));
   const connections = useApp((s) => s.connections);
@@ -221,62 +223,64 @@ export default function HomePage() {
         </Card>
       </div>
 
-      <section id="suggestions" className="mt-6 scroll-mt-20">
-        <div className="mb-3 flex items-center gap-2">
-          <Lightbulb className="size-4 text-saffron" />
-          <h2 className="text-[15px] font-semibold">{t("home.suggestions")}</h2>
-          {visibleSuggestions.length > 0 && <Badge variant="saffron">{visibleSuggestions.length} new</Badge>}
-        </div>
-        <div className="grid gap-3 md:grid-cols-3">
-          {liveSuggestions === null &&
-            [0, 1, 2].map((i) => (
-              <Card key={i} className="flex flex-col gap-3 p-4" aria-hidden>
-                <div className="flex justify-between">
-                  <Skeleton className="h-5 w-16 rounded-full" />
-                  <Skeleton className="h-5 w-14 rounded-full" />
+      {suggestionsOn && (
+        <section id="suggestions" className="mt-6 scroll-mt-20">
+          <div className="mb-3 flex items-center gap-2">
+            <Lightbulb className="size-4 text-saffron" />
+            <h2 className="text-[15px] font-semibold">{t("home.suggestions")}</h2>
+            {visibleSuggestions.length > 0 && <Badge variant="saffron">{visibleSuggestions.length} new</Badge>}
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            {liveSuggestions === null &&
+              [0, 1, 2].map((i) => (
+                <Card key={i} className="flex flex-col gap-3 p-4" aria-hidden>
+                  <div className="flex justify-between">
+                    <Skeleton className="h-5 w-16 rounded-full" />
+                    <Skeleton className="h-5 w-14 rounded-full" />
+                  </div>
+                  <Skeleton className="h-4 w-4/5" />
+                  <Skeleton className="h-3 w-full" />
+                  <Skeleton className="mt-2 h-8 w-full rounded-lg" />
+                </Card>
+              ))}
+            {liveSuggestions !== null && visibleSuggestions.length === 0 && <p className="text-[13px] text-muted-foreground md:col-span-3">You're all caught up — Medha will suggest more automations as it notices repeated work.</p>}
+            {visibleSuggestions.map((s) => (
+              <Card key={s.id} className="flex flex-col p-4">
+                <div className="flex items-center justify-between">
+                  <AppStack apps={s.apps} size={22} />
+                  <Badge variant="success">{s.saving}</Badge>
                 </div>
-                <Skeleton className="h-4 w-4/5" />
-                <Skeleton className="h-3 w-full" />
-                <Skeleton className="mt-2 h-8 w-full rounded-lg" />
-              </Card>
-            ))}
-          {liveSuggestions !== null && visibleSuggestions.length === 0 && <p className="text-[13px] text-muted-foreground md:col-span-3">You're all caught up — Medha will suggest more automations as it notices repeated work.</p>}
-          {visibleSuggestions.map((s) => (
-            <Card key={s.id} className="flex flex-col p-4">
-              <div className="flex items-center justify-between">
-                <AppStack apps={s.apps} size={22} />
-                <Badge variant="success">{s.saving}</Badge>
-              </div>
-              <p className="mt-3 text-[14px] font-medium leading-snug">{s.title}</p>
-              <p className="mt-1 flex-1 text-[12.5px] text-muted-foreground">{s.evidence}</p>
-              <div className="mt-4 flex gap-2">
-                {(
+                <p className="mt-3 text-[14px] font-medium leading-snug">{s.title}</p>
+                <p className="mt-1 flex-1 text-[12.5px] text-muted-foreground">{s.evidence}</p>
+                <div className="mt-4 flex gap-2">
+                  {(
+                    <Button
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => {
+                        void decide(s.id, "accept").catch(() => {});
+                        router.push(`/workers/new?prompt=${encodeURIComponent(s.prompt)}`);
+                      }}
+                    >
+                      <Sparkles /> {t("home.automate")}
+                    </Button>
+                  )}
                   <Button
                     size="sm"
-                    className="flex-1"
+                    variant="ghost"
                     onClick={() => {
-                      void decide(s.id, "accept").catch(() => {});
-                      router.push(`/workers/new?prompt=${encodeURIComponent(s.prompt)}`);
+                      void decide(s.id, "dismiss").catch((e: Error) => toast.error(e.message));
+                      toast("Suggestion dismissed — Medha won't suggest it again");
                     }}
                   >
-                    <Sparkles /> {t("home.automate")}
+                    {t("home.notnow")}
                   </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    void decide(s.id, "dismiss").catch((e: Error) => toast.error(e.message));
-                    toast("Suggestion dismissed — Medha won't suggest it again");
-                  }}
-                >
-                  {t("home.notnow")}
-                </Button>
-              </div>
-            </Card>
-          ))}
-        </div>
-      </section>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card>

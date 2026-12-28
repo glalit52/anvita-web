@@ -44,6 +44,6 @@ export const config = {
     "/login",
     "/home/:path*", "/chat/:path*", "/jobs/:path*", "/workers/:path*", "/approvals/:path*", "/inbox/:path*",
     "/marketplace/:path*", "/integrations/:path*", "/knowledge/:path*", "/memory/:path*", "/analytics/:path*",
-    "/settings/:path*", "/notifications/:path*", "/help/:path*", "/admin/:path*", "/onboarding/:path*",
+    "/settings/:path*", "/notifications/:path*", "/help/:path*", "/onboarding/:path*",
   ],
 };

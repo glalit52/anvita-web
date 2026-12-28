@@ -12,7 +12,8 @@ import { confirm } from "@/components/ui/confirm";
 import { SectionHeader } from "@/components/settings-section";
 import { Field } from "@/components/settings/field";
 import { del, get, isLive, patch, post } from "@/lib/api";
-import { useApp } from "@/lib/store";
+import { useApp, useFlag } from "@/lib/store";
+import { MedhaEmailCard } from "@/components/settings/medha-email";
 import { cn } from "@/lib/utils";
 import { ListSkeleton, LoadError } from "@/components/ui/skeleton";
 
@@ -200,12 +201,17 @@ export default function ChannelsPage() {
     void reload();
   }, [live]);
   const workerName = (id: string | null) => (id ? workers.find((w) => w.id === id)?.name ?? "Worker" : "Medha");
+  // Phone lines and Teams can be turned off for the workspace in the Anvita console (the API then refuses new ones).
+  const voiceAllowed = useFlag("voice_channel");
+  const teamsAllowed = useFlag("teams_channel");
+  const addable = KINDS.filter((k) => (k.kind !== "voice" || voiceAllowed) && (k.kind !== "teams" || teamsAllowed));
 
   return (
     <>
       <SectionHeader title="Channels" description="Where customers and teammates reach your Workers — besides Slack and WhatsApp, which you connect in Integrations." />
+      <MedhaEmailCard />
       <div className="grid gap-3 sm:grid-cols-2">
-        {KINDS.map((k) => (
+        {addable.map((k) => (
           <button
             key={k.kind}
             onClick={() => ((setAdding(k.kind)))}

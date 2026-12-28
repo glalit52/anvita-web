@@ -11,7 +11,7 @@ export const SESSION_HINT_COOKIE = "medha_signed_in";
 export const SESSION_HINT_MAX_AGE = 30 * 86400;
 
 /** Paths only a signed-in person can open. Anything else (landing, invites, SSO callback, 404s) stays public. */
-export const PROTECTED_PREFIXES = ["/home", "/chat", "/jobs", "/workers", "/approvals", "/inbox", "/marketplace", "/integrations", "/knowledge", "/memory", "/analytics", "/settings", "/notifications", "/help", "/admin", "/onboarding"];
+export const PROTECTED_PREFIXES = ["/home", "/chat", "/jobs", "/workers", "/approvals", "/inbox", "/marketplace", "/integrations", "/knowledge", "/memory", "/analytics", "/settings", "/notifications", "/help", "/onboarding"];
 
 export function isProtectedPath(pathname: string) {
   return PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"));

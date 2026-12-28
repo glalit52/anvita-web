@@ -5,6 +5,7 @@ import { Toaster } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useApp } from "@/lib/store";
 import { LiveSync } from "@/components/live-sync";
+import { SupportLinkHandler } from "@/components/support-link";
 
 function Hydrate() {
   const lang = useApp((s) => s.profile.language);
@@ -23,6 +24,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <TooltipProvider>
         <Hydrate />
         <LiveSync />
+        <SupportLinkHandler />
         {children}
         <Toaster position="bottom-right" richColors closeButton toastOptions={{ className: "!rounded-xl" }} />
       </TooltipProvider>

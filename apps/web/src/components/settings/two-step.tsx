@@ -188,7 +188,7 @@ export function TwoStepCard() {
       )}
       <Card className="overflow-hidden">
         {/* Status */}
-        <div className="flex flex-wrap items-center gap-4 p-5">
+        <div className="flex flex-wrap items-center gap-4 border-b border-border p-5 last:border-0">
           <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", s.mfaEnabled ? "bg-success-soft text-success" : "bg-muted text-muted-foreground")}>
             {s.mfaEnabled ? <ShieldCheck className="size-5" /> : <ShieldOff className="size-5" />}
           </span>
@@ -366,7 +366,7 @@ export function TwoStepCard() {
             )}
           </>
         )}
-        {support && <p className="border-t border-border px-5 py-3 text-[12.5px] text-muted-foreground">Support sessions are read-only and can&apos;t change two-step verification.</p>}
+        {support && <p className="px-5 py-3 text-[12.5px] text-muted-foreground">Support sessions are read-only and can&apos;t change two-step verification.</p>}
       </Card>
     </>
   );
@@ -377,7 +377,7 @@ function Heading() {
 }
 
 function Panel({ children, tone }: { children: React.ReactNode; tone?: "danger" }) {
-  return <div className={cn("grid gap-5 border-t border-border p-5", tone === "danger" ? "bg-danger-soft/40" : "bg-subtle/60")}>{children}</div>;
+  return <div className={cn("grid gap-5 border-b border-border p-5 last:border-0", tone === "danger" ? "bg-danger-soft/40" : "bg-subtle/60")}>{children}</div>;
 }
 
 function Actions({ children }: { children: React.ReactNode }) {

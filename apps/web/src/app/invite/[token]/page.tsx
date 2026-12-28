@@ -6,7 +6,8 @@ import { Loader2 } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { hardNavigate, acceptInvite, get, isLive, isVerificationPending, verifyEmailPath } from "@/lib/api";
+import { hardNavigate, acceptInvite, get, isLive, isVerificationPending, loginMfa, verifyEmailPath } from "@/lib/api";
+import { MfaChallengeForm, recoveryNotice } from "@/components/security/two-step-kit";
 import { useApp } from "@/lib/store";
 
 interface Invite { email: string; name: string; role: string; workspace: string; hasAccount: boolean }
@@ -20,6 +21,7 @@ export default function InvitePage() {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
 
   useEffect(() => {
 
@@ -38,6 +40,12 @@ export default function InvitePage() {
       const r = await acceptInvite(token, password, invite?.hasAccount ? undefined : name.trim());
       // A new account confirms its email first; the invite is activated when the link is clicked.
       if (isVerificationPending(r)) return router.push(verifyEmailPath(r, invite?.email));
+      // Existing account with two-step verification: ask for the code before signing in.
+      if ("mfaRequired" in r) {
+        setMfaToken(r.mfaToken);
+        setBusy(false);
+        return;
+      }
       useApp.setState({ liveReady: false });
       hardNavigate("/home", false);
     } catch (e) {
@@ -55,7 +63,22 @@ export default function InvitePage() {
       <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
         <div className="rounded-[22px] border border-border bg-card p-6 shadow-soft sm:p-8">
         {!invite && !error && <Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" />}
-        {invite && (
+        {invite && mfaToken && (
+          <>
+            <h1 className="text-[24px] font-semibold tracking-tight">Two-step verification</h1>
+            <p className="mt-1.5 text-[14px] text-muted-foreground">You&apos;ve joined {invite.workspace}. Enter your code to sign in.</p>
+            <MfaChallengeForm
+              email={invite.email}
+              onSubmit={async (code) => {
+                const r = await loginMfa(mfaToken, code);
+                recoveryNotice(r);
+                useApp.setState({ liveReady: false });
+                hardNavigate("/home", false);
+              }}
+            />
+          </>
+        )}
+        {invite && !mfaToken && (
           <>
             <span className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3d9bff] to-[#0b3fb8] text-lg font-bold text-white shadow-sm">{invite.workspace.slice(0, 1).toUpperCase()}</span>
             <h1 className="text-[24px] font-semibold tracking-tight">Join {invite.workspace}</h1>

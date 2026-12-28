@@ -271,3 +271,13 @@ export function MfaChallengeForm({ onSubmit, onCancel, cancelLabel = "← Use a 
     </form>
   );
 }
+
+/** After signing in with a recovery code: say how many are left and where to make more. */
+export function recoveryNotice(r: { recoveryCodeUsed?: boolean; recoveryCodesRemaining?: number }) {
+  if (!r.recoveryCodeUsed) return;
+  const n = r.recoveryCodesRemaining ?? 0;
+  toast.warning(`You signed in with a recovery code. ${n} left.`, {
+    description: n <= 3 ? "Create a new set in Settings → Profile so you don't get locked out." : "If you've lost your phone, move two-step to a new one in Settings → Profile.",
+    duration: 10_000,
+  });
+}

@@ -173,7 +173,7 @@ export function LivePlans() {
             </p>
             <p className="mt-0.5 text-[12.5px] text-muted-foreground">
               {sub.status === "trialing"
-                ? `Trial ends ${day(sub.trialEndsAt ?? sub.currentPeriodEnd)} — then Starter unless you choose a plan`
+                ? `Trial ends ${day(sub.trialEndsAt ?? sub.currentPeriodEnd)} — then Starter unless you choose a plan. Unused trial credits don't carry over; bought credits do.`
                 : sub.cancelAtPeriodEnd
                   ? `Moves to ${sub.pendingPlan ?? "Starter"} on ${day(sub.currentPeriodEnd)}`
                   : sub.scheduledPlan

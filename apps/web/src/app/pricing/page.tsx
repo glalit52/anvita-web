@@ -38,7 +38,8 @@ const faqs = [
   ["What happens if we run out of credits?", "New AI work pauses until the next monthly grant or until an admin buys extra credits. Admins can also set a monthly credit cap and a per-run cap in Settings → Billing, and are warned as the monthly cap gets close."],
   ["Can we change or cancel our plan?", "Yes. An upgrade takes effect as soon as its payment completes. Cancelling keeps your plan until the end of the period you have paid for, after which the workspace moves to the free Starter plan; your data stays."],
   ["Which payment methods do you accept?", "UPI, cards, netbanking and wallets through Razorpay, and cards through Stripe. Prices are in Indian rupees and exclude GST, which is added at checkout. A GST invoice is available in Settings → Billing."],
-  ["Do you offer a trial of paid features?", "Start on Starter for free. For a guided evaluation of Business or Enterprise features such as SSO and SCIM, contact sales."],
+  ["Do unused credits carry over?", "A plan's credits are for its billing period: what's left when the period ends doesn't carry over, and the new period's credits arrive. Credits you buy as a top-up never expire, and plan credits are always used first."],
+  ["Do you offer a trial of paid features?", "Every new workspace starts with a 14-day Business trial and 5,000 credits, no card needed. When it ends, the workspace moves to the free Starter plan (2,000 credits a month) unless you choose a plan; unused trial credits don't carry over. For a guided evaluation of Enterprise features, contact sales."],
 ] as const;
 
 export default async function PricingPage() {
@@ -75,7 +76,7 @@ export default async function PricingPage() {
         <section className={section + " pb-16"}>
           <PricingPlans plans={plans} signedIn={signedIn} salesEmail={brand.salesEmail} />
           <p className="mt-6 text-center text-sm text-slate-500">
-            Need more credits? Top up any time from ₹{topupPricePer1000.toLocaleString("en-IN")} per 1,000 credits, with volume discounts. Prices exclude GST.
+            Need more credits? Top up any time from ₹{topupPricePer1000.toLocaleString("en-IN")} per 1,000 credits, with volume discounts. Bought credits never expire. Prices exclude GST.
           </p>
         </section>
 

@@ -689,11 +689,17 @@ function handle(type: string, data: S) {
 
 const EVENT_TYPES = ["message.created", "message.updated", "thread.created", "thread.updated", "thread.deleted", "approval.created", "approval.updated", "notification.created", "connection.updated", "connection.deleted", "workspace.settings", "queue.updated", "inbox.updated", "billing.updated", "run.created", "run.updated"];
 
+let streamWorkspace = "";
+
 export function connectEvents() {
   const s = getSession();
   if (!s || typeof EventSource === "undefined") return;
   source?.close();
-  const url = `${API_URL}/v1/events/stream?access_token=${encodeURIComponent(s.accessToken)}${lastEventId ? `&after=${lastEventId}` : ""}`;
+  // Another workspace: its events start fresh (resuming from the old workspace's position would be meaningless).
+  if (streamWorkspace !== (s.workspaceId ?? "")) lastEventId = 0;
+  streamWorkspace = s.workspaceId ?? "";
+  // EventSource can't send headers: the token and the workspace go in the query string.
+  const url = `${API_URL}/v1/events/stream?access_token=${encodeURIComponent(s.accessToken)}${s.workspaceId ? `&workspace_id=${encodeURIComponent(s.workspaceId)}` : ""}${lastEventId ? `&after=${lastEventId}` : ""}`;
   const es = new EventSource(url);
   source = es;
   for (const type of EVENT_TYPES) {

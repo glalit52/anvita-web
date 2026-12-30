@@ -11,6 +11,7 @@ import { confirm } from "@/components/ui/confirm";
 import { SettingRow } from "@/components/settings-section";
 import { del, get, post, put } from "@/lib/api";
 import { FormSkeleton, LoadError } from "@/components/ui/skeleton";
+import { SsoDomains, type DomainStatus } from "./sso-domains";
 
 interface SsoSettings {
   enabled: boolean;
@@ -20,7 +21,7 @@ interface SsoSettings {
   domains: string[];
   /** Domains proven with a DNS TXT record: only these are routed to the IdP, required and trusted. */
   verifiedDomains: string[];
-  domainStatus: { domain: string; verified: boolean; verifiedElsewhere?: boolean; record: { type: "TXT"; name: string; value: string | null } }[];
+  domainStatus: DomainStatus[];
   enforced: boolean;
   allowJit: boolean;
   defaultRole: "admin" | "builder" | "member" | "viewer";
@@ -54,15 +55,14 @@ function CopyRow({ label, value }: { label: string; value: string }) {
 /** SAML single sign-on and SCIM provisioning for a live workspace (admins). */
 export function EnterpriseSso() {
   const [s, setS] = useState<SsoSettings | null>(null);
-  const [form, setForm] = useState({ entryPoint: "", idpIssuer: "", idpCert: "", domains: "", defaultRole: "member" as SsoSettings["defaultRole"], allowJit: true });
+  const [form, setForm] = useState({ entryPoint: "", idpIssuer: "", idpCert: "", defaultRole: "member" as SsoSettings["defaultRole"], allowJit: true });
   const [metadata, setMetadata] = useState("");
   const [busy, setBusy] = useState(false);
   const [scimToken, setScimToken] = useState<string | null>(null);
-  const [verifying, setVerifying] = useState<string | null>(null);
 
   const apply = (x: SsoSettings) => {
     setS(x);
-    setForm((f) => ({ ...f, entryPoint: x.entryPoint ?? "", idpIssuer: x.idpIssuer ?? "", domains: x.domains.join(", "), defaultRole: x.defaultRole, allowJit: x.allowJit, idpCert: "" }));
+    setForm((f) => ({ ...f, entryPoint: x.entryPoint ?? "", idpIssuer: x.idpIssuer ?? "", defaultRole: x.defaultRole, allowJit: x.allowJit, idpCert: "" }));
   };
   const [loadError, setLoadError] = useState<string | null>(null);
   const fetchSso = () => {
@@ -83,18 +83,6 @@ export function EnterpriseSso() {
     }
   };
 
-  const verify = async (domain: string) => {
-    setVerifying(domain);
-    try {
-      apply(await post<SsoSettings>("/workspace/sso/domains/verify", { domain }));
-      toast.success(`${domain} is verified`);
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setVerifying(null);
-    }
-  };
-
   if (!s)
     return loadError ? (
       <LoadError compact message={loadError} onRetry={fetchSso} />
@@ -104,13 +92,13 @@ export function EnterpriseSso() {
       </Card>
     );
 
-  const domains = form.domains.split(/[,\s]+/).map((d) => d.trim().toLowerCase()).filter(Boolean);
-  const settingsPatch = { entryPoint: form.entryPoint.trim() || null, idpIssuer: form.idpIssuer.trim() || null, ...(form.idpCert.trim() ? { idpCert: form.idpCert.trim() } : {}), domains, defaultRole: form.defaultRole, allowJit: form.allowJit };
+  const settingsPatch = { entryPoint: form.entryPoint.trim() || null, idpIssuer: form.idpIssuer.trim() || null, ...(form.idpCert.trim() ? { idpCert: form.idpCert.trim() } : {}), defaultRole: form.defaultRole, allowJit: form.allowJit };
 
   return (
     <div className="grid gap-4">
+      <SsoDomains s={s} onChange={apply} />
       <Card>
-        <SettingRow title="SAML single sign-on" description={s.enabled ? `On for ${s.domains.join(", ") || "this workspace"}${s.enforced ? " · enforced" : ""}` : "Let people sign in with Okta, Entra ID, Google Workspace, OneLogin or any SAML 2.0 identity provider"}>
+        <SettingRow title="SAML single sign-on" description={s.enabled ? `On for ${s.verifiedDomains.join(", ") || "this workspace (no verified domains yet)"}${s.enforced ? " · enforced" : ""}` : "Let people sign in with Okta, Entra ID, Google Workspace, OneLogin or any SAML 2.0 identity provider"}>
           {s.enabled ? (
             <Badge variant="success">
               <ShieldCheck /> {s.enforced ? "Enforced" : "On"}
@@ -160,17 +148,6 @@ export function EnterpriseSso() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
-              <Label htmlFor="sso-domains">Email domains</Label>
-              <div className="flex gap-2">
-                <Input id="sso-domains" value={form.domains} onChange={(e) => setForm({ ...form, domains: e.target.value })} placeholder="kesarfoods.in" />
-                {domains.join(",") !== s.domains.join(",") && (
-                  <Button type="button" variant="outline" disabled={busy} onClick={() => save({ domains }, "Domains saved — verify them below")}>
-                    Save
-                  </Button>
-                )}
-              </div>
-            </div>
-            <div className="grid gap-1.5">
               <Label htmlFor="sso-role">Role for new people</Label>
               <Select id="sso-role" value={form.defaultRole} onChange={(e) => setForm({ ...form, defaultRole: e.target.value as SsoSettings["defaultRole"] })}>
                 <option value="viewer">Viewer</option>
@@ -180,46 +157,6 @@ export function EnterpriseSso() {
               </Select>
             </div>
           </div>
-          {s.domainStatus.length > 0 && (
-            <div className="grid gap-3 rounded-lg border border-border p-3.5" data-testid="sso-domains">
-              <div>
-                <p className="text-[13px] font-medium">Prove you own each domain</p>
-                <p className="text-[11.5px] text-muted-foreground">
-                  At your DNS provider, add the TXT record shown, then click Verify. Until a domain is verified, Medha doesn&apos;t send its people to your identity provider, can&apos;t require SSO for it, and doesn&apos;t trust the identity provider with existing Medha accounts there.
-                </p>
-              </div>
-              {s.domainStatus.map((d) => (
-                <div key={d.domain} className="grid gap-2 border-t border-border pt-3 first:border-t-0 first:pt-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-[12.5px]">{d.domain}</span>
-                    {d.verified ? (
-                      <Badge variant="success">
-                        <ShieldCheck className="size-3" /> Verified
-                      </Badge>
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        <Badge variant="warning">Not verified</Badge>
-                        <Button type="button" size="sm" variant="outline" disabled={verifying !== null} onClick={() => void verify(d.domain)}>
-                          {verifying === d.domain && <Loader2 className="animate-spin" />} Verify
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                  {!d.verified && d.verifiedElsewhere && (
-                    <p className="text-[11.5px] text-muted-foreground">
-                      Another Medha workspace has verified this domain, so its people sign in there. Add your TXT record below and click Verify to move the domain to this workspace; the other workspace loses it straight away.
-                    </p>
-                  )}
-                  {!d.verified && d.record.value && (
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <CopyRow label="TXT record name (host)" value={d.record.name} />
-                      <CopyRow label="TXT record value" value={d.record.value} />
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[13px] font-medium">Create accounts on first sign-in</p>

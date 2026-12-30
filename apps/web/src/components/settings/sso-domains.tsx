@@ -401,8 +401,15 @@ export function SsoDomains<T extends DomainSettings>({
                           <span className="font-medium">
                             2. Add a TXT record
                           </span>
-                          <div className="grid grid-cols-[72px_minmax(0,1fr)] gap-2">
-                            <Copyable label="Type" value="TXT" />
+                          <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
+                            <div className="grid gap-1">
+                              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                                Type
+                              </span>
+                              <code className="rounded-md border border-border bg-subtle px-2.5 py-1.5 font-mono text-[12px]">
+                                TXT
+                              </code>
+                            </div>
                             <Copyable label="Name / host" value={host} />
                           </div>
                           <Copyable

@@ -18,6 +18,9 @@ interface SsoSettings {
   idpIssuer: string | null;
   hasCertificate: boolean;
   domains: string[];
+  /** Domains proven with a DNS TXT record: only these are routed to the IdP, required and trusted. */
+  verifiedDomains: string[];
+  domainStatus: { domain: string; verified: boolean; record: { type: "TXT"; name: string; value: string | null } }[];
   enforced: boolean;
   allowJit: boolean;
   defaultRole: "admin" | "builder" | "member" | "viewer";
@@ -55,6 +58,7 @@ export function EnterpriseSso() {
   const [metadata, setMetadata] = useState("");
   const [busy, setBusy] = useState(false);
   const [scimToken, setScimToken] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState<string | null>(null);
 
   const apply = (x: SsoSettings) => {
     setS(x);
@@ -76,6 +80,18 @@ export function EnterpriseSso() {
       toast.error((e as Error).message);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const verify = async (domain: string) => {
+    setVerifying(domain);
+    try {
+      apply(await post<SsoSettings>("/workspace/sso/domains/verify", { domain }));
+      toast.success(`${domain} is verified`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setVerifying(null);
     }
   };
 
@@ -145,7 +161,14 @@ export function EnterpriseSso() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="sso-domains">Email domains</Label>
-              <Input id="sso-domains" value={form.domains} onChange={(e) => setForm({ ...form, domains: e.target.value })} placeholder="kesarfoods.in" />
+              <div className="flex gap-2">
+                <Input id="sso-domains" value={form.domains} onChange={(e) => setForm({ ...form, domains: e.target.value })} placeholder="kesarfoods.in" />
+                {domains.join(",") !== s.domains.join(",") && (
+                  <Button type="button" variant="outline" disabled={busy} onClick={() => save({ domains }, "Domains saved — verify them below")}>
+                    Save
+                  </Button>
+                )}
+              </div>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="sso-role">Role for new people</Label>
@@ -157,6 +180,41 @@ export function EnterpriseSso() {
               </Select>
             </div>
           </div>
+          {s.domainStatus.length > 0 && (
+            <div className="grid gap-3 rounded-lg border border-border p-3.5" data-testid="sso-domains">
+              <div>
+                <p className="text-[13px] font-medium">Prove you own each domain</p>
+                <p className="text-[11.5px] text-muted-foreground">
+                  At your DNS provider, add the TXT record shown, then click Verify. Until a domain is verified, Medha doesn&apos;t send its people to your identity provider, can&apos;t require SSO for it, and doesn&apos;t trust the identity provider with existing Medha accounts there.
+                </p>
+              </div>
+              {s.domainStatus.map((d) => (
+                <div key={d.domain} className="grid gap-2 border-t border-border pt-3 first:border-t-0 first:pt-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[12.5px]">{d.domain}</span>
+                    {d.verified ? (
+                      <Badge variant="success">
+                        <ShieldCheck className="size-3" /> Verified
+                      </Badge>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <Badge variant="warning">Not verified</Badge>
+                        <Button type="button" size="sm" variant="outline" disabled={verifying !== null} onClick={() => void verify(d.domain)}>
+                          {verifying === d.domain && <Loader2 className="animate-spin" />} Verify
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                  {!d.verified && d.record.value && (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <CopyRow label="TXT record name (host)" value={d.record.name} />
+                      <CopyRow label="TXT record value" value={d.record.value} />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[13px] font-medium">Create accounts on first sign-in</p>
@@ -178,12 +236,12 @@ export function EnterpriseSso() {
             )}
           </div>
         </div>
-        <SettingRow title="Require SSO" description="Members with these email domains can't sign in with a password">
+        <SettingRow title="Require SSO" description={s.verifiedDomains.length ? `People with ${s.verifiedDomains.join(", ")} emails can't sign in with a password` : "Verify at least one email domain first"}>
           <Switch
             checked={s.enforced}
-            disabled={!s.enabled}
+            disabled={!s.enabled || !s.verifiedDomains.length}
             onCheckedChange={async (v) => {
-              if (v && !(await confirm({ title: "Require single sign-on?", description: `People with ${s.domains.join(", ")} emails will only be able to sign in through your identity provider. Make sure a test sign-in works first.`, confirmLabel: "Require SSO" }))) return;
+              if (v && !(await confirm({ title: "Require single sign-on?", description: `People with ${s.verifiedDomains.join(", ")} emails will only be able to sign in through your identity provider. Make sure a test sign-in works first.`, confirmLabel: "Require SSO" }))) return;
               await save({ enforced: v }, v ? "SSO is now required" : "Password sign-in allowed again");
             }}
             aria-label="Require SSO"

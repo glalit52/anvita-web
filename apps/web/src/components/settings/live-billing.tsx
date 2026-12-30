@@ -37,6 +37,8 @@ export interface Subscription {
   trialEndsAt: string | null;
   cancelAtPeriodEnd: boolean;
   pendingPlan: string | null;
+  /** Paid one period at a time; renewed from this page. */
+  prepaid?: boolean;
 }
 interface PlansResponse {
   plans: Plan[];
@@ -103,7 +105,7 @@ export function LivePlans() {
   const both = data.providers.razorpay && data.providers.stripe;
   const chosen: PayProvider | undefined = both ? via : undefined;
 
-  const choose = async (p: Plan) => {
+  const choose = async (p: Plan, interval: "month" | "year" = yearly ? "year" : "month") => {
     if (p.id === "enterprise") {
       window.location.href = "mailto:sales@anvita.ai?subject=Medha%20Enterprise";
       return;
@@ -112,7 +114,7 @@ export function LivePlans() {
     if (downgrade && !(await confirm({ title: `Move to ${p.name}?`, description: p.id === "starter" ? "Paid features stop at the end of the current period. Limits above Starter (members, Workers, connections) stop new additions." : "The new plan starts with your next billing period.", confirmLabel: `Switch to ${p.name}` }))) return;
     setBusy(p.id);
     try {
-      const r = await subscribeCheckout(p.id, yearly ? "year" : "month", { name: profile.name, email: profile.email }, chosen);
+      const r = await subscribeCheckout(p.id, interval, { name: profile.name, email: profile.email }, chosen);
       if (r === "redirected") return;
       if (r === "activated") toast.success(`You're on ${p.name}`);
       if (r === "scheduled") toast.success(`${p.name} starts when the current period ends`);
@@ -156,12 +158,22 @@ export function LivePlans() {
                 : sub.cancelAtPeriodEnd
                   ? `Moves to ${sub.pendingPlan ?? "Starter"} on ${day(sub.currentPeriodEnd)}`
                   : current.price
-                    ? `${inr(sub.interval === "year" ? current.yearlyPrice ?? 0 : current.price)} + GST per ${sub.interval} · renews ${day(sub.currentPeriodEnd)}${sub.provider === "manual" ? " (invoiced)" : ""}`
+                    ? sub.prepaid
+                      ? sub.status === "past_due"
+                        ? `Ended ${day(sub.currentPeriodEnd)} — renew within 7 days to keep ${current.name}`
+                        : `${inr(sub.interval === "year" ? current.yearlyPrice ?? 0 : current.price)} + GST per ${sub.interval} · paid until ${day(sub.currentPeriodEnd)} · renew any time to add another ${sub.interval}`
+                      : `${inr(sub.interval === "year" ? current.yearlyPrice ?? 0 : current.price)} + GST per ${sub.interval} · renews ${day(sub.currentPeriodEnd)}${sub.provider === "manual" ? " (invoiced)" : ""}`
                     : `Free · ${formatCredits(current.credits)} credits every month`}
             </p>
           </div>
           <div className="flex gap-2">
-            {sub.cancelAtPeriodEnd && sub.provider !== "razorpay" ? (
+            {sub.prepaid && sub.plan !== "starter" && !sub.cancelAtPeriodEnd && (
+              <Button size="sm" variant={sub.status === "past_due" ? "default" : "outline"} disabled={busy !== null} onClick={() => void choose(current, sub.interval)}>
+                {busy === current.id && <Loader2 className="animate-spin" />}
+                Renew {current.name}
+              </Button>
+            )}
+            {sub.cancelAtPeriodEnd && (sub.provider !== "razorpay" || sub.prepaid) ? (
               <Button size="sm" variant="outline" onClick={async () => { await post("/billing/subscription/resume"); toast.success("Subscription resumed"); void reload(); }}>
                 Keep {current.name}
               </Button>

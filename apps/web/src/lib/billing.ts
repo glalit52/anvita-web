@@ -103,19 +103,45 @@ export async function checkout(credits: number, prefill: { name?: string; email?
  * the first charge with the provider and activates the plan.
  */
 export async function subscribeCheckout(plan: string, interval: "month" | "year", prefill: { name?: string; email?: string } = {}, provider?: PayProvider): Promise<"activated" | "scheduled" | CheckoutOutcome> {
-  const r = await post<{ mode: "activated" | "scheduled" | "checkout"; provider?: PayProvider; url?: string; subscriptionId?: string; keyId?: string }>("/billing/subscribe", { plan, interval, provider });
+  const r = await post<{ mode: "activated" | "scheduled" | "checkout"; provider?: PayProvider; url?: string; subscriptionId?: string; orderId?: string; amount?: number; currency?: string; keyId?: string }>("/billing/subscribe", { plan, interval, provider });
   if (r.mode !== "checkout") return r.mode;
   if (r.provider === "stripe") {
     window.location.assign(r.url!);
     return "redirected";
   }
   await loadRazorpay();
+  const label = `${plan[0].toUpperCase()}${plan.slice(1)} plan`;
+  if (r.orderId) {
+    // Prepaid: one month or year paid up front (UPI, cards, netbanking, wallets); renewed from the billing page.
+    return new Promise((resolve, reject) => {
+      const rz = new window.Razorpay!({
+        key: r.keyId,
+        order_id: r.orderId,
+        amount: r.amount,
+        currency: r.currency,
+        name: "Medha",
+        description: `${label} · 1 ${interval}`,
+        prefill,
+        theme: { color: "#0066FF" },
+        handler: async (resp: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+          try {
+            resolve(await settled(await post<VerifyResult>("/billing/razorpay/plan/verify", { orderId: resp.razorpay_order_id, paymentId: resp.razorpay_payment_id, signature: resp.razorpay_signature })));
+          } catch (e) {
+            reject(e);
+          }
+        },
+        modal: { ondismiss: () => resolve("dismissed") },
+      });
+      rz.on("payment.failed", (f) => reject(new Error(f.error.description)));
+      rz.open();
+    });
+  }
   return new Promise((resolve, reject) => {
     const rz = new window.Razorpay!({
       key: r.keyId,
       subscription_id: r.subscriptionId,
       name: "Medha",
-      description: `${plan[0].toUpperCase()}${plan.slice(1)} plan (${interval}ly)`,
+      description: `${label} (${interval}ly)`,
       prefill,
       theme: { color: "#0066FF" },
       handler: async (resp: { razorpay_subscription_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {

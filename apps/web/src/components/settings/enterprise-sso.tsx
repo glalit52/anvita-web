@@ -20,7 +20,7 @@ interface SsoSettings {
   domains: string[];
   /** Domains proven with a DNS TXT record: only these are routed to the IdP, required and trusted. */
   verifiedDomains: string[];
-  domainStatus: { domain: string; verified: boolean; record: { type: "TXT"; name: string; value: string | null } }[];
+  domainStatus: { domain: string; verified: boolean; verifiedElsewhere?: boolean; record: { type: "TXT"; name: string; value: string | null } }[];
   enforced: boolean;
   allowJit: boolean;
   defaultRole: "admin" | "builder" | "member" | "viewer";
@@ -205,6 +205,11 @@ export function EnterpriseSso() {
                       </div>
                     )}
                   </div>
+                  {!d.verified && d.verifiedElsewhere && (
+                    <p className="text-[11.5px] text-muted-foreground">
+                      Another Medha workspace has verified this domain, so its people sign in there. Add your TXT record below and click Verify to move the domain to this workspace; the other workspace loses it straight away.
+                    </p>
+                  )}
                   {!d.verified && d.record.value && (
                     <div className="grid gap-2 sm:grid-cols-2">
                       <CopyRow label="TXT record name (host)" value={d.record.name} />

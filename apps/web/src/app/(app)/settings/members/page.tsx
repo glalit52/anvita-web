@@ -161,7 +161,7 @@ export default function MembersPage() {
                     ))}
                   </Select>
                 </TD>
-                <TD>{m.status === "active" ? <Badge variant="success">Active{m.sso ? " · SSO" : ""}</Badge> : <Badge variant="warning">Invited</Badge>}</TD>
+                <TD>{m.status === "active" ? <Badge variant="success">Active{m.sso ? " · SSO" : ""}</Badge> : m.status === "suspended" ? <Badge variant="danger">Suspended</Badge> : <Badge variant="warning">Invited</Badge>}</TD>
                 <TD className="whitespace-nowrap text-muted-foreground">{m.lastActive}</TD>
                 <TD className="text-right">
                   {m.role !== "owner" && (

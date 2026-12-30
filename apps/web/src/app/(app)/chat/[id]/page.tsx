@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Check, Globe, PanelLeft, Pencil, Share2, Users, X } from "lucide-react";
+import { ArrowDown, Check, Globe, PanelLeft, Pencil, Share2, Users, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Avatar } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ import { Composer } from "@/components/chat/composer";
 import { ArtifactPanel } from "@/components/chat/artifact-panel";
 import { PREVIEW_DEFAULT_RATIO, PREVIEW_MIN, clamp, toggleHistory, useChatLayout } from "@/components/chat/layout-store";
 import { ResizeHandle } from "@/components/chat/resize-handle";
+import { useStickToBottom } from "@/components/chat/use-stick-to-bottom";
 import { Tooltip } from "@/components/ui/tooltip";
 import { AppLogo } from "@/components/brand/app-logo";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,6 @@ export default function ThreadPage() {
   const thread = useApp((s) => s.threads.find((t) => t.id === id));
   const artifact = useChatUI((s) => s.artifact);
   const openArtifact = useChatUI((s) => s.open);
-  const scrollRef = useRef<HTMLDivElement>(null);
   const updateThread = useApp((s) => s.updateThread);
   const me = useApp((s) => s.profile.name);
   const members = useApp((s) => s.members);
@@ -74,12 +74,14 @@ export default function ThreadPage() {
   const [stopping, setStopping] = useState(false);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState("");
+  // Follow the conversation as it grows (streamed text included) while the reader is at the bottom.
+  const { scrollRef, contentRef, atBottom, toBottom } = useStickToBottom<HTMLDivElement, HTMLDivElement>(id, !!thread);
   const lastMsg = thread?.messages.at(-1);
-  const signature = JSON.stringify(lastMsg?.blocks.length) + thread?.messages.length;
-
+  // Sending a message always brings the newest content into view, even after scrolling up.
+  const lastUserId = lastMsg?.role === "user" ? lastMsg.id : undefined;
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [signature]);
+    if (lastUserId) toBottom(true);
+  }, [lastUserId, toBottom]);
 
   useEffect(() => () => openArtifact(null), [id, openArtifact]);
 
@@ -206,8 +208,9 @@ export default function ThreadPage() {
             }}
           />
         </div>
+        <div className="relative flex min-h-0 flex-1 flex-col">
         <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-thin">
-          <div className="mx-auto flex max-w-3xl flex-col gap-7 px-4 py-6 md:px-6">
+          <div ref={contentRef} className="mx-auto flex max-w-3xl flex-col gap-7 px-4 py-6 md:px-6">
             {/* Messages come with the thread fetch; until then show the transcript's shape. */}
             {history?.id !== id && thread.messages.length === 0 && <ThreadSkeleton className="px-0 py-0" />}
             {history?.id === id && history.status === "failed" && thread.messages.length === 0 && (
@@ -230,6 +233,16 @@ export default function ThreadPage() {
               <Message key={m.id} message={m} threadId={thread.id} onSuggestion={(s) => runAgent(thread.id, s)} />
             ))}
           </div>
+        </div>
+        {!atBottom && (
+          <button
+            type="button"
+            onClick={() => toBottom(true)}
+            className="absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[12px] font-medium text-foreground shadow-md transition-colors hover:bg-muted"
+          >
+            <ArrowDown className="size-3.5" /> {running ? "Medha is writing · Jump to latest" : "Jump to latest"}
+          </button>
+        )}
         </div>
         <div className="mx-auto w-full max-w-3xl px-4 pb-4 md:px-6">
           <Composer onSubmit={(t, extras) => runAgent(thread.id, t, extras)} disabled={running} placeholder={running ? "Medha is working… you can still add context" : "Reply, refine or ask a follow-up…"} />

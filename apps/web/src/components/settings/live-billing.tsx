@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { confirm } from "@/components/ui/confirm";
 import { Field } from "@/components/settings/field";
-import { apiBlob, get, post, put } from "@/lib/api";
+import { apiBlob, del, get, post, put } from "@/lib/api";
 import { load } from "@/lib/backend";
 import { downloadFile } from "@/lib/download";
 import { useApp } from "@/lib/store";
@@ -37,7 +37,13 @@ export interface Subscription {
   trialEndsAt: string | null;
   cancelAtPeriodEnd: boolean;
   pendingPlan: string | null;
+  /** Paid one period at a time; renewed from this page. */
+  prepaid?: boolean;
+  /** A downgrade that starts when the paid period ends. */
+  scheduledPlan?: PlanId | null;
+  scheduledInterval?: "month" | "year" | null;
 }
+interface Quote { kind: "free" | "new" | "renew" | "upgrade" | "downgrade" | "same"; subtotal: number; credit: number; due: number; total: number; startsAt: string }
 interface PlansResponse {
   plans: Plan[];
   subscription: Subscription;
@@ -103,19 +109,33 @@ export function LivePlans() {
   const both = data.providers.razorpay && data.providers.stripe;
   const chosen: PayProvider | undefined = both ? via : undefined;
 
-  const choose = async (p: Plan) => {
+  const choose = async (p: Plan, interval: "month" | "year" = yearly ? "year" : "month") => {
     if (p.id === "enterprise") {
       window.location.href = "mailto:sales@anvita.ai?subject=Medha%20Enterprise";
       return;
     }
-    const downgrade = (p.price ?? 0) < (current.price ?? 0);
-    if (downgrade && !(await confirm({ title: `Move to ${p.name}?`, description: p.id === "starter" ? "Paid features stop at the end of the current period. Limits above Starter (members, Workers, connections) stop new additions." : "The new plan starts with your next billing period.", confirmLabel: `Switch to ${p.name}` }))) return;
     setBusy(p.id);
     try {
-      const r = await subscribeCheckout(p.id, yearly ? "year" : "month", { name: profile.name, email: profile.email }, chosen);
+      // Show what happens before anything is charged: when it starts, the credit and the amount.
+      const q = await get<Quote>(`/billing/quote?plan=${p.id}&interval=${interval}`);
+      const per = interval === "year" ? "year" : "month";
+      const pay = `${inr(q.total)} incl. GST`;
+      const credit = q.credit ? ` ${inr(q.credit)} is taken off for the unused time on ${current.name}.` : "";
+      const ask =
+        q.kind === "free"
+          ? { title: `Move to ${p.name}?`, description: sub.status === "active" && current.price ? `You keep ${current.name} until ${day(q.startsAt)}. Then limits above Starter (members, Workers, connections) stop new additions.` : "Limits above Starter (members, Workers, connections) stop new additions.", confirmLabel: `Switch to ${p.name}` }
+          : q.kind === "downgrade"
+            ? { title: `Switch to ${p.name} on ${day(q.startsAt)}?`, description: `You keep ${current.name} until ${day(q.startsAt)}. ${p.name} then costs ${inr(q.subtotal)} + GST per ${per}. Nothing is charged today, and you can undo this until then.`, confirmLabel: `Schedule ${p.name}` }
+            : q.kind === "upgrade"
+              ? { title: `Upgrade to ${p.name} now?`, description: `${p.name} starts today, for one ${per}. You pay ${pay} now.${credit}`, confirmLabel: `Pay ${inr(q.total)}` }
+              : q.kind === "renew"
+                ? { title: `Renew ${p.name}?`, description: `Adds another ${per} from ${day(q.startsAt)}. You pay ${pay} now.`, confirmLabel: `Pay ${inr(q.total)}` }
+                : null;
+      if (ask && !(await confirm(ask))) return;
+      const r = await subscribeCheckout(p.id, interval, { name: profile.name, email: profile.email }, chosen);
       if (r === "redirected") return;
       if (r === "activated") toast.success(`You're on ${p.name}`);
-      if (r === "scheduled") toast.success(`${p.name} starts when the current period ends`);
+      if (r === "scheduled") toast.success(p.price ? `${p.name} is scheduled — it starts when the current period ends` : `${p.name} starts when the current period ends`);
       if (r === "paid") toast.success(`Payment confirmed — you're on ${p.name}`);
       if (r === "pending") toast(`Payment received — ${p.name} activates automatically once the provider clears it`);
       await Promise.all([reload(), load.workspace()]);
@@ -149,19 +169,49 @@ export function LivePlans() {
               {sub.status === "trialing" && <Badge variant="primary">Trial</Badge>}
               {sub.status === "past_due" && <Badge variant="danger">Payment due</Badge>}
               {sub.cancelAtPeriodEnd && <Badge variant="warning">Ends {day(sub.currentPeriodEnd)}</Badge>}
+              {sub.scheduledPlan && <Badge variant="warning">{data.plans.find((x) => x.id === sub.scheduledPlan)?.name ?? sub.scheduledPlan} from {day(sub.currentPeriodEnd)}</Badge>}
             </p>
             <p className="mt-0.5 text-[12.5px] text-muted-foreground">
               {sub.status === "trialing"
                 ? `Trial ends ${day(sub.trialEndsAt ?? sub.currentPeriodEnd)} — then Starter unless you choose a plan`
                 : sub.cancelAtPeriodEnd
                   ? `Moves to ${sub.pendingPlan ?? "Starter"} on ${day(sub.currentPeriodEnd)}`
+                  : sub.scheduledPlan
+                    ? `Switches to ${data.plans.find((x) => x.id === sub.scheduledPlan)?.name ?? sub.scheduledPlan} (${sub.scheduledInterval === "year" ? "yearly" : "monthly"}) on ${day(sub.currentPeriodEnd)} — you keep ${current.name} until then`
                   : current.price
-                    ? `${inr(sub.interval === "year" ? current.yearlyPrice ?? 0 : current.price)} + GST per ${sub.interval} · renews ${day(sub.currentPeriodEnd)}${sub.provider === "manual" ? " (invoiced)" : ""}`
+                    ? sub.prepaid
+                      ? sub.status === "past_due"
+                        ? `Ended ${day(sub.currentPeriodEnd)} — renew within 7 days to keep ${current.name}`
+                        : `${inr(sub.interval === "year" ? current.yearlyPrice ?? 0 : current.price)} + GST per ${sub.interval} · paid until ${day(sub.currentPeriodEnd)} · renew any time to add another ${sub.interval}`
+                      : `${inr(sub.interval === "year" ? current.yearlyPrice ?? 0 : current.price)} + GST per ${sub.interval} · renews ${day(sub.currentPeriodEnd)}${sub.provider === "manual" ? " (invoiced)" : ""}`
                     : `Free · ${formatCredits(current.credits)} credits every month`}
             </p>
           </div>
           <div className="flex gap-2">
-            {sub.cancelAtPeriodEnd && sub.provider !== "razorpay" ? (
+            {sub.scheduledPlan && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    await del("/billing/scheduled-change");
+                    toast.success(`You're staying on ${current.name}`);
+                    await reload();
+                  } catch (e) {
+                    toast.error((e as Error).message);
+                  }
+                }}
+              >
+                Keep {current.name}
+              </Button>
+            )}
+            {sub.prepaid && sub.plan !== "starter" && !sub.cancelAtPeriodEnd && !sub.scheduledPlan && (
+              <Button size="sm" variant={sub.status === "past_due" ? "default" : "outline"} disabled={busy !== null} onClick={() => void choose(current, sub.interval)}>
+                {busy === current.id && <Loader2 className="animate-spin" />}
+                Renew {current.name}
+              </Button>
+            )}
+            {sub.cancelAtPeriodEnd && (sub.provider !== "razorpay" || sub.prepaid) ? (
               <Button size="sm" variant="outline" onClick={async () => { await post("/billing/subscription/resume"); toast.success("Subscription resumed"); void reload(); }}>
                 Keep {current.name}
               </Button>

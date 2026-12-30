@@ -131,8 +131,9 @@ function PlanBlock({ steps, estimate, actual }: { steps: string[]; estimate: num
         <ListChecks className="size-4 text-primary" />
         <span className="font-medium">Plan</span>
         <span className="ml-auto inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11.5px] text-muted-foreground tabular-nums">
-          <Coins className="size-3" /> est. {formatCredits(estimate)} credits
-          {actual !== undefined && <span className="text-foreground"> · actual {formatCredits(actual)}</span>}
+          <Coins className="size-3" />
+          <span title="Estimated from what this run's first steps cost; the final figure is what's charged">est. ~{formatCredits(estimate)} credits</span>
+          {actual !== undefined && <span className="text-foreground"> · {formatCredits(actual)} used</span>}
         </span>
       </div>
       <ol className="mt-2 flex flex-col gap-1 text-[13px]">
